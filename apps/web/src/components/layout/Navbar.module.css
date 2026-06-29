@@ -1,0 +1,40 @@
+.navbar {
+  height: var(--layout-nav-height);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 var(--spacing-6);
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border-subtle);
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky);
+}
+.left,
+.right {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-4);
+}
+.logo {
+  font-family: var(--font-display);
+  font-weight: var(--font-weight-bold);
+  font-size: var(--text-lg);
+  color: var(--primary-500);
+}
+.mobileMenuBtn {
+  display: none;
+  background: none;
+  border: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+  padding: var(--spacing-2);
+}
+.mobileMenuBtn:hover {
+  color: var(--text-primary);
+}
+@media (max-width: 1024px) {
+  .mobileMenuBtn {
+    display: block;
+  }
+}

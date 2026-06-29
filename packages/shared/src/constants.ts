@@ -1,0 +1,2 @@
+export const MAX_PROJECTS_FREE_TIER = 3;
+export const GENERATION_TIMEOUT_MS = 120000;

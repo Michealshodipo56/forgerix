@@ -1,0 +1,78 @@
+.container {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-section-gap);
+  max-width: 800px;
+}
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-4);
+}
+.avatarRow {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-4);
+  margin-bottom: var(--spacing-2);
+}
+.avatar {
+  width: 64px;
+  height: 64px;
+  border-radius: var(--radius-full);
+  background-color: var(--primary-100);
+  color: var(--primary-700);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--text-2xl);
+  font-weight: var(--font-weight-bold);
+  text-transform: uppercase;
+}
+html.dark .avatar {
+  background-color: var(--primary-900);
+  color: var(--primary-100);
+}
+.formGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--spacing-4);
+}
+@media (max-width: 768px) {
+  .formGrid {
+    grid-template-columns: 1fr;
+  }
+}
+.sessionItem {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: var(--spacing-3) 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.sessionItem:last-child {
+  border-bottom: none;
+}
+.sessionInfo p {
+  margin: 0;
+}
+.sessionMeta {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  display: flex;
+  gap: var(--spacing-2);
+  align-items: center;
+}
+.currentBadge {
+  background: var(--success-100);
+  color: var(--success-700);
+  padding: 2px var(--spacing-2);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-medium);
+}
+.dangerZone {
+  border: 1px solid var(--danger-500);
+  border-radius: var(--radius-md);
+  padding: var(--spacing-4);
+  background: rgba(239, 68, 68, 0.05); /* very light red */
+}

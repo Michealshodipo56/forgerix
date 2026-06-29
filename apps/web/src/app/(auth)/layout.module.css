@@ -1,0 +1,24 @@
+.container {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--bg-surface-secondary);
+  padding: var(--spacing-4);
+  position: relative;
+}
+.decorativeBlob {
+  position: absolute;
+  width: 600px;
+  height: 600px;
+  background: radial-gradient(circle, var(--primary-500) 0%, transparent 60%);
+  opacity: 0.1;
+  filter: blur(80px);
+  z-index: 0;
+  pointer-events: none;
+}
+.cardWrapper {
+  width: 100%;
+  max-width: 420px;
+  z-index: 1;
+}

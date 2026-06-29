@@ -1,0 +1,46 @@
+.backdrop {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: var(--bg-overlay);
+  z-index: var(--z-modal-backdrop);
+}
+.drawer {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  width: 100%;
+  max-width: var(--layout-drawer-width);
+  background: var(--bg-surface);
+  border-left: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-xl);
+  z-index: var(--z-modal);
+  display: flex;
+  flex-direction: column;
+}
+.header {
+  padding: var(--spacing-5);
+  border-bottom: 1px solid var(--border-subtle);
+}
+.title {
+  font-size: var(--text-xl);
+  font-weight: var(--font-weight-semibold);
+}
+.close {
+  position: absolute;
+  top: var(--spacing-5);
+  right: var(--spacing-5);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.close:hover {
+  color: var(--text-primary);
+}
+.body {
+  padding: var(--spacing-5);
+  flex: 1;
+  overflow-y: auto;
+}
