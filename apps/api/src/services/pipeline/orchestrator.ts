@@ -1,5 +1,5 @@
 import { getAIProvider } from "../ai/factory";
-import { analyzerAgent } from "../agents";
+import { analyzerAgent, businessAnalysisAgent } from "../agents";
 import { documentStore } from "../documents";
 import { contextBuilder } from "./context-builder";
 import { queueManager } from "./queue-manager";
@@ -231,11 +231,37 @@ export class PipelineOrchestrator {
             context
           );
           
-          // Estimate tokens (actual usage tracked by AI provider)
+          // Estimate tokens
           const estimate = analyzerAgent.getTokenEstimate({
             projectName: context.projectName,
             projectDescription: context.projectDescription,
             techPreferences: context.techPreferences,
+            scaleTarget: context.scaleTarget,
+          });
+          tokensUsed = estimate.input + estimate.output;
+        } else if (agentType === "business_analysis") {
+          // Use real Business Analysis Agent
+          const analyzerOutput = context.documents.analyzer;
+          if (!analyzerOutput) {
+            throw new Error("Analyzer output not found in context");
+          }
+
+          output = await businessAnalysisAgent.execute(
+            aiProvider,
+            {
+              projectName: context.projectName,
+              projectDescription: context.projectDescription,
+              analyzerOutput,
+              scaleTarget: context.scaleTarget,
+            },
+            context
+          );
+
+          // Estimate tokens
+          const estimate = businessAnalysisAgent.getTokenEstimate({
+            projectName: context.projectName,
+            projectDescription: context.projectDescription,
+            analyzerOutput,
             scaleTarget: context.scaleTarget,
           });
           tokensUsed = estimate.input + estimate.output;
