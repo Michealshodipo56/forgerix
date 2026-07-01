@@ -1,5 +1,5 @@
 import { getAIProvider } from "../ai/factory";
-import { analyzerAgent, businessAnalysisAgent } from "../agents";
+import { analyzerAgent, businessAnalysisAgent, prdAgent } from "../agents";
 import { documentStore } from "../documents";
 import { contextBuilder } from "./context-builder";
 import { queueManager } from "./queue-manager";
@@ -263,6 +263,37 @@ export class PipelineOrchestrator {
             projectDescription: context.projectDescription,
             analyzerOutput,
             scaleTarget: context.scaleTarget,
+          });
+          tokensUsed = estimate.input + estimate.output;
+        } else if (agentType === "prd") {
+          // Use real PRD Agent
+          const analyzerOutput = context.documents.analyzer;
+          const businessAnalysisOutput = context.documents.business_analysis;
+          
+          if (!analyzerOutput) {
+            throw new Error("Analyzer output not found in context");
+          }
+          if (!businessAnalysisOutput) {
+            throw new Error("Business Analysis output not found in context");
+          }
+
+          output = await prdAgent.execute(
+            aiProvider,
+            {
+              projectName: context.projectName,
+              projectDescription: context.projectDescription,
+              analyzerOutput,
+              businessAnalysisOutput,
+            },
+            context
+          );
+
+          // Estimate tokens
+          const estimate = prdAgent.getTokenEstimate({
+            projectName: context.projectName,
+            projectDescription: context.projectDescription,
+            analyzerOutput,
+            businessAnalysisOutput,
           });
           tokensUsed = estimate.input + estimate.output;
         } else {
