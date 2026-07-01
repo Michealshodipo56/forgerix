@@ -6,3 +6,11 @@ export {
   type BusinessAnalysisOutput,
 } from "./business-analysis-agent";
 export { prdAgent, PRDAgent, type PRDInput, type PRDOutput } from "./prd-agent";
+export {
+  userStoriesAgent,
+  UserStoriesAgent,
+  type UserStoriesInput,
+  type UserStoriesOutput,
+  type UserPersona,
+  type UserStory,
+} from "./user-stories-agent";
