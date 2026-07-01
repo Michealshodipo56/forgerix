@@ -6,6 +6,8 @@ import {
   userStoriesAgent,
   architectureAgent,
   databaseAgent,
+  backendAgent,
+  frontendAgent,
 } from "../agents";
 import { documentStore } from "../documents";
 import { contextBuilder } from "./context-builder";
@@ -426,6 +428,101 @@ export class PipelineOrchestrator {
             prdOutput,
             userStoriesOutput,
             architectureOutput,
+          });
+          tokensUsed = estimate.input + estimate.output;
+        } else if (agentType === "backend") {
+          // Use real Backend Agent
+          const analyzerOutput = context.documents.analyzer;
+          const prdOutput = context.documents.prd;
+          const architectureOutput = context.documents.architecture;
+          const databaseOutput = context.documents.database;
+          const userStoriesOutput = context.documents.user_stories;
+
+          if (!analyzerOutput) {
+            throw new Error("Analyzer output not found in context");
+          }
+          if (!prdOutput) {
+            throw new Error("PRD output not found in context");
+          }
+          if (!architectureOutput) {
+            throw new Error("Architecture output not found in context");
+          }
+          if (!databaseOutput) {
+            throw new Error("Database output not found in context");
+          }
+          if (!userStoriesOutput) {
+            throw new Error("User Stories output not found in context");
+          }
+
+          output = await backendAgent.execute(
+            aiProvider,
+            {
+              projectName: context.projectName,
+              projectDescription: context.projectDescription,
+              analyzerOutput,
+              prdOutput,
+              architectureOutput,
+              databaseOutput,
+              userStoriesOutput,
+            },
+            context
+          );
+
+          // Estimate tokens
+          const estimate = backendAgent.getTokenEstimate({
+            projectName: context.projectName,
+            projectDescription: context.projectDescription,
+            analyzerOutput,
+            prdOutput,
+            architectureOutput,
+            databaseOutput,
+            userStoriesOutput,
+          });
+          tokensUsed = estimate.input + estimate.output;
+        } else if (agentType === "frontend") {
+          // Use real Frontend Agent
+          const analyzerOutput = context.documents.analyzer;
+          const prdOutput = context.documents.prd;
+          const userStoriesOutput = context.documents.user_stories;
+          const architectureOutput = context.documents.architecture;
+          const backendOutput = context.documents.backend;
+
+          if (!analyzerOutput) {
+            throw new Error("Analyzer output not found in context");
+          }
+          if (!prdOutput) {
+            throw new Error("PRD output not found in context");
+          }
+          if (!userStoriesOutput) {
+            throw new Error("User Stories output not found in context");
+          }
+          if (!architectureOutput) {
+            throw new Error("Architecture output not found in context");
+          }
+
+          output = await frontendAgent.execute(
+            aiProvider,
+            {
+              projectName: context.projectName,
+              projectDescription: context.projectDescription,
+              analyzerOutput,
+              prdOutput,
+              userStoriesOutput,
+              architectureOutput,
+              backendOutput,
+            },
+            context
+          );
+
+          // Estimate tokens
+          const estimate = frontendAgent.getTokenEstimate({
+            projectName: context.projectName,
+            projectDescription: context.projectDescription,
+            analyzerOutput,
+            prdOutput,
+            userStoriesOutput,
+            architectureOutput,
+            backendOutput,
           });
           tokensUsed = estimate.input + estimate.output;
         } else {

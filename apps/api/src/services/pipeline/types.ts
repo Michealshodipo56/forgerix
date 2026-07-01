@@ -113,7 +113,7 @@ export const AGENT_DEPENDENCIES: Record<AgentType, AgentType[]> = {
   architecture: ["user_stories"],
   database: ["architecture"],
   backend: ["architecture", "database"],
-  frontend: ["architecture"],
+  frontend: ["architecture", "backend"],
   api: ["backend", "frontend"],
   security: ["api"],
   roadmap: ["security"],

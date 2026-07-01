@@ -26,3 +26,15 @@ export {
   type DatabaseInput,
   type DatabaseOutput,
 } from "./database-agent";
+export {
+  backendAgent,
+  BackendAgent,
+  type BackendInput,
+  type BackendOutput,
+} from "./backend-agent";
+export {
+  frontendAgent,
+  FrontendAgent,
+  type FrontendInput,
+  type FrontendOutput,
+} from "./frontend-agent";
