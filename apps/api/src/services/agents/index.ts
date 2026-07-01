@@ -14,3 +14,9 @@ export {
   type UserPersona,
   type UserStory,
 } from "./user-stories-agent";
+export {
+  architectureAgent,
+  ArchitectureAgent,
+  type ArchitectureInput,
+  type ArchitectureOutput,
+} from "./architecture-agent";

@@ -1,5 +1,11 @@
 import { getAIProvider } from "../ai/factory";
-import { analyzerAgent, businessAnalysisAgent, prdAgent, userStoriesAgent } from "../agents";
+import {
+  analyzerAgent,
+  businessAnalysisAgent,
+  prdAgent,
+  userStoriesAgent,
+  architectureAgent,
+} from "../agents";
 import { documentStore } from "../documents";
 import { contextBuilder } from "./context-builder";
 import { queueManager } from "./queue-manager";
@@ -331,6 +337,51 @@ export class PipelineOrchestrator {
             analyzerOutput,
             businessAnalysisOutput,
             prdOutput,
+          });
+          tokensUsed = estimate.input + estimate.output;
+        } else if (agentType === "architecture") {
+          // Use real Architecture Agent
+          const analyzerOutput = context.documents.analyzer;
+          const businessAnalysisOutput = context.documents.business_analysis;
+          const prdOutput = context.documents.prd;
+          const userStoriesOutput = context.documents.user_stories;
+          
+          if (!analyzerOutput) {
+            throw new Error("Analyzer output not found in context");
+          }
+          if (!businessAnalysisOutput) {
+            throw new Error("Business Analysis output not found in context");
+          }
+          if (!prdOutput) {
+            throw new Error("PRD output not found in context");
+          }
+          if (!userStoriesOutput) {
+            throw new Error("User Stories output not found in context");
+          }
+
+          output = await architectureAgent.execute(
+            aiProvider,
+            {
+              projectName: context.projectName,
+              projectDescription: context.projectDescription,
+              analyzerOutput,
+              businessAnalysisOutput,
+              prdOutput,
+              userStoriesOutput,
+              scaleTarget: context.scaleTarget,
+            },
+            context
+          );
+
+          // Estimate tokens
+          const estimate = architectureAgent.getTokenEstimate({
+            projectName: context.projectName,
+            projectDescription: context.projectDescription,
+            analyzerOutput,
+            businessAnalysisOutput,
+            prdOutput,
+            userStoriesOutput,
+            scaleTarget: context.scaleTarget,
           });
           tokensUsed = estimate.input + estimate.output;
         } else {
