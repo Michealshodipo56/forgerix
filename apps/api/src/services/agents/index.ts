@@ -20,3 +20,9 @@ export {
   type ArchitectureInput,
   type ArchitectureOutput,
 } from "./architecture-agent";
+export {
+  databaseAgent,
+  DatabaseAgent,
+  type DatabaseInput,
+  type DatabaseOutput,
+} from "./database-agent";

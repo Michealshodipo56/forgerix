@@ -5,6 +5,7 @@ import {
   prdAgent,
   userStoriesAgent,
   architectureAgent,
+  databaseAgent,
 } from "../agents";
 import { documentStore } from "../documents";
 import { contextBuilder } from "./context-builder";
@@ -382,6 +383,49 @@ export class PipelineOrchestrator {
             prdOutput,
             userStoriesOutput,
             scaleTarget: context.scaleTarget,
+          });
+          tokensUsed = estimate.input + estimate.output;
+        } else if (agentType === "database") {
+          // Use real Database Agent
+          const analyzerOutput = context.documents.analyzer;
+          const prdOutput = context.documents.prd;
+          const userStoriesOutput = context.documents.user_stories;
+          const architectureOutput = context.documents.architecture;
+          
+          if (!analyzerOutput) {
+            throw new Error("Analyzer output not found in context");
+          }
+          if (!prdOutput) {
+            throw new Error("PRD output not found in context");
+          }
+          if (!userStoriesOutput) {
+            throw new Error("User Stories output not found in context");
+          }
+          if (!architectureOutput) {
+            throw new Error("Architecture output not found in context");
+          }
+
+          output = await databaseAgent.execute(
+            aiProvider,
+            {
+              projectName: context.projectName,
+              projectDescription: context.projectDescription,
+              analyzerOutput,
+              prdOutput,
+              userStoriesOutput,
+              architectureOutput,
+            },
+            context
+          );
+
+          // Estimate tokens
+          const estimate = databaseAgent.getTokenEstimate({
+            projectName: context.projectName,
+            projectDescription: context.projectDescription,
+            analyzerOutput,
+            prdOutput,
+            userStoriesOutput,
+            architectureOutput,
           });
           tokensUsed = estimate.input + estimate.output;
         } else {
