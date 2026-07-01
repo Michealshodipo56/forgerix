@@ -1,0 +1,570 @@
+import { getAIProvider } from "../ai/factory";
+import { analyzerAgent } from "../agents";
+import { documentStore } from "../documents";
+import { contextBuilder } from "./context-builder";
+import { queueManager } from "./queue-manager";
+import { agentScheduler } from "./agent-scheduler";
+import { agentExecutionTracker } from "./agent-execution-tracker";
+import type { AgentType, AgentOutput, ProjectContext } from "./types";
+import { MAX_RETRY_COUNT, RETRY_DELAY_MS } from "./types";
+
+export interface StartGenerationInput {
+  projectId: string;
+  userId: string;
+  projectName: string;
+  projectDescription: string;
+  techPreferences?: Record<string, any>;
+  scaleTarget?: string;
+  aiProvider: string;
+  aiModel?: string;
+  generationOptions?: Record<string, any>;
+}
+
+export type ProgressCallback = (data: ProgressUpdate) => void;
+
+export interface ProgressUpdate {
+  jobId: string;
+  projectId: string;
+  status: "queued" | "running" | "completed" | "failed" | "cancelled";
+  currentAgent?: AgentType;
+  currentAgentStatus?: "waiting" | "scheduled" | "running" | "generating" | "validating" | "completed" | "failed";
+  completedAgents: AgentType[];
+  failedAgents: AgentType[];
+  progress: number;
+  totalTokens: number;
+  message?: string;
+  error?: string;
+  timestamp: string;
+}
+
+/**
+ * Pipeline Orchestrator
+ * Coordinates the entire AI generation pipeline
+ */
+export class PipelineOrchestrator {
+  private progressCallbacks: Map<string, ProgressCallback[]> = new Map();
+
+  /**
+   * Start a new generation pipeline
+   */
+  async startGeneration(input: StartGenerationInput): Promise<string> {
+    // Build initial context
+    const context = contextBuilder.buildInitialContext(input);
+
+    // Validate context
+    const validation = contextBuilder.validateContext(context);
+    if (!validation.valid) {
+      throw new Error(`Invalid context: ${validation.errors.join(", ")}`);
+    }
+
+    // Create job
+    const job = await queueManager.createJob({
+      projectId: input.projectId,
+      context,
+      aiProvider: input.aiProvider,
+      aiModel: input.aiModel,
+    });
+
+    if (!job) {
+      throw new Error("Failed to create job");
+    }
+
+    // Start execution in background
+    this.executeJob(job.id).catch((error) => {
+      console.error(`Job ${job.id} failed:`, error);
+    });
+
+    return job.id;
+  }
+
+  /**
+   * Execute a generation job
+   */
+  private async executeJob(jobId: string): Promise<void> {
+    try {
+      // Start job
+      await queueManager.startJob(jobId);
+      this.emitProgress(jobId, "started", "Generation started");
+
+      let job = await queueManager.getJob(jobId);
+      if (!job) {
+        throw new Error("Job not found");
+      }
+
+      let context = job.context as ProjectContext;
+
+      // Execute agents sequentially
+      while (true) {
+        const completedAgents = (job.completedAgents as AgentType[]) || [];
+        const failedAgents = (job.failedAgents as AgentType[]) || [];
+
+        // Get next agent
+        const nextAgent = agentScheduler.getNextAgent(completedAgents, failedAgents);
+        
+        if (!nextAgent) {
+          // No more agents to execute
+          if (agentScheduler.isComplete(completedAgents)) {
+            // All agents completed successfully
+            await queueManager.completeJob(jobId, job.projectId);
+            this.emitProgress(jobId, "completed", "Generation completed successfully");
+            break;
+          } else {
+            // Some agents failed and no more can run
+            await queueManager.failJob(
+              jobId,
+              job.projectId,
+              "Pipeline incomplete due to failed agents"
+            );
+            this.emitProgress(jobId, "failed", "Generation failed");
+            break;
+          }
+        }
+
+        // Set current agent
+        await queueManager.setCurrentAgent(jobId, nextAgent);
+        this.emitProgress(jobId, "agent_started", `Starting ${agentScheduler.getAgentDisplayName(nextAgent)}`);
+
+        // Execute agent
+        const result = await this.executeAgent(jobId, context, nextAgent);
+
+        if (result.success) {
+          // Update context with result
+          context = contextBuilder.updateContext(context, nextAgent, result.data);
+          await queueManager.updateContext(jobId, context);
+
+          // Store the document
+          try {
+            await documentStore.storeAgentOutput(
+              job.projectId,
+              nextAgent,
+              result.data,
+              jobId,
+              undefined // agentExecutionId can be added if needed
+            );
+          } catch (error) {
+            // Log error but don't fail the pipeline
+            console.error(`Failed to store document for ${nextAgent}:`, error);
+          }
+
+          // Mark agent as completed
+          await queueManager.addCompletedAgent(jobId, nextAgent);
+          
+          // Track tokens
+          if (result.tokensUsed) {
+            await queueManager.addTokens(jobId, result.tokensUsed);
+          }
+
+          this.emitProgress(jobId, "agent_completed", `Completed ${agentScheduler.getAgentDisplayName(nextAgent)}`);
+        } else {
+          // Mark agent as failed
+          await queueManager.addFailedAgent(jobId, nextAgent);
+          this.emitProgress(jobId, "agent_failed", `Failed ${agentScheduler.getAgentDisplayName(nextAgent)}`);
+        }
+
+        // Refresh job state
+        job = await queueManager.getJob(jobId);
+        if (!job) {
+          throw new Error("Job not found");
+        }
+      }
+    } catch (error) {
+      const job = await queueManager.getJob(jobId);
+      if (job) {
+        await queueManager.failJob(
+          jobId,
+          job.projectId,
+          error instanceof Error ? error.message : "Unknown error"
+        );
+      }
+      this.emitProgress(jobId, "failed", error instanceof Error ? error.message : "Unknown error");
+      throw error;
+    }
+  }
+
+  /**
+   * Execute a single agent
+   */
+  private async executeAgent(
+    jobId: string,
+    context: ProjectContext,
+    agentType: AgentType
+  ): Promise<AgentOutput> {
+    let retryCount = 0;
+
+    while (retryCount < MAX_RETRY_COUNT) {
+      try {
+        // Create execution tracker
+        const execution = await agentExecutionTracker.createExecution({
+          jobId,
+          agentType,
+          aiProvider: context.aiProvider,
+          aiModel: context.aiModel,
+        });
+
+        if (!execution) {
+          throw new Error("Failed to create execution tracker");
+        }
+
+        // Update status to running
+        await agentExecutionTracker.updateExecution(execution.id, {
+          status: "running",
+          startedAt: new Date(),
+        });
+
+        // Get AI provider
+        const aiProvider = getAIProvider(context.aiProvider);
+
+        // Execute agent based on type
+        let output: any;
+        let tokensUsed = 0;
+
+        if (agentType === "analyzer") {
+          // Use real Analyzer Agent
+          output = await analyzerAgent.execute(
+            aiProvider,
+            {
+              projectName: context.projectName,
+              projectDescription: context.projectDescription,
+              techPreferences: context.techPreferences,
+              scaleTarget: context.scaleTarget,
+            },
+            context
+          );
+          
+          // Estimate tokens (actual usage tracked by AI provider)
+          const estimate = analyzerAgent.getTokenEstimate({
+            projectName: context.projectName,
+            projectDescription: context.projectDescription,
+            techPreferences: context.techPreferences,
+            scaleTarget: context.scaleTarget,
+          });
+          tokensUsed = estimate.input + estimate.output;
+        } else {
+          // For other agents, use generic prompt-based approach (temporary)
+          const prompt = this.generatePrompt(agentType, context);
+
+          // Update status to generating
+          await agentExecutionTracker.updateExecution(execution.id, {
+            status: "generating",
+          });
+
+          const response = await aiProvider.generate([
+            {
+              role: "user",
+              content: prompt,
+            },
+          ], {
+            model: context.aiModel,
+            temperature: 0.7,
+            maxTokens: 4000,
+          });
+
+          output = this.parseAgentOutput(agentType, response.content);
+          tokensUsed = response.usage?.totalTokens || 0;
+        }
+
+        // Update status to validating
+        await agentExecutionTracker.updateExecution(execution.id, {
+          status: "validating",
+        });
+
+        // Validate output
+        const validationErrors = this.validateAgentOutput(agentType, output);
+
+        if (validationErrors.length > 0) {
+          // Validation failed
+          await agentExecutionTracker.updateExecution(execution.id, {
+            status: "failed",
+            validationErrors,
+            completedAt: new Date(),
+          });
+
+          retryCount++;
+          if (retryCount < MAX_RETRY_COUNT) {
+            await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
+            continue;
+          }
+
+          return {
+            success: false,
+            errors: validationErrors,
+          };
+        }
+
+        // Success
+        await agentExecutionTracker.updateExecution(execution.id, {
+          status: "completed",
+          output,
+          tokensUsed,
+          completedAt: new Date(),
+        });
+
+        return {
+          success: true,
+          data: output,
+          tokensUsed,
+        };
+      } catch (error) {
+        retryCount++;
+        if (retryCount >= MAX_RETRY_COUNT) {
+          return {
+            success: false,
+            errors: [error instanceof Error ? error.message : "Unknown error"],
+          };
+        }
+        await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
+      }
+    }
+
+    return {
+      success: false,
+      errors: ["Max retries exceeded"],
+    };
+  }
+
+  /**
+   * Generate prompt for specific agent
+   */
+  private generatePrompt(agentType: AgentType, context: ProjectContext): string {
+    // This is a simplified version - in production, use more sophisticated prompts
+    const basePrompt = `You are an expert software architect working on the "${context.projectName}" project.
+
+Project Description: ${context.projectDescription}
+
+Tech Preferences: ${JSON.stringify(context.techPreferences, null, 2)}
+
+Scale Target: ${context.scaleTarget}
+`;
+
+    const agentPrompts: Record<AgentType, string> = {
+      analyzer: `${basePrompt}
+
+Analyze this project and provide:
+1. Project complexity (simple/medium/complex/enterprise)
+2. Target users
+3. Core features
+4. Recommended technology stack
+5. Key technical challenges
+
+Respond in JSON format.`,
+
+      business_analysis: `${basePrompt}
+
+Previous Analysis: ${JSON.stringify(context.documents.analyzer || {}, null, 2)}
+
+Create a comprehensive business analysis including:
+1. Vision statement
+2. Mission statement  
+3. Business goals
+4. Problem statement
+5. Market overview
+6. Value proposition
+
+Respond in JSON format.`,
+
+      prd: `${basePrompt}
+
+Previous Documents:
+${JSON.stringify({ analyzer: context.documents.analyzer, business_analysis: context.documents.business_analysis }, null, 2)}
+
+Create a Product Requirements Document (PRD) with:
+1. Functional requirements
+2. Non-functional requirements
+3. Goals and success metrics
+4. Out-of-scope items
+5. Constraints
+
+Respond in JSON format.`,
+
+      user_stories: `${basePrompt}
+
+Create user stories based on the PRD.
+
+Respond in JSON format with user stories, personas, and acceptance criteria.`,
+
+      architecture: `${basePrompt}
+
+Design the system architecture.
+
+Respond in JSON format with architecture decisions, technology stack, and infrastructure.`,
+
+      database: `${basePrompt}
+
+Design the database schema.
+
+Respond in JSON format with tables, relationships, and indexes.`,
+
+      backend: `${basePrompt}
+
+Design the backend architecture.
+
+Respond in JSON format with services, APIs, and business logic.`,
+
+      frontend: `${basePrompt}
+
+Design the frontend architecture.
+
+Respond in JSON format with components, pages, and state management.`,
+
+      api: `${basePrompt}
+
+Design the API specification.
+
+Respond in JSON format with endpoints, request/response models, and error handling.`,
+
+      security: `${basePrompt}
+
+Design the security architecture.
+
+Respond in JSON format with authentication, authorization, and security measures.`,
+
+      roadmap: `${basePrompt}
+
+Create an implementation roadmap.
+
+Respond in JSON format with phases, milestones, and timeline.`,
+
+      prompt_generator: `${basePrompt}
+
+Generate AI coding assistant prompts.
+
+Respond in JSON format with prompts for Cursor, Claude, and GitHub Copilot.`,
+
+      validation: `${basePrompt}
+
+Validate all generated documents for consistency.
+
+Respond in JSON format with validation results.`,
+    };
+
+    return agentPrompts[agentType] || basePrompt;
+  }
+
+  /**
+   * Parse agent output
+   */
+  private parseAgentOutput(_agentType: AgentType, text: string): any {
+    try {
+      // Try to extract JSON from response
+      const jsonMatch = text.match(/```json\n([\s\S]*?)\n```/) || text.match(/\{[\s\S]*\}/);
+      if (jsonMatch) {
+        const jsonText = jsonMatch[1] || jsonMatch[0];
+        return JSON.parse(jsonText);
+      }
+      return { content: text };
+    } catch {
+      return { content: text };
+    }
+  }
+
+  /**
+   * Validate agent output
+   */
+  private validateAgentOutput(_agentType: AgentType, output: any): string[] {
+    const errors: string[] = [];
+
+    if (!output || typeof output !== "object") {
+      errors.push("Output must be a valid object");
+      return errors;
+    }
+
+    // Add agent-specific validation here
+    // For now, just check that output exists
+    if (Object.keys(output).length === 0) {
+      errors.push("Output is empty");
+    }
+
+    return errors;
+  }
+
+  /**
+   * Subscribe to progress updates
+   */
+  subscribeToProgress(jobId: string, callback: ProgressCallback): () => void {
+    const callbacks = this.progressCallbacks.get(jobId) || [];
+    callbacks.push(callback);
+    this.progressCallbacks.set(jobId, callbacks);
+
+    // Return unsubscribe function
+    return () => {
+      const cbs = this.progressCallbacks.get(jobId) || [];
+      const index = cbs.indexOf(callback);
+      if (index > -1) {
+        cbs.splice(index, 1);
+      }
+      if (cbs.length === 0) {
+        this.progressCallbacks.delete(jobId);
+      }
+    };
+  }
+
+  /**
+   * Emit progress update
+   */
+  private async emitProgress(jobId: string, _type: string, message?: string): Promise<void> {
+    const job = await queueManager.getJob(jobId);
+    if (!job) return;
+
+    const update: ProgressUpdate = {
+      jobId: job.id,
+      projectId: job.projectId,
+      status: job.status as any,
+      currentAgent: job.currentAgent as AgentType | undefined,
+      completedAgents: (job.completedAgents as AgentType[]) || [],
+      failedAgents: (job.failedAgents as AgentType[]) || [],
+      progress: agentScheduler.getProgress((job.completedAgents as AgentType[]) || []),
+      totalTokens: job.totalTokens || 0,
+      message,
+      timestamp: new Date().toISOString(),
+    };
+
+    if (job.status === "failed") {
+      update.error = job.errorMessage || undefined;
+    }
+
+    const callbacks = this.progressCallbacks.get(jobId) || [];
+    callbacks.forEach((callback) => {
+      try {
+        callback(update);
+      } catch (error) {
+        console.error("Error in progress callback:", error);
+      }
+    });
+  }
+
+  /**
+   * Get job status
+   */
+  async getJobStatus(jobId: string): Promise<ProgressUpdate | null> {
+    const job = await queueManager.getJob(jobId);
+    if (!job) return null;
+
+    return {
+      jobId: job.id,
+      projectId: job.projectId,
+      status: job.status as any,
+      currentAgent: job.currentAgent as AgentType | undefined,
+      completedAgents: (job.completedAgents as AgentType[]) || [],
+      failedAgents: (job.failedAgents as AgentType[]) || [],
+      progress: agentScheduler.getProgress((job.completedAgents as AgentType[]) || []),
+      totalTokens: job.totalTokens || 0,
+      error: job.errorMessage || undefined,
+      timestamp: new Date().toISOString(),
+    };
+  }
+
+  /**
+   * Cancel a job
+   */
+  async cancelJob(jobId: string): Promise<void> {
+    const job = await queueManager.getJob(jobId);
+    if (!job) {
+      throw new Error("Job not found");
+    }
+
+    await queueManager.cancelJob(jobId, job.projectId);
+    this.emitProgress(jobId, "cancelled", "Job cancelled by user");
+  }
+}
+
+export const orchestrator = new PipelineOrchestrator();

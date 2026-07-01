@@ -1,0 +1,236 @@
+.container {
+  width: 100%;
+  background: var(--color-surface);
+  border-radius: var(--radius-lg);
+  padding: 24px;
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 24px;
+}
+
+.header h3 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.refreshButton {
+  padding: 8px 16px;
+  background: var(--color-primary);
+  color: white;
+  border: none;
+  border-radius: var(--radius-md);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.refreshButton:hover {
+  background: var(--color-primary-dark);
+}
+
+.statistics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.statCard {
+  background: var(--color-background);
+  padding: 16px;
+  border-radius: var(--radius-md);
+  text-align: center;
+}
+
+.statValue {
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--color-text-primary);
+  margin-bottom: 4px;
+}
+
+.statLabel {
+  font-size: 12px;
+  text-transform: uppercase;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+
+.logsContainer {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.logItem {
+  background: var(--color-background);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  border-left: 4px solid var(--color-border);
+  transition: border-color 0.2s;
+}
+
+.logItem:hover {
+  border-left-color: var(--color-primary);
+}
+
+.logHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 12px;
+}
+
+.logTitle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.agentName {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.statusBadge {
+  padding: 4px 12px;
+  border-radius: var(--radius-full);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.statusCompleted {
+  background: rgba(34, 197, 94, 0.1);
+  color: var(--color-success);
+}
+
+.statusFailed {
+  background: rgba(239, 68, 68, 0.1);
+  color: var(--color-error);
+}
+
+.statusRunning {
+  background: rgba(59, 130, 246, 0.1);
+  color: var(--color-primary);
+}
+
+.statusWaiting {
+  background: rgba(156, 163, 175, 0.1);
+  color: var(--color-text-secondary);
+}
+
+.logMeta {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  display: flex;
+  gap: 4px;
+}
+
+.logDetails {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.logDetail {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.detailLabel {
+  font-size: 11px;
+  text-transform: uppercase;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+
+.detailValue {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--color-text-primary);
+}
+
+.retryCount {
+  color: var(--color-warning);
+  font-weight: 700;
+}
+
+.errorMessage {
+  padding: 12px;
+  background: rgba(239, 68, 68, 0.05);
+  border-left: 3px solid var(--color-error);
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  color: var(--color-error);
+  margin-top: 12px;
+}
+
+.validationErrors {
+  padding: 12px;
+  background: rgba(234, 179, 8, 0.05);
+  border-left: 3px solid var(--color-warning);
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  color: var(--color-warning);
+  margin-top: 12px;
+}
+
+.validationErrors ul {
+  margin: 8px 0 0 0;
+  padding-left: 20px;
+}
+
+.validationErrors li {
+  margin-bottom: 4px;
+}
+
+.emptyState {
+  text-align: center;
+  padding: 48px 24px;
+  color: var(--color-text-secondary);
+  font-size: 14px;
+}
+
+.loading {
+  text-align: center;
+  padding: 48px 24px;
+  color: var(--color-text-secondary);
+}
+
+.error {
+  padding: 16px;
+  background: rgba(239, 68, 68, 0.1);
+  border-left: 4px solid var(--color-error);
+  border-radius: var(--radius-md);
+  color: var(--color-error);
+}
+
+@media (max-width: 768px) {
+  .container {
+    padding: 16px;
+  }
+
+  .statistics {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .logDetails {
+    grid-template-columns: 1fr;
+  }
+
+  .logHeader {
+    flex-direction: column;
+    gap: 8px;
+  }
+}

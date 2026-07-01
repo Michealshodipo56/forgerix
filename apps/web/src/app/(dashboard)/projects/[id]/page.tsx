@@ -274,10 +274,12 @@ export default function ProjectDetailPage() {
             <Edit2 size={14} style={{ marginRight: "var(--spacing-1)" }} />
             Edit
           </Button>
-          <Button size="sm">
-            <RefreshCw size={14} style={{ marginRight: "var(--spacing-1)" }} />
-            Regenerate
-          </Button>
+          <Link href={`/dashboard/projects/${project.id}/generate`}>
+            <Button size="sm">
+              <RefreshCw size={14} style={{ marginRight: "var(--spacing-1)" }} />
+              Regenerate
+            </Button>
+          </Link>
           <Button variant="destructive" size="sm">
             <Trash2 size={14} />
           </Button>
@@ -317,16 +319,18 @@ export default function ProjectDetailPage() {
                         marginBottom: "var(--spacing-4)",
                       }}
                     >
-                      Click &ldquo;Regenerate&rdquo; to generate your AI-powered
-                      architecture specification.
+                      Click &ldquo;Generate Specification&rdquo; to start the AI-powered
+                      generation pipeline.
                     </p>
-                    <Button>
-                      <Zap
-                        size={16}
-                        style={{ marginRight: "var(--spacing-2)" }}
-                      />
-                      Generate Specification
-                    </Button>
+                    <Link href={`/dashboard/projects/${project.id}/generate`}>
+                      <Button>
+                        <Zap
+                          size={16}
+                          style={{ marginRight: "var(--spacing-2)" }}
+                        />
+                        Generate Specification
+                      </Button>
+                    </Link>
                   </>
                 ) : (
                   <>

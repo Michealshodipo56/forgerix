@@ -1,0 +1,240 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import styles from "./GenerationProgress.module.css";
+
+export type AgentType =
+  | "analyzer"
+  | "business_analysis"
+  | "prd"
+  | "user_stories"
+  | "architecture"
+  | "database"
+  | "backend"
+  | "frontend"
+  | "api"
+  | "security"
+  | "roadmap"
+  | "prompt_generator"
+  | "validation";
+
+export type JobStatus = "queued" | "running" | "completed" | "failed" | "cancelled";
+
+export interface ProgressUpdate {
+  jobId: string;
+  projectId: string;
+  status: JobStatus;
+  currentAgent?: AgentType;
+  currentAgentStatus?: "waiting" | "scheduled" | "running" | "generating" | "validating" | "completed" | "failed";
+  completedAgents: AgentType[];
+  failedAgents: AgentType[];
+  progress: number;
+  totalTokens: number;
+  message?: string;
+  error?: string;
+  timestamp: string;
+}
+
+interface AgentInfo {
+  type: AgentType;
+  name: string;
+  status: "waiting" | "completed" | "failed" | "running";
+}
+
+const AGENT_NAMES: Record<AgentType, string> = {
+  analyzer: "Project Analysis",
+  business_analysis: "Business Analysis",
+  prd: "Product Requirements",
+  user_stories: "User Stories",
+  architecture: "System Architecture",
+  database: "Database Design",
+  backend: "Backend Architecture",
+  frontend: "Frontend Architecture",
+  api: "API Specification",
+  security: "Security Architecture",
+  roadmap: "Implementation Roadmap",
+  prompt_generator: "AI Prompts",
+  validation: "Final Validation",
+};
+
+const AGENTS_ORDER: AgentType[] = [
+  "analyzer",
+  "business_analysis",
+  "prd",
+  "user_stories",
+  "architecture",
+  "database",
+  "backend",
+  "frontend",
+  "api",
+  "security",
+  "roadmap",
+  "prompt_generator",
+  "validation",
+];
+
+interface GenerationProgressProps {
+  jobId: string;
+  onComplete?: () => void;
+  onError?: (error: string) => void;
+}
+
+export default function GenerationProgress({
+  jobId,
+  onComplete,
+  onError,
+}: GenerationProgressProps) {
+  const [progress, setProgress] = useState<ProgressUpdate | null>(null);
+  const [agents, setAgents] = useState<AgentInfo[]>([]);
+  const [isConnected, setIsConnected] = useState(false);
+
+  useEffect(() => {
+    // Initialize agents
+    const initialAgents: AgentInfo[] = AGENTS_ORDER.map((type) => ({
+      type,
+      name: AGENT_NAMES[type],
+      status: "waiting",
+    }));
+    setAgents(initialAgents);
+
+    // Connect to SSE endpoint
+    const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
+    const eventSource = new EventSource(`${apiUrl}/api/v1/generation/${jobId}/progress`);
+
+    eventSource.onopen = () => {
+      setIsConnected(true);
+    };
+
+    eventSource.onmessage = (event) => {
+      try {
+        const update: ProgressUpdate = JSON.parse(event.data);
+        setProgress(update);
+
+        // Update agent statuses
+        const updatedAgents = initialAgents.map((agent) => {
+          if (update.completedAgents.includes(agent.type)) {
+            return { ...agent, status: "completed" as const };
+          }
+          if (update.failedAgents.includes(agent.type)) {
+            return { ...agent, status: "failed" as const };
+          }
+          if (update.currentAgent === agent.type) {
+            return { ...agent, status: "running" as const };
+          }
+          return agent;
+        });
+        setAgents(updatedAgents);
+
+        // Handle completion
+        if (update.status === "completed" && onComplete) {
+          onComplete();
+        }
+
+        // Handle error
+        if (update.status === "failed" && update.error && onError) {
+          onError(update.error);
+        }
+      } catch (error) {
+        console.error("Error parsing SSE message:", error);
+      }
+    };
+
+    eventSource.onerror = (error) => {
+      console.error("SSE error:", error);
+      setIsConnected(false);
+      eventSource.close();
+    };
+
+    // Cleanup
+    return () => {
+      eventSource.close();
+      setIsConnected(false);
+    };
+  }, [jobId, onComplete, onError]);
+
+  const getStatusIcon = (status: AgentInfo["status"]) => {
+    switch (status) {
+      case "completed":
+        return "✓";
+      case "failed":
+        return "✗";
+      case "running":
+        return "⏳";
+      default:
+        return "";
+    }
+  };
+
+  const getStatusClass = (status: AgentInfo["status"]) => {
+    switch (status) {
+      case "completed":
+        return styles.completed;
+      case "failed":
+        return styles.failed;
+      case "running":
+        return styles.running;
+      default:
+        return styles.waiting;
+    }
+  };
+
+  return (
+    <div className={styles.container}>
+      <div className={styles.header}>
+        <h2>Generation Progress</h2>
+        <div className={styles.connectionStatus}>
+          {isConnected ? (
+            <span className={styles.connected}>● Connected</span>
+          ) : (
+            <span className={styles.disconnected}>● Disconnected</span>
+          )}
+        </div>
+      </div>
+
+      {progress && (
+        <div className={styles.progressBar}>
+          <div className={styles.progressFill} style={{ width: `${progress.progress}%` }}>
+            <span className={styles.progressText}>{progress.progress}%</span>
+          </div>
+        </div>
+      )}
+
+      {progress?.message && (
+        <div className={styles.message}>{progress.message}</div>
+      )}
+
+      {progress?.error && (
+        <div className={styles.error}>
+          <strong>Error:</strong> {progress.error}
+        </div>
+      )}
+
+      <div className={styles.agentsList}>
+        {agents.map((agent) => (
+          <div key={agent.type} className={`${styles.agentItem} ${getStatusClass(agent.status)}`}>
+            <div className={styles.agentIcon}>{getStatusIcon(agent.status)}</div>
+            <div className={styles.agentName}>{agent.name}</div>
+            <div className={styles.agentStatus}>{agent.status}</div>
+          </div>
+        ))}
+      </div>
+
+      {progress && (
+        <div className={styles.stats}>
+          <div className={styles.stat}>
+            <span className={styles.statLabel}>Status:</span>
+            <span className={styles.statValue}>{progress.status}</span>
+          </div>
+          <div className={styles.stat}>
+            <span className={styles.statLabel}>Tokens Used:</span>
+            <span className={styles.statValue}>{progress.totalTokens.toLocaleString()}</span>
+          </div>
+          <div className={styles.stat}>
+            <span className={styles.statLabel}>Completed:</span>
+            <span className={styles.statValue}>{progress.completedAgents.length} / {AGENTS_ORDER.length}</span>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

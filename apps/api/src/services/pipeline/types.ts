@@ -1,0 +1,125 @@
+export type AgentType =
+  | "analyzer"
+  | "business_analysis"
+  | "prd"
+  | "user_stories"
+  | "architecture"
+  | "database"
+  | "backend"
+  | "frontend"
+  | "api"
+  | "security"
+  | "roadmap"
+  | "prompt_generator"
+  | "validation";
+
+export type JobStatus = "queued" | "running" | "completed" | "failed" | "cancelled";
+
+export type AgentStatus =
+  | "waiting"
+  | "scheduled"
+  | "running"
+  | "generating"
+  | "validating"
+  | "completed"
+  | "failed";
+
+export interface ProjectContext {
+  projectId: string;
+  userId: string;
+  projectName: string;
+  projectDescription: string;
+  techPreferences: Record<string, any>;
+  scaleTarget: string;
+  aiProvider: string;
+  aiModel?: string;
+  generationOptions?: Record<string, any>;
+  documents: Record<AgentType, any>;
+  metadata: Record<string, any>;
+}
+
+export interface AgentInput {
+  context: ProjectContext;
+  agentType: AgentType;
+  retryCount: number;
+}
+
+export interface AgentOutput {
+  success: boolean;
+  data?: any;
+  errors?: string[];
+  tokensUsed?: number;
+  validationErrors?: string[];
+}
+
+export interface GenerationJobData {
+  id: string;
+  projectId: string;
+  status: JobStatus;
+  currentAgent?: AgentType;
+  completedAgents: AgentType[];
+  failedAgents: AgentType[];
+  context: ProjectContext;
+  aiProvider: string;
+  aiModel?: string;
+  totalTokens: number;
+  retryCount: number;
+  errorMessage?: string;
+  startedAt?: Date;
+  completedAt?: Date;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface AgentExecutionData {
+  id: string;
+  jobId: string;
+  agentType: AgentType;
+  status: AgentStatus;
+  aiProvider: string;
+  aiModel?: string;
+  tokensUsed: number;
+  retryCount: number;
+  errorMessage?: string;
+  validationErrors?: string[];
+  output?: any;
+  startedAt?: Date;
+  completedAt?: Date;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export const AGENT_EXECUTION_ORDER: AgentType[] = [
+  "analyzer",
+  "business_analysis",
+  "prd",
+  "user_stories",
+  "architecture",
+  "database",
+  "backend",
+  "frontend",
+  "api",
+  "security",
+  "roadmap",
+  "prompt_generator",
+  "validation",
+];
+
+export const AGENT_DEPENDENCIES: Record<AgentType, AgentType[]> = {
+  analyzer: [],
+  business_analysis: ["analyzer"],
+  prd: ["business_analysis"],
+  user_stories: ["prd"],
+  architecture: ["user_stories"],
+  database: ["architecture"],
+  backend: ["architecture", "database"],
+  frontend: ["architecture"],
+  api: ["backend", "frontend"],
+  security: ["api"],
+  roadmap: ["security"],
+  prompt_generator: ["roadmap"],
+  validation: ["prompt_generator"],
+};
+
+export const MAX_RETRY_COUNT = 3;
+export const RETRY_DELAY_MS = 2000; // 2 seconds

@@ -142,7 +142,7 @@ Shared context
 Execution engine
 
 
-## Milestone 14
+## Milestone 14 ✅
 
 Generation Progress
 
@@ -150,12 +150,16 @@ Live progress
 Streaming
 Logs
 Status
+
+**COMPLETED** - Real-time SSE streaming, progress tracking, execution logs, error handling
 🧠 Phase 5 — AI Agents
 
 
-## Milestone 15
+## Milestone 15 ✅
 
 Analyzer Agent
+
+**COMPLETED** - First AI agent implemented with full validation, tests, and document storage
 
 
 ## Milestone 16

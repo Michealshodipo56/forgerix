@@ -66,3 +66,113 @@ export const projects = pgTable("projects", {
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
 });
+
+export const jobStatusEnum = pgEnum("job_status", [
+  "queued",
+  "running",
+  "completed",
+  "failed",
+  "cancelled",
+]);
+
+export const agentTypeEnum = pgEnum("agent_type", [
+  "analyzer",
+  "business_analysis",
+  "prd",
+  "user_stories",
+  "architecture",
+  "database",
+  "backend",
+  "frontend",
+  "api",
+  "security",
+  "roadmap",
+  "prompt_generator",
+  "validation",
+]);
+
+export const agentStatusEnum = pgEnum("agent_status", [
+  "waiting",
+  "scheduled",
+  "running",
+  "generating",
+  "validating",
+  "completed",
+  "failed",
+]);
+
+export const generationJobs = pgTable("generation_jobs", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  projectId: uuid("project_id")
+    .references(() => projects.id)
+    .notNull(),
+  status: jobStatusEnum("status").default("queued").notNull(),
+  currentAgent: agentTypeEnum("current_agent"),
+  completedAgents: jsonb("completed_agents").default([]),
+  failedAgents: jsonb("failed_agents").default([]),
+  context: jsonb("context").default({}),
+  aiProvider: varchar("ai_provider", { length: 64 }),
+  aiModel: varchar("ai_model", { length: 128 }),
+  totalTokens: integer("total_tokens").default(0),
+  retryCount: integer("retry_count").default(0),
+  errorMessage: text("error_message"),
+  startedAt: timestamp("started_at", { withTimezone: true }),
+  completedAt: timestamp("completed_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
+});
+
+export const agentExecutions = pgTable("agent_executions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  jobId: uuid("job_id")
+    .references(() => generationJobs.id)
+    .notNull(),
+  agentType: agentTypeEnum("agent_type").notNull(),
+  status: agentStatusEnum("status").default("waiting").notNull(),
+  aiProvider: varchar("ai_provider", { length: 64 }),
+  aiModel: varchar("ai_model", { length: 128 }),
+  tokensUsed: integer("tokens_used").default(0),
+  retryCount: integer("retry_count").default(0),
+  errorMessage: text("error_message"),
+  validationErrors: jsonb("validation_errors").default([]),
+  output: jsonb("output"),
+  startedAt: timestamp("started_at", { withTimezone: true }),
+  completedAt: timestamp("completed_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
+});
+
+export const documentTypeEnum = pgEnum("document_type", [
+  "business_analysis",
+  "prd",
+  "user_stories",
+  "architecture",
+  "database_schema",
+  "backend_spec",
+  "frontend_spec",
+  "api_spec",
+  "security_spec",
+  "roadmap",
+  "cursor_prompt",
+  "claude_prompt",
+  "copilot_prompt",
+]);
+
+export const documents = pgTable("documents", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  projectId: uuid("project_id")
+    .references(() => projects.id)
+    .notNull(),
+  jobId: uuid("job_id").references(() => generationJobs.id),
+  agentExecutionId: uuid("agent_execution_id").references(
+    () => agentExecutions.id
+  ),
+  documentType: documentTypeEnum("document_type").notNull(),
+  version: integer("version").default(1).notNull(),
+  title: varchar("title", { length: 256 }).notNull(),
+  content: text("content").notNull(),
+  metadata: jsonb("metadata").default({}),
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
+});

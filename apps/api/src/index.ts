@@ -6,6 +6,8 @@ import Fastify from "fastify";
 
 import authRoutes from "./routes/auth";
 import projectRoutes from "./routes/projects";
+import generationRoutes from "./routes/generation";
+import documentRoutes from "./routes/documents";
 
 config();
 
@@ -32,6 +34,8 @@ const start = async () => {
     // Register routes
     await server.register(authRoutes, { prefix: "/api/v1" });
     await server.register(projectRoutes, { prefix: "/api/v1" });
+    await server.register(generationRoutes, { prefix: "/api/v1" });
+    await server.register(documentRoutes, { prefix: "/api/v1" });
 
     server.get("/health", async (_request, _reply) => {
       return { status: "ok", timestamp: new Date().toISOString() };
