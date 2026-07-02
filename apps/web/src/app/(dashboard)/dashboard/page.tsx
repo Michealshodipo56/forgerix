@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import {
   Plus,
   Folder,
@@ -9,11 +8,9 @@ import {
   Loader2,
   XCircle,
 } from "lucide-react";
+import Link from "next/link";
 import React from "react";
 
-import { Badge } from "@/components/foundation/Badge";
-import { Button } from "@/components/foundation/Button";
-import { Skeleton } from "@/components/foundation/Skeleton";
 import {
   Card,
   CardContent,
@@ -21,6 +18,10 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/data-display/Card";
+import { Badge } from "@/components/foundation/Badge";
+import { Button } from "@/components/foundation/Button";
+import { Skeleton } from "@/components/foundation/Skeleton";
+
 import styles from "./page.module.css";
 
 // ── Types ────────────────────────────────────────────────────────────────────

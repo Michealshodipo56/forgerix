@@ -1,8 +1,10 @@
-import React from "react";
-import Link from "next/link";
 import { Menu, Bell, User } from "lucide-react";
-import { cn } from "@/lib/utils";
+import Link from "next/link";
+import React from "react";
+
 import { Button } from "@/components/foundation/Button";
+import { cn } from "@/lib/utils";
+
 import styles from "./Navbar.module.css";
 
 interface NavbarProps {

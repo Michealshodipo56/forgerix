@@ -1,0 +1,161 @@
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-6);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-2);
+}
+
+.label {
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+  color: var(--color-neutral-700);
+}
+
+[data-theme="dark"] .label {
+  color: var(--color-neutral-300);
+}
+
+.optional {
+  font-weight: 400;
+  color: var(--color-neutral-500);
+}
+
+.textarea {
+  padding: var(--spacing-3);
+  border: 1px solid var(--color-neutral-300);
+  border-radius: var(--border-radius-lg);
+  font-size: var(--font-size-base);
+  font-family: inherit;
+  resize: vertical;
+  min-height: 100px;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.textarea:focus {
+  outline: none;
+  border-color: var(--color-primary-500);
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+}
+
+[data-theme="dark"] .textarea {
+  background-color: var(--color-neutral-800);
+  border-color: var(--color-neutral-700);
+  color: var(--color-neutral-100);
+}
+
+[data-theme="dark"] .textarea:focus {
+  border-color: var(--color-primary-500);
+}
+
+.optionsGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--spacing-3);
+}
+
+.optionCard {
+  padding: var(--spacing-4);
+  border: 2px solid var(--color-neutral-200);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  background-color: var(--color-neutral-50);
+}
+
+.optionCard:hover {
+  border-color: var(--color-primary-300);
+  background-color: var(--color-primary-50);
+}
+
+.optionCard.selected {
+  border-color: var(--color-primary-500);
+  background-color: var(--color-primary-50);
+}
+
+[data-theme="dark"] .optionCard {
+  background-color: var(--color-neutral-800);
+  border-color: var(--color-neutral-700);
+}
+
+[data-theme="dark"] .optionCard:hover {
+  border-color: var(--color-primary-500);
+  background-color: var(--color-neutral-700);
+}
+
+[data-theme="dark"] .optionCard.selected {
+  border-color: var(--color-primary-500);
+  background-color: var(--color-neutral-700);
+}
+
+.optionContent {
+  text-align: center;
+}
+
+.optionTitle {
+  font-size: var(--font-size-base);
+  font-weight: 600;
+  margin: 0 0 var(--spacing-2) 0;
+  color: var(--color-neutral-900);
+}
+
+[data-theme="dark"] .optionTitle {
+  color: var(--color-neutral-100);
+}
+
+.optionDescription {
+  font-size: var(--font-size-sm);
+  color: var(--color-neutral-600);
+  margin: 0;
+}
+
+[data-theme="dark"] .optionDescription {
+  color: var(--color-neutral-400);
+}
+
+.techGrid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-2);
+}
+
+.techBadge {
+  cursor: pointer;
+  transition: all 0.2s ease;
+  user-select: none;
+}
+
+.techBadge:hover {
+  transform: translateY(-1px);
+}
+
+.selectedTech {
+  background-color: var(--color-primary-600);
+  color: white;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--spacing-3);
+  padding-top: var(--spacing-4);
+  border-top: 1px solid var(--color-neutral-200);
+  margin-top: var(--spacing-2);
+}
+
+[data-theme="dark"] .actions {
+  border-top-color: var(--color-neutral-700);
+}
+
+@media (max-width: 768px) {
+  .optionsGrid {
+    grid-template-columns: 1fr;
+  }
+  
+  .actions {
+    flex-direction: column-reverse;
+  }
+}

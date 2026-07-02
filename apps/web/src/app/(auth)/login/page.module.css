@@ -1,40 +1,60 @@
 .logo {
-  display: flex;
-  justify-content: center;
-  margin-bottom: var(--spacing-6);
-  font-family: var(--font-display);
-  font-size: var(--text-2xl);
-  font-weight: var(--font-weight-bold);
-  color: var(--primary-500);
+  font-family: var(--font-outfit);
+  font-size: var(--font-size-xl);
+  font-weight: 700;
+  color: var(--color-primary-600);
   text-decoration: none;
+  margin-bottom: var(--spacing-6);
+  display: block;
+  text-align: center;
 }
+
 .form {
   display: flex;
   flex-direction: column;
   gap: var(--spacing-4);
-  margin-top: var(--spacing-4);
 }
-.footer {
-  margin-top: var(--spacing-6);
-  text-align: center;
-  font-size: var(--text-sm);
-  color: var(--text-secondary);
+
+.error {
+  padding: var(--spacing-3);
+  background-color: var(--color-red-50);
+  border: 1px solid var(--color-red-200);
+  border-radius: var(--border-radius-lg);
+  color: var(--color-red-700);
+  font-size: var(--font-size-sm);
 }
-.link {
-  color: var(--primary-500);
-  font-weight: var(--font-weight-medium);
+
+[data-theme="dark"] .error {
+  background-color: rgba(239, 68, 68, 0.1);
+  border-color: rgba(239, 68, 68, 0.3);
+  color: var(--color-red-300);
+}
+
+.forgotPassword {
+  color: var(--color-primary-600);
   text-decoration: none;
+  font-size: var(--font-size-sm);
+  text-align: right;
+  margin-top: var(--spacing-1);
 }
-.link:hover {
+
+.forgotPassword:hover {
   text-decoration: underline;
 }
-.forgotPassword {
-  font-size: var(--text-xs);
-  color: var(--primary-500);
-  text-decoration: none;
-  align-self: flex-end;
-  margin-top: calc(-1 * var(--spacing-2));
+
+.footer {
+  text-align: center;
+  color: var(--color-neutral-600);
+  font-size: var(--font-size-sm);
+  margin-top: var(--spacing-4);
 }
-.forgotPassword:hover {
+
+.link {
+  color: var(--color-primary-600);
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.link:hover {
   text-decoration: underline;
 }

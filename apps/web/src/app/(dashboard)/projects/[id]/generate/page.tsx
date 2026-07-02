@@ -1,9 +1,11 @@
 "use client";
 
-import { useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import GenerationProgress from "@/components/GenerationProgress";
+import { useState } from "react";
+
 import GenerationLogs from "@/components/GenerationLogs";
+import GenerationProgress from "@/components/GenerationProgress";
+
 import styles from "./page.module.css";
 
 export default function GeneratePage() {

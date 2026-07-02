@@ -1,0 +1,109 @@
+export interface Project {
+  id: string;
+  name: string;
+  description: string;
+  status: 'draft' | 'generating' | 'completed' | 'failed';
+  progress: number;
+  createdAt: string;
+  updatedAt: string;
+  userId: string;
+  techPreferences?: Record<string, unknown>;
+  scaleTarget?: string;
+  documentsCount: number;
+  lastGeneratedAt?: string;
+}
+
+export interface CreateProjectInput {
+  name: string;
+  description: string;
+  techPreferences?: Record<string, unknown>;
+  scaleTarget?: string;
+}
+
+export interface ProjectDocument {
+  id: string;
+  projectId: string;
+  documentType: string;
+  title: string;
+  content: string;
+  version: number;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+// API base URL
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
+
+class ProjectsAPI {
+  private async request<T = unknown>(endpoint: string, options: RequestInit = {}): Promise<T> {
+    const token = localStorage.getItem("auth_token");
+    
+    const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+      ...options,
+      headers: {
+        "Content-Type": "application/json",
+        ...(token && { Authorization: `Bearer ${token}` }),
+        ...options.headers,
+      },
+    });
+
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({ message: "An error occurred" })) as { message?: string };
+      throw new Error(error.message || response.statusText);
+    }
+
+    return response.json() as T;
+  }
+
+  async getProjects(): Promise<Project[]> {
+    return this.request<Project[]>("/projects");
+  }
+
+  async getProject(id: string): Promise<Project> {
+    return this.request<Project>(`/projects/${id}`);
+  }
+
+  async createProject(data: CreateProjectInput): Promise<Project> {
+    return this.request<Project>("/projects", {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  }
+
+  async updateProject(id: string, data: Partial<CreateProjectInput>): Promise<Project> {
+    return this.request<Project>(`/projects/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(data),
+    });
+  }
+
+  async deleteProject(id: string): Promise<void> {
+    return this.request<void>(`/projects/${id}`, {
+      method: "DELETE",
+    });
+  }
+
+  async duplicateProject(id: string): Promise<Project> {
+    return this.request<Project>(`/projects/${id}/duplicate`, {
+      method: "POST",
+    });
+  }
+
+  async startGeneration(id: string, options?: { aiProvider?: string; aiModel?: string }): Promise<{ jobId: string }> {
+    return this.request<{ jobId: string }>(`/projects/${id}/generate`, {
+      method: "POST",
+      body: JSON.stringify(options || {}),
+    });
+  }
+
+  async getProjectDocuments(id: string): Promise<ProjectDocument[]> {
+    return this.request<ProjectDocument[]>(`/projects/${id}/documents`);
+  }
+
+  async getDocument(projectId: string, documentId: string): Promise<ProjectDocument> {
+    return this.request<ProjectDocument>(`/projects/${projectId}/documents/${documentId}`);
+  }
+}
+
+export const projectsAPI = new ProjectsAPI();

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+
 import styles from "./GenerationProgress.module.css";
 
 export type AgentType =
@@ -107,7 +108,7 @@ export default function GenerationProgress({
 
     eventSource.onmessage = (event) => {
       try {
-        const update: ProgressUpdate = JSON.parse(event.data);
+        const update = JSON.parse(event.data) as ProgressUpdate;
         setProgress(update);
 
         // Update agent statuses

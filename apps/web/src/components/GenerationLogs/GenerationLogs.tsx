@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
+
 import styles from "./GenerationLogs.module.css";
 
 interface AgentLog {
@@ -44,7 +45,7 @@ export default function GenerationLogs({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchLogs = async () => {
+  const fetchLogs = useCallback(async () => {
     try {
       const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
       const response = await fetch(`${apiUrl}/api/v1/generation/${jobId}/logs`);
@@ -53,7 +54,12 @@ export default function GenerationLogs({
         throw new Error("Failed to fetch logs");
       }
 
-      const data = await response.json();
+      const data = await response.json() as { 
+        data: { 
+          logs: AgentLog[]; 
+          statistics: LogStatistics; 
+        }; 
+      };
       setLogs(data.data.logs);
       setStatistics(data.data.statistics);
       setError(null);
@@ -62,16 +68,22 @@ export default function GenerationLogs({
     } finally {
       setLoading(false);
     }
-  };
+  }, [jobId]);
 
   useEffect(() => {
-    fetchLogs();
+    const loadLogs = async () => {
+      await fetchLogs();
+    };
+
+    void loadLogs();
 
     if (autoRefresh) {
-      const interval = setInterval(fetchLogs, refreshInterval);
+      const interval = setInterval(() => {
+        void fetchLogs();
+      }, refreshInterval);
       return () => clearInterval(interval);
     }
-  }, [jobId, autoRefresh, refreshInterval]);
+  }, [jobId, autoRefresh, refreshInterval, fetchLogs]);
 
   const formatDuration = (ms: number | null) => {
     if (ms === null) return "N/A";
@@ -113,7 +125,10 @@ export default function GenerationLogs({
     <div className={styles.container}>
       <div className={styles.header}>
         <h3>Execution Logs</h3>
-        <button onClick={fetchLogs} className={styles.refreshButton}>
+        <button 
+          onClick={() => { void fetchLogs(); }} 
+          className={styles.refreshButton}
+        >
           Refresh
         </button>
       </div>

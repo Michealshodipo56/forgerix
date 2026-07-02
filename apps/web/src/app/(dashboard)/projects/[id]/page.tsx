@@ -1,409 +1,412 @@
 "use client";
 
-import Link from "next/link";
-import {
-  ArrowLeft,
-  CheckCircle2,
+import { 
+  ArrowLeft, 
+  Play, 
+  Pause, 
+  RotateCcw, 
+  Download, 
+  Share2, 
+  FileText,
   Clock,
-  Code2,
-  Copy,
-  Download,
-  Edit2,
-  Folder,
-  Layers,
-  Loader2,
-  RefreshCw,
-  Server,
-  Trash2,
-  XCircle,
-  Zap,
+  CheckCircle2,
+  AlertCircle,
+  Loader2
 } from "lucide-react";
-import React, { useState } from "react";
+import { useParams, useRouter } from "next/navigation";
+import React, { useEffect, useState, useCallback } from "react";
 
+import { Card, CardHeader, CardTitle, CardContent } from "@/components/data-display/Card";
+import { useToast } from "@/components/feedback/Toast";
 import { Badge } from "@/components/foundation/Badge";
 import { Button } from "@/components/foundation/Button";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/data-display/Card";
+import GenerationLogs from "@/components/GenerationLogs";
+import GenerationProgress from "@/components/GenerationProgress";
+import { projectsAPI, type Project, type ProjectDocument } from "@/lib/projects";
+
 import styles from "./page.module.css";
 
-// ── Types ─────────────────────────────────────────────────────────────────────
-type ProjectStatus = "draft" | "generating" | "completed" | "failed";
-
-interface TechStack {
-  frontend: string[];
-  backend: string[];
-  database: string[];
-  infrastructure: string[];
+interface GenerationStatus {
+  jobId?: string;
+  status: "idle" | "running" | "completed" | "failed";
+  progress: number;
+  currentAgent?: string;
+  message?: string;
+  error?: string;
 }
 
-interface ProjectDetail {
-  id: string;
-  title: string;
-  description: string;
-  status: ProjectStatus;
-  scaleTarget: string;
-  generationCount: number;
-  isPublic: boolean;
-  updatedAt: string;
-  createdAt: string;
-  techStack: TechStack;
-  generatedSpec?: string;
-}
+export default function ProjectDetailPage() {
+  const params = useParams();
+  const router = useRouter();
+  const { toast } = useToast();
 
-// ── Mock data ─────────────────────────────────────────────────────────────────
-const MOCK_PROJECT: ProjectDetail = {
-  id: "1",
-  title: "AI-Powered E-Commerce Platform",
-  description:
-    "Full-stack e-commerce with Stripe payment integration, AI-driven product recommendations, inventory management, and a multi-vendor marketplace system.",
-  status: "completed",
-  scaleTarget: "large",
-  generationCount: 3,
-  isPublic: false,
-  updatedAt: new Date(Date.now() - 2 * 3600 * 1000).toISOString(),
-  createdAt: new Date(Date.now() - 7 * 86400 * 1000).toISOString(),
-  techStack: {
-    frontend: ["Next.js 14", "TypeScript", "Tailwind CSS", "shadcn/ui"],
-    backend: ["Node.js", "Fastify", "Redis", "BullMQ"],
-    database: ["PostgreSQL", "Drizzle ORM", "Redis Cache"],
-    infrastructure: ["Docker", "Kubernetes", "Nginx", "GitHub Actions"],
-  },
-  generatedSpec: `# AI-Powered E-Commerce Platform — Architecture Specification
-
-## Overview
-A scalable multi-vendor marketplace designed for 100k+ concurrent users, featuring real-time inventory updates, AI-powered recommendation engine, and Stripe-powered checkout.
-
-## Core Modules
-1. **Product Catalog Service** — ElasticSearch-backed search, faceted filtering, CDN-cached images
-2. **Order Management** — Saga pattern for distributed transactions, event-sourced order history
-3. **AI Recommendation Engine** — Collaborative filtering + content-based hybrid model via Python microservice
-4. **Payment Gateway** — Stripe Connect for multi-vendor payouts, idempotent webhook handling
-5. **Inventory Manager** — Optimistic UI with distributed locking via Redis
-
-## Database Schema (key tables)
-- \`users\`, \`vendors\`, \`products\`, \`product_variants\`, \`orders\`, \`order_items\`, \`payments\`
-
-## API Design
-RESTful endpoints under \`/api/v1\` with JSON:API conventions. WebSocket channel for real-time inventory and order status.
-
-## Security Considerations
-- JWT + refresh token rotation
-- PCI-DSS compliant payment handling (no card data stored)
-- Row-level security in PostgreSQL
-- Rate limiting: 100 req/min per IP, 1000 req/min per authenticated user
-`,
-};
-
-const STATUS_MAP: Record<
-  ProjectStatus,
-  {
-    label: string;
-    variant: "default" | "success" | "warning" | "error" | "info";
-    icon: React.ReactNode;
-  }
-> = {
-  draft: { label: "Draft", variant: "default", icon: <Folder size={14} /> },
-  generating: {
-    label: "Generating",
-    variant: "info",
-    icon: <Loader2 size={14} className={styles.spin} />,
-  },
-  completed: {
-    label: "Completed",
-    variant: "success",
-    icon: <CheckCircle2 size={14} />,
-  },
-  failed: { label: "Failed", variant: "error", icon: <XCircle size={14} /> },
-};
-
-function timeAgo(iso: string) {
-  const diff = Date.now() - new Date(iso).getTime();
-  const mins = Math.floor(diff / 60000);
-  if (mins < 60) return `${mins}m ago`;
-  const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs}h ago`;
-  return `${Math.floor(hrs / 24)}d ago`;
-}
-
-function fmtDate(iso: string) {
-  return new Date(iso).toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
+  const showToast = (title: string, variant: "default" | "success" | "error" = "default") => {
+    toast({ title, variant });
+  };
+  
+  const [project, setProject] = useState<Project | null>(null);
+  const [documents, setDocuments] = useState<ProjectDocument[]>([]);
+  const [generationStatus, setGenerationStatus] = useState<GenerationStatus>({
+    status: "idle",
+    progress: 0,
   });
-}
+  const [loading, setLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState<"overview" | "documents" | "generation">("overview");
 
-// ── Tech Stack Section ────────────────────────────────────────────────────────
-const STACK_ICONS: Record<string, React.ReactNode> = {
-  frontend: <Code2 size={16} />,
-  backend: <Server size={16} />,
-  database: <Layers size={16} />,
-  infrastructure: <Zap size={16} />,
-};
+  const loadProject = useCallback(async () => {
+    try {
+      const data = await projectsAPI.getProject(params.id as string);
+      setProject(data);
+      
+      // Set initial generation status based on project status
+      setGenerationStatus({
+        status: data.status === "generating" ? "running" : 
+                data.status === "completed" ? "completed" :
+                data.status === "failed" ? "failed" : "idle",
+        progress: data.progress,
+      });
+    } catch (error) {
+      showToast("Failed to load project", "error");
+      router.push("/dashboard");
+    } finally {
+      setLoading(false);
+    }
+  }, [params.id, router]);
 
-function TechStackSection({ stack }: { stack: TechStack }) {
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Tech Stack</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <div className={styles.stackGrid}>
-          {(Object.entries(stack) as [keyof TechStack, string[]][]).map(
-            ([category, items]) => (
-              <div key={category} className={styles.stackGroup}>
-                <div className={styles.stackGroupLabel}>
-                  {STACK_ICONS[category]}
-                  <span>
-                    {category.charAt(0).toUpperCase() + category.slice(1)}
-                  </span>
-                </div>
-                <div className={styles.stackTags}>
-                  {items.map((item) => (
-                    <span key={item} className={styles.stackTag}>
-                      {item}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            ),
-          )}
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
+  const loadDocuments = useCallback(async () => {
+    try {
+      const data = await projectsAPI.getProjectDocuments(params.id as string);
+      setDocuments(data);
+    } catch (error) {
+      console.error("Failed to load documents:", error);
+    }
+  }, [params.id]);
 
-// ── Spec Viewer ────────────────────────────────────────────────────────────────
-function SpecViewer({ spec }: { spec: string }) {
-  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    const loadData = async () => {
+      if (params.id) {
+        try {
+          await Promise.all([loadProject(), loadDocuments()]);
+        } catch (error) {
+          console.error("Failed to load project data:", error);
+        }
+      }
+    };
+    
+    void loadData();
+  }, [params.id, loadProject, loadDocuments]);
 
-  const handleCopy = async () => {
-    await navigator.clipboard.writeText(spec);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  const handleStartGeneration = async () => {
+    if (!project) return;
+
+    try {
+      const { jobId } = await projectsAPI.startGeneration(project.id);
+      setGenerationStatus({
+        jobId,
+        status: "running",
+        progress: 0,
+        message: "Starting generation...",
+      });
+      showToast("Generation started!", "success");
+      setActiveTab("generation");
+    } catch (error) {
+      showToast("Failed to start generation", "error");
+    }
   };
 
-  return (
-    <Card>
-      <CardHeader>
-        <div className={styles.specHeader}>
-          <CardTitle>Generated Specification</CardTitle>
-          <div className={styles.specActions}>
-            <Button variant="ghost" size="sm" onClick={handleCopy}>
-              <Copy size={14} style={{ marginRight: "var(--spacing-1)" }} />
-              {copied ? "Copied!" : "Copy"}
-            </Button>
-            <Button variant="ghost" size="sm">
-              <Download size={14} style={{ marginRight: "var(--spacing-1)" }} />
-              Export
-            </Button>
-          </div>
-        </div>
-      </CardHeader>
-      <CardContent>
-        <pre className={styles.specContent}>{spec}</pre>
-      </CardContent>
-    </Card>
-  );
-}
+  const handleStopGeneration = () => {
+    // This would call an API endpoint to cancel the generation
+    setGenerationStatus(prev => ({
+      ...prev,
+      status: "idle",
+      message: "Generation stopped by user",
+    }));
+    showToast("Generation stopped", "default");
+  };
 
-// ── Page ──────────────────────────────────────────────────────────────────────
-export default function ProjectDetailPage() {
-  const project = MOCK_PROJECT;
-  const status = STATUS_MAP[project.status];
+  const handleRegenerateProject = async () => {
+    if (!confirm("This will restart the generation process. Continue?")) {
+      return;
+    }
+    await handleStartGeneration();
+  };
+
+  const handleExportProject = () => {
+    // Implementation for exporting project
+    showToast("Export feature coming soon!", "default");
+  };
+
+  const handleShareProject = () => {
+    // Implementation for sharing project
+    showToast("Share feature coming soon!", "default");
+  };
+
+  const formatDate = (dateString: string) => {
+    return new Date(dateString).toLocaleDateString('en-US', {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  };
+
+  const getStatusConfig = (status: string) => {
+    switch (status) {
+      case "draft":
+        return { label: "Draft", variant: "secondary" as const, icon: <FileText size={16} /> };
+      case "generating":
+        return { label: "Generating", variant: "warning" as const, icon: <Loader2 size={16} className={styles.spin} /> };
+      case "completed":
+        return { label: "Completed", variant: "success" as const, icon: <CheckCircle2 size={16} /> };
+      case "failed":
+        return { label: "Failed", variant: "destructive" as const, icon: <AlertCircle size={16} /> };
+      default:
+        return { label: "Unknown", variant: "secondary" as const, icon: <FileText size={16} /> };
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className={styles.loading}>
+        <Loader2 className={styles.spin} size={32} />
+        <p>Loading project...</p>
+      </div>
+    );
+  }
+
+  if (!project) {
+    return (
+      <div className={styles.error}>
+        <AlertCircle size={32} />
+        <p>Project not found</p>
+        <Button onClick={() => router.push("/dashboard")}>
+          Back to Dashboard
+        </Button>
+      </div>
+    );
+  }
+
+  const status = getStatusConfig(project.status);
 
   return (
     <div className={styles.container}>
-      {/* Breadcrumb */}
-      <Link href="/dashboard/projects" className={styles.back}>
-        <ArrowLeft size={16} />
-        Back to Projects
-      </Link>
-
       {/* Header */}
       <div className={styles.header}>
-        <div className={styles.headerInfo}>
-          <div className={styles.titleRow}>
-            <h1 className="heading-1">{project.title}</h1>
-            <Badge variant={status.variant}>
-              <span className={styles.badgeInner}>
+        <div className={styles.headerLeft}>
+          <Button 
+            variant="ghost" 
+            onClick={() => router.push("/dashboard")}
+            className={styles.backButton}
+          >
+            <ArrowLeft size={20} />
+            Back to Dashboard
+          </Button>
+          
+          <div className={styles.projectInfo}>
+            <h1 className={styles.title}>{project.name}</h1>
+            <div className={styles.metadata}>
+              <Badge 
+                variant={
+                  status.variant === "secondary" ? "default" : 
+                  status.variant === "destructive" ? "error" : 
+                  status.variant
+                } 
+                className={styles.statusBadge}
+              >
                 {status.icon}
                 {status.label}
+              </Badge>
+              <span className={styles.metaItem}>
+                <Clock size={16} />
+                Updated {formatDate(project.updatedAt)}
               </span>
-            </Badge>
-          </div>
-          <p
-            className="body"
-            style={{
-              color: "var(--text-secondary)",
-              marginTop: "var(--spacing-2)",
-            }}
-          >
-            {project.description}
-          </p>
-          <div className={styles.metaRow}>
-            <span className={styles.metaItem}>
-              <Clock size={13} />
-              Updated {timeAgo(project.updatedAt)}
-            </span>
-            <span className={styles.metaSep}>·</span>
-            <span className={styles.metaItem}>
-              Created {fmtDate(project.createdAt)}
-            </span>
-            <span className={styles.metaSep}>·</span>
-            <span className={styles.metaItem}>
-              Scale: <strong>{project.scaleTarget}</strong>
-            </span>
-            <span className={styles.metaSep}>·</span>
-            <span className={styles.metaItem}>
-              <RefreshCw size={13} />
-              {project.generationCount} generation
-              {project.generationCount !== 1 ? "s" : ""}
-            </span>
+              <span className={styles.metaItem}>
+                <FileText size={16} />
+                {project.documentsCount} documents
+              </span>
+            </div>
           </div>
         </div>
 
-        {/* Actions */}
         <div className={styles.headerActions}>
-          <Button variant="outline" size="sm">
-            <Edit2 size={14} style={{ marginRight: "var(--spacing-1)" }} />
-            Edit
-          </Button>
-          <Link href={`/dashboard/projects/${project.id}/generate`}>
-            <Button size="sm">
-              <RefreshCw size={14} style={{ marginRight: "var(--spacing-1)" }} />
+          {project.status === "completed" && (
+            <>
+              <Button variant="outline" onClick={handleExportProject}>
+                <Download size={16} />
+                Export
+              </Button>
+              <Button variant="outline" onClick={handleShareProject}>
+                <Share2 size={16} />
+                Share
+              </Button>
+            </>
+          )}
+          
+          {(project.status === "draft" || project.status === "failed") && (
+            <Button onClick={handleStartGeneration}>
+              <Play size={16} />
+              Generate Blueprint
+            </Button>
+          )}
+          
+          {project.status === "generating" && (
+            <Button variant="destructive" onClick={handleStopGeneration}>
+              <Pause size={16} />
+              Stop Generation
+            </Button>
+          )}
+          
+          {project.status === "completed" && (
+            <Button variant="outline" onClick={handleRegenerateProject}>
+              <RotateCcw size={16} />
               Regenerate
             </Button>
-          </Link>
-          <Button variant="destructive" size="sm">
-            <Trash2 size={14} />
-          </Button>
+          )}
         </div>
       </div>
 
-      {/* Body */}
-      <div className={styles.body}>
-        {/* Main */}
-        <div className={styles.main}>
-          {project.generatedSpec ? (
-            <SpecViewer spec={project.generatedSpec} />
-          ) : (
-            <Card>
-              <CardContent
-                style={{ textAlign: "center", padding: "var(--spacing-12)" }}
-              >
-                {project.status === "draft" ? (
-                  <>
-                    <Folder
-                      size={40}
-                      style={{
-                        color: "var(--text-muted)",
-                        marginBottom: "var(--spacing-3)",
-                      }}
-                    />
-                    <p
-                      className="heading-4"
-                      style={{ marginBottom: "var(--spacing-2)" }}
-                    >
-                      No specification yet
-                    </p>
-                    <p
-                      className="body"
-                      style={{
-                        color: "var(--text-secondary)",
-                        marginBottom: "var(--spacing-4)",
-                      }}
-                    >
-                      Click &ldquo;Generate Specification&rdquo; to start the AI-powered
-                      generation pipeline.
-                    </p>
-                    <Link href={`/dashboard/projects/${project.id}/generate`}>
-                      <Button>
-                        <Zap
-                          size={16}
-                          style={{ marginRight: "var(--spacing-2)" }}
-                        />
-                        Generate Specification
-                      </Button>
-                    </Link>
-                  </>
-                ) : (
-                  <>
-                    <Loader2
-                      size={40}
-                      className={styles.spin}
-                      style={{
-                        color: "var(--primary-500)",
-                        marginBottom: "var(--spacing-3)",
-                      }}
-                    />
-                    <p className="heading-4">Generating your specification…</p>
-                    <p
-                      className="body"
-                      style={{
-                        color: "var(--text-secondary)",
-                        marginTop: "var(--spacing-2)",
-                      }}
-                    >
-                      This usually takes 15–30 seconds.
-                    </p>
-                  </>
-                )}
-              </CardContent>
-            </Card>
-          )}
-        </div>
+      {/* Description */}
+      <Card className={styles.descriptionCard}>
+        <CardContent>
+          <p className={styles.description}>{project.description}</p>
+        </CardContent>
+      </Card>
 
-        {/* Sidebar */}
-        <aside className={styles.sidebar}>
-          <TechStackSection stack={project.techStack} />
+      {/* Tabs */}
+      <div className={styles.tabs}>
+        <button
+          className={`${styles.tab} ${activeTab === "overview" ? styles.activeTab : ""}`}
+          onClick={() => setActiveTab("overview")}
+        >
+          Overview
+        </button>
+        <button
+          className={`${styles.tab} ${activeTab === "documents" ? styles.activeTab : ""}`}
+          onClick={() => setActiveTab("documents")}
+        >
+          Documents ({documents.length})
+        </button>
+        <button
+          className={`${styles.tab} ${activeTab === "generation" ? styles.activeTab : ""}`}
+          onClick={() => setActiveTab("generation")}
+        >
+          Generation
+        </button>
+      </div>
 
-          <Card>
-            <CardHeader>
-              <CardTitle>Details</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <dl className={styles.detailList}>
-                <div className={styles.detailRow}>
-                  <dt>Status</dt>
-                  <dd>
-                    <Badge variant={status.variant}>
-                      <span className={styles.badgeInner}>
-                        {status.icon}
-                        {status.label}
+      {/* Tab Content */}
+      <div className={styles.tabContent}>
+        {activeTab === "overview" && (
+          <div className={styles.overview}>
+            <div className={styles.overviewGrid}>
+              <Card>
+                <CardHeader>
+                  <CardTitle>Project Details</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className={styles.detailsList}>
+                    <div className={styles.detailItem}>
+                      <span className={styles.detailLabel}>Scale Target:</span>
+                      <span className={styles.detailValue}>{project.scaleTarget || "Not specified"}</span>
+                    </div>
+                    <div className={styles.detailItem}>
+                      <span className={styles.detailLabel}>Created:</span>
+                      <span className={styles.detailValue}>{formatDate(project.createdAt)}</span>
+                    </div>
+                    <div className={styles.detailItem}>
+                      <span className={styles.detailLabel}>Last Generated:</span>
+                      <span className={styles.detailValue}>
+                        {project.lastGeneratedAt ? formatDate(project.lastGeneratedAt) : "Never"}
                       </span>
-                    </Badge>
-                  </dd>
-                </div>
-                <div className={styles.detailRow}>
-                  <dt>Scale</dt>
-                  <dd>{project.scaleTarget}</dd>
-                </div>
-                <div className={styles.detailRow}>
-                  <dt>Visibility</dt>
-                  <dd>{project.isPublic ? "Public" : "Private"}</dd>
-                </div>
-                <div className={styles.detailRow}>
-                  <dt>Generations</dt>
-                  <dd>{project.generationCount}</dd>
-                </div>
-                <div className={styles.detailRow}>
-                  <dt>Created</dt>
-                  <dd>{fmtDate(project.createdAt)}</dd>
-                </div>
-                <div className={styles.detailRow}>
-                  <dt>Updated</dt>
-                  <dd>{fmtDate(project.updatedAt)}</dd>
-                </div>
-              </dl>
-            </CardContent>
-          </Card>
-        </aside>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle>Generation Progress</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {project.status === "generating" && generationStatus.jobId && (
+                    <GenerationProgress 
+                      jobId={generationStatus.jobId}
+                      onComplete={() => {
+                        setGenerationStatus(prev => ({ ...prev, status: "completed", progress: 100 }));
+                      }}
+                      onError={(error) => {
+                        setGenerationStatus(prev => ({ ...prev, status: "failed", error }));
+                      }}
+                    />
+                  )
+                  }
+                  {project.status !== "generating" && (
+                    <div className={styles.progressSummary}>
+                      <div className={styles.progressBar}>
+                        <div 
+                          className={styles.progressFill}
+                          style={{ width: `${project.progress}%` }}
+                        />
+                      </div>
+                      <span className={styles.progressText}>{project.progress}% Complete</span>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+          </div>
+        )}
+
+        {activeTab === "documents" && (
+          <div className={styles.documents}>
+            {documents.length === 0 ? (
+              <div className={styles.emptyState}>
+                <FileText size={32} />
+                <h3>No documents yet</h3>
+                <p>Generate your project to create documents</p>
+              </div>
+            ) : (
+              <div className={styles.documentsGrid}>
+                {documents.map((doc) => (
+                  <Card key={doc.id} className={styles.documentCard}>
+                    <CardHeader>
+                      <CardTitle className={styles.documentTitle}>{doc.title}</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <div className={styles.documentMeta}>
+                        <span>Version {doc.version}</span>
+                        <span>{formatDate(doc.updatedAt)}</span>
+                      </div>
+                      <Button 
+                        variant="outline" 
+                        size="sm"
+                        className={styles.viewButton}
+                      >
+                        View Document
+                      </Button>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {activeTab === "generation" && (
+          <div className={styles.generation}>
+            {generationStatus.jobId && (
+              <GenerationLogs jobId={generationStatus.jobId} />
+            )}
+            {!generationStatus.jobId && project.status !== "generating" && (
+              <div className={styles.emptyState}>
+                <Play size={32} />
+                <h3>No active generation</h3>
+                <p>Start a generation to see real-time progress and logs</p>
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

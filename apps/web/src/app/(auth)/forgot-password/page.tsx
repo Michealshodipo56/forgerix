@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
 import Link from "next/link";
+import React, { useState } from "react";
+
 import {
   Card,
   CardHeader,
@@ -11,6 +12,7 @@ import {
 } from "@/components/data-display/Card";
 import { Input } from "@/components/forms/Input";
 import { Button } from "@/components/foundation/Button";
+
 import styles from "../login/page.module.css";
 
 export default function ForgotPasswordPage() {

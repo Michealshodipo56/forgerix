@@ -1,6 +1,3 @@
-import React from "react";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
   Folder,
@@ -8,7 +5,12 @@ import {
   Download,
   Settings,
 } from "lucide-react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import React from "react";
+
 import { cn } from "@/lib/utils";
+
 import styles from "./Sidebar.module.css";
 
 interface SidebarProps {
