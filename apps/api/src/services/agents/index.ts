@@ -38,3 +38,16 @@ export {
   type FrontendInput,
   type FrontendOutput,
 } from "./frontend-agent";
+
+export {
+  apiAgent,
+  ApiAgent,
+  type ApiInput,
+  type ApiOutput,
+} from "./api-agent";
+export {
+  securityAgent,
+  SecurityAgent,
+  type SecurityInput,
+  type SecurityOutput,
+} from "./security-agent";

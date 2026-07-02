@@ -8,6 +8,8 @@ import {
   databaseAgent,
   backendAgent,
   frontendAgent,
+  apiAgent,
+  securityAgent,
 } from "../agents";
 import { documentStore } from "../documents";
 import { contextBuilder } from "./context-builder";
@@ -523,6 +525,96 @@ export class PipelineOrchestrator {
             userStoriesOutput,
             architectureOutput,
             backendOutput,
+          });
+          tokensUsed = estimate.input + estimate.output;
+        } else if (agentType === "api") {
+          // Use real API Agent
+          const analyzerOutput = context.documents.analyzer;
+          const databaseOutput = context.documents.database;
+          const backendOutput = context.documents.backend;
+
+          if (!analyzerOutput) {
+            throw new Error("Analyzer output not found in context");
+          }
+          if (!databaseOutput) {
+            throw new Error("Database output not found in context");
+          }
+          if (!backendOutput) {
+            throw new Error("Backend output not found in context");
+          }
+
+          output = await apiAgent.execute(
+            aiProvider,
+            {
+              projectName: context.projectName,
+              projectDescription: context.projectDescription,
+              analyzerOutput,
+              databaseOutput,
+              backendOutput,
+            },
+            context
+          );
+
+          const estimate = apiAgent.getTokenEstimate({
+            projectName: context.projectName,
+            projectDescription: context.projectDescription,
+            analyzerOutput,
+            databaseOutput,
+            backendOutput,
+          });
+          tokensUsed = estimate.input + estimate.output;
+        } else if (agentType === "security") {
+          // Use real Security Agent
+          const analyzerOutput = context.documents.analyzer;
+          const prdOutput = context.documents.prd;
+          const architectureOutput = context.documents.architecture;
+          const databaseOutput = context.documents.database;
+          const backendOutput = context.documents.backend;
+          const apiOutput = context.documents.api;
+
+          if (!analyzerOutput) {
+            throw new Error("Analyzer output not found in context");
+          }
+          if (!prdOutput) {
+            throw new Error("PRD output not found in context");
+          }
+          if (!architectureOutput) {
+            throw new Error("Architecture output not found in context");
+          }
+          if (!databaseOutput) {
+            throw new Error("Database output not found in context");
+          }
+          if (!backendOutput) {
+            throw new Error("Backend output not found in context");
+          }
+          if (!apiOutput) {
+            throw new Error("API output not found in context");
+          }
+
+          output = await securityAgent.execute(
+            aiProvider,
+            {
+              projectName: context.projectName,
+              projectDescription: context.projectDescription,
+              analyzerOutput,
+              prdOutput,
+              architectureOutput,
+              databaseOutput,
+              backendOutput,
+              apiOutput,
+            },
+            context
+          );
+
+          const estimate = securityAgent.getTokenEstimate({
+            projectName: context.projectName,
+            projectDescription: context.projectDescription,
+            analyzerOutput,
+            prdOutput,
+            architectureOutput,
+            databaseOutput,
+            backendOutput,
+            apiOutput,
           });
           tokensUsed = estimate.input + estimate.output;
         } else {
