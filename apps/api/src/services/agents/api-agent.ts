@@ -39,12 +39,15 @@ export interface ApiOutput {
 
 export class ApiAgent {
   private generatePrompt(input: ApiInput): string {
+    const database = input.databaseOutput || { tables: [] };
+    const backend = input.backendOutput || { services: [] };
+
     return `You are the API DESIGN AGENT.
 
 Design the REST API specification for: ${input.projectName}
 
-Tables: ${input.databaseOutput.tables.map((t: any) => t.name).join(", ")}
-Services: ${input.backendOutput.services.map((s: any) => s.name).join(", ")}
+Tables: ${database.tables?.map((t: any) => t.name).join(", ") || "None"}
+Services: ${backend.services?.map((s: any) => s.name).join(", ") || "None"}
 
 Return ONLY this JSON:
 {
