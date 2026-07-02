@@ -10,6 +10,9 @@ import {
   frontendAgent,
   apiAgent,
   securityAgent,
+  roadmapAgent,
+  promptGeneratorAgent,
+  validationAgent,
 } from "../agents";
 import { documentStore } from "../documents";
 import { contextBuilder } from "./context-builder";
@@ -615,6 +618,204 @@ export class PipelineOrchestrator {
             databaseOutput,
             backendOutput,
             apiOutput,
+          });
+          tokensUsed = estimate.input + estimate.output;
+        } else if (agentType === "roadmap") {
+          // Use real Roadmap Agent
+          const analyzerOutput = context.documents.analyzer;
+          const prdOutput = context.documents.prd;
+          const userStoriesOutput = context.documents.user_stories;
+          const architectureOutput = context.documents.architecture;
+          const databaseOutput = context.documents.database;
+          const backendOutput = context.documents.backend;
+          const frontendOutput = context.documents.frontend;
+
+          if (!analyzerOutput) {
+            throw new Error("Analyzer output not found in context");
+          }
+          if (!prdOutput) {
+            throw new Error("PRD output not found in context");
+          }
+          if (!userStoriesOutput) {
+            throw new Error("User Stories output not found in context");
+          }
+          if (!architectureOutput) {
+            throw new Error("Architecture output not found in context");
+          }
+          if (!databaseOutput) {
+            throw new Error("Database output not found in context");
+          }
+          if (!backendOutput) {
+            throw new Error("Backend output not found in context");
+          }
+          if (!frontendOutput) {
+            throw new Error("Frontend output not found in context");
+          }
+
+          output = await roadmapAgent.execute(
+            aiProvider,
+            {
+              projectName: context.projectName,
+              projectDescription: context.projectDescription,
+              analyzerOutput,
+              prdOutput,
+              userStoriesOutput,
+              architectureOutput,
+              databaseOutput,
+              backendOutput,
+              frontendOutput,
+            },
+            context
+          );
+
+          const estimate = roadmapAgent.getTokenEstimate({
+            projectName: context.projectName,
+            projectDescription: context.projectDescription,
+            analyzerOutput,
+            prdOutput,
+            userStoriesOutput,
+            architectureOutput,
+            databaseOutput,
+            backendOutput,
+            frontendOutput,
+          });
+          tokensUsed = estimate.input + estimate.output;
+        } else if (agentType === "prompt_generator") {
+          // Use real Prompt Generator Agent
+          const analyzerOutput = context.documents.analyzer;
+          const architectureOutput = context.documents.architecture;
+          const databaseOutput = context.documents.database;
+          const backendOutput = context.documents.backend;
+          const frontendOutput = context.documents.frontend;
+          const apiOutput = context.documents.api;
+
+          if (!analyzerOutput) {
+            throw new Error("Analyzer output not found in context");
+          }
+          if (!architectureOutput) {
+            throw new Error("Architecture output not found in context");
+          }
+          if (!databaseOutput) {
+            throw new Error("Database output not found in context");
+          }
+          if (!backendOutput) {
+            throw new Error("Backend output not found in context");
+          }
+          if (!frontendOutput) {
+            throw new Error("Frontend output not found in context");
+          }
+          if (!apiOutput) {
+            throw new Error("API output not found in context");
+          }
+
+          output = await promptGeneratorAgent.execute(
+            aiProvider,
+            {
+              projectName: context.projectName,
+              projectDescription: context.projectDescription,
+              analyzerOutput,
+              architectureOutput,
+              databaseOutput,
+              backendOutput,
+              frontendOutput,
+              apiOutput,
+            },
+            context
+          );
+
+          const estimate = promptGeneratorAgent.getTokenEstimate({
+            projectName: context.projectName,
+            projectDescription: context.projectDescription,
+            analyzerOutput,
+            architectureOutput,
+            databaseOutput,
+            backendOutput,
+            frontendOutput,
+            apiOutput,
+          });
+          tokensUsed = estimate.input + estimate.output;
+        } else if (agentType === "validation") {
+          // Use real Validation Agent
+          const analyzerOutput = context.documents.analyzer;
+          const businessAnalysisOutput = context.documents.business_analysis;
+          const prdOutput = context.documents.prd;
+          const userStoriesOutput = context.documents.user_stories;
+          const architectureOutput = context.documents.architecture;
+          const databaseOutput = context.documents.database;
+          const backendOutput = context.documents.backend;
+          const frontendOutput = context.documents.frontend;
+          const apiOutput = context.documents.api;
+          const securityOutput = context.documents.security;
+          const roadmapOutput = context.documents.roadmap;
+
+          if (!analyzerOutput) {
+            throw new Error("Analyzer output not found in context");
+          }
+          if (!businessAnalysisOutput) {
+            throw new Error("Business Analysis output not found in context");
+          }
+          if (!prdOutput) {
+            throw new Error("PRD output not found in context");
+          }
+          if (!userStoriesOutput) {
+            throw new Error("User Stories output not found in context");
+          }
+          if (!architectureOutput) {
+            throw new Error("Architecture output not found in context");
+          }
+          if (!databaseOutput) {
+            throw new Error("Database output not found in context");
+          }
+          if (!backendOutput) {
+            throw new Error("Backend output not found in context");
+          }
+          if (!frontendOutput) {
+            throw new Error("Frontend output not found in context");
+          }
+          if (!apiOutput) {
+            throw new Error("API output not found in context");
+          }
+          if (!securityOutput) {
+            throw new Error("Security output not found in context");
+          }
+          if (!roadmapOutput) {
+            throw new Error("Roadmap output not found in context");
+          }
+
+          output = await validationAgent.execute(
+            aiProvider,
+            {
+              projectName: context.projectName,
+              projectDescription: context.projectDescription,
+              analyzerOutput,
+              businessAnalysisOutput,
+              prdOutput,
+              userStoriesOutput,
+              architectureOutput,
+              databaseOutput,
+              backendOutput,
+              frontendOutput,
+              apiOutput,
+              securityOutput,
+              roadmapOutput,
+            },
+            context
+          );
+
+          const estimate = validationAgent.getTokenEstimate({
+            projectName: context.projectName,
+            projectDescription: context.projectDescription,
+            analyzerOutput,
+            businessAnalysisOutput,
+            prdOutput,
+            userStoriesOutput,
+            architectureOutput,
+            databaseOutput,
+            backendOutput,
+            frontendOutput,
+            apiOutput,
+            securityOutput,
+            roadmapOutput,
           });
           tokensUsed = estimate.input + estimate.output;
         } else {

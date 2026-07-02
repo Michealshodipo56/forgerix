@@ -51,3 +51,21 @@ export {
   type SecurityInput,
   type SecurityOutput,
 } from "./security-agent";
+export {
+  roadmapAgent,
+  RoadmapAgent,
+  type RoadmapInput,
+  type RoadmapOutput,
+} from "./roadmap-agent";
+export {
+  promptGeneratorAgent,
+  PromptGeneratorAgent,
+  type PromptGeneratorInput,
+  type PromptGeneratorOutput,
+} from "./prompt-generator-agent";
+export {
+  validationAgent,
+  ValidationAgent,
+  type ValidationInput,
+  type ValidationOutput,
+} from "./validation-agent";
