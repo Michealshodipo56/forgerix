@@ -22,42 +22,36 @@ import { Input } from "@/components/forms/Input";
 import { Badge } from "@/components/foundation/Badge";
 import { Button } from "@/components/foundation/Button";
 import { useAuth } from "@/lib/auth";
+import { settingsApi, type UserSettings } from "@/lib/api/settings";
 
 import styles from "./page.module.css";
 
 type SettingsTab = "profile" | "preferences" | "notifications" | "security" | "billing" | "data";
 
-interface UserPreferences {
-  theme: "light" | "dark" | "system";
-  defaultAiProvider: "openai" | "anthropic" | "openrouter";
-  defaultModel: string;
-  autoSave: boolean;
-  notifications: {
-    email: boolean;
-    push: boolean;
-    generationComplete: boolean;
-    weeklyReport: boolean;
-  };
-  privacy: {
-    profilePublic: boolean;
-    shareUsageData: boolean;
-  };
-}
-
-const defaultPreferences: UserPreferences = {
+const defaultPreferences: UserSettings = {
   theme: "system",
-  defaultAiProvider: "openai",
-  defaultModel: "gpt-4",
-  autoSave: true,
+  language: "en",
+  timezone: "UTC",
+  dateFormat: "MM/dd/yyyy",
+  timeFormat: "12h",
   notifications: {
     email: true,
     push: true,
     generationComplete: true,
     weeklyReport: false,
+    newFeatures: true,
+    marketing: false,
   },
   privacy: {
     profilePublic: false,
     shareUsageData: true,
+    allowAnalytics: true,
+  },
+  preferences: {
+    autoSave: true,
+    defaultProjectVisibility: "private",
+    compactMode: false,
+    showTutorials: true,
   },
 };
 
@@ -81,19 +75,32 @@ export default function SettingsPage() {
     confirmPassword: "",
   });
   
-  const [preferences, setPreferences] = useState<UserPreferences>(defaultPreferences);
+  const [preferences, setPreferences] = useState<UserSettings>(defaultPreferences);
 
   useEffect(() => {
-    // Load user preferences from localStorage or API
-    const savedPrefs = localStorage.getItem("user-preferences");
-    if (savedPrefs) {
+    // Load user preferences from API
+    const loadSettings = async () => {
       try {
-        const parsed = JSON.parse(savedPrefs) as Partial<UserPreferences>;
-        setPreferences({ ...defaultPreferences, ...parsed });
+        const response = await settingsApi.getUserSettings();
+        if (response.success) {
+          setPreferences(response.data);
+        }
       } catch (error) {
-        console.error("Failed to parse saved preferences:", error);
+        console.error("Failed to load settings:", error);
+        // Fallback to localStorage
+        const savedPrefs = localStorage.getItem("user-preferences");
+        if (savedPrefs) {
+          try {
+            const parsed = JSON.parse(savedPrefs) as Partial<UserSettings>;
+            setPreferences({ ...defaultPreferences, ...parsed });
+          } catch (parseError) {
+            console.error("Failed to parse saved preferences:", parseError);
+          }
+        }
       }
-    }
+    };
+
+    loadSettings();
   }, []);
 
   const handleSaveProfile = async () => {
@@ -124,9 +131,26 @@ export default function SettingsPage() {
     }
   };
 
-  const handleSavePreferences = () => {
+  const handleSavePreferences = async () => {
     try {
       setSaving(true);
+      
+      // Try to save to API first
+      const response = await settingsApi.updateUserSettings(preferences);
+      if (response.success) {
+        showToast("Preferences saved successfully", "success");
+        
+        // Apply theme change immediately
+        if (preferences.theme !== "system") {
+          document.documentElement.setAttribute("data-theme", preferences.theme);
+        } else {
+          document.documentElement.removeAttribute("data-theme");
+        }
+      }
+    } catch (error) {
+      console.error("Failed to save to API, falling back to localStorage:", error);
+      
+      // Fallback to localStorage
       localStorage.setItem("user-preferences", JSON.stringify(preferences));
       
       // Apply theme change immediately
@@ -136,34 +160,55 @@ export default function SettingsPage() {
         document.documentElement.removeAttribute("data-theme");
       }
       
-      showToast("Preferences saved successfully", "success");
-    } catch (error) {
-      showToast("Failed to save preferences", "error");
+      showToast("Preferences saved locally", "success");
     } finally {
       setSaving(false);
     }
   };
 
-  const handleExportData = () => {
-    const userData = {
-      profile: user,
-      preferences,
-      exportDate: new Date().toISOString(),
-    };
-    
-    const dataStr = JSON.stringify(userData, null, 2);
-    const dataBlob = new Blob([dataStr], { type: "application/json" });
-    const url = URL.createObjectURL(dataBlob);
-    
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `promptforge-data-${new Date().toISOString().split('T')[0]}.json`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-    
-    showToast("Data exported successfully", "success");
+  const handleExportData = async () => {
+    try {
+      const blob = await settingsApi.exportUserSettings();
+      
+      // Create download link
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.style.display = "none";
+      a.href = url;
+      a.download = `promptforge-settings-${new Date().toISOString().split('T')[0]}.json`;
+      
+      document.body.appendChild(a);
+      a.click();
+      
+      // Cleanup
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+      
+      showToast("Settings exported successfully", "success");
+    } catch (error) {
+      console.error("Failed to export from API, falling back to local data:", error);
+      
+      // Fallback to local export
+      const userData = {
+        profile: user,
+        preferences,
+        exportDate: new Date().toISOString(),
+      };
+      
+      const dataStr = JSON.stringify(userData, null, 2);
+      const dataBlob = new Blob([dataStr], { type: "application/json" });
+      const url = URL.createObjectURL(dataBlob);
+      
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `promptforge-data-${new Date().toISOString().split('T')[0]}.json`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      
+      showToast("Local data exported successfully", "success");
+    }
   };
 
   const handleDeleteAccount = () => {
@@ -496,30 +541,11 @@ export default function SettingsPage() {
                 <CardTitle>Billing & Subscription</CardTitle>
               </CardHeader>
               <CardContent className={styles.section}>
-                <div className={styles.currentPlan}>
-                  <div className={styles.planInfo}>
-                    <h3>Free Plan</h3>
-                    <p>Perfect for getting started with AI project generation</p>
-                  </div>
-                  <Badge variant="success">Current Plan</Badge>
-                </div>
-
-                <div className={styles.planFeatures}>
-                  <h4 className={styles.subsectionTitle}>What's Included</h4>
-                  <ul className={styles.featureList}>
-                    <li>5 projects per month</li>
-                    <li>Basic AI models</li>
-                    <li>Standard export formats</li>
-                    <li>Community support</li>
-                  </ul>
-                </div>
-
-                <div className={styles.upgradePrompt}>
-                  <h4>Need more?</h4>
-                  <p>Upgrade to Pro for unlimited projects, premium AI models, and priority support.</p>
-                  <Button>
-                    <Zap size={16} />
-                    Upgrade to Pro
+                <div className={styles.billingRedirect}>
+                  <p>Manage your subscription, view usage, and update payment methods.</p>
+                  <Button onClick={() => window.location.href = '/dashboard/billing'}>
+                    <CreditCard size={16} />
+                    Go to Billing Dashboard
                   </Button>
                 </div>
               </CardContent>
