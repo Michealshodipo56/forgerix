@@ -1,0 +1,318 @@
+.exportDialog {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-height: 400px;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.section h3 {
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  margin: 0;
+}
+
+.sectionHeader {
+  display: flex;
+  justify-content: between;
+  align-items: center;
+}
+
+.sectionHeader h3 {
+  flex: 1;
+}
+
+.documentActions {
+  display: flex;
+  gap: 12px;
+}
+
+.textButton {
+  background: none;
+  border: none;
+  color: var(--color-primary-600);
+  font-size: 0.875rem;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 4px;
+  transition: all 0.2s ease;
+}
+
+.textButton:hover {
+  background-color: var(--color-primary-50);
+  color: var(--color-primary-700);
+}
+
+.formatGrid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+
+.formatOption {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 20px 16px;
+  border: 2px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  text-align: center;
+  gap: 8px;
+}
+
+.formatOption:hover {
+  border-color: var(--color-primary-300);
+  background-color: var(--color-primary-25);
+}
+
+.formatOption.selected {
+  border-color: var(--color-primary-500);
+  background-color: var(--color-primary-50);
+}
+
+.formatOption svg {
+  color: var(--color-text-secondary);
+  transition: color 0.2s ease;
+}
+
+.formatOption.selected svg {
+  color: var(--color-primary-600);
+}
+
+.formatName {
+  font-weight: 600;
+  font-size: 0.875rem;
+  color: var(--color-text-primary);
+}
+
+.formatDescription {
+  font-size: 0.75rem;
+  color: var(--color-text-tertiary);
+  line-height: 1.4;
+}
+
+.documentList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 200px;
+  overflow-y: auto;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  padding: 12px;
+  background: var(--color-surface);
+}
+
+.documentItem {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  padding: 8px;
+  border-radius: 4px;
+  transition: background-color 0.2s ease;
+}
+
+.documentItem:hover {
+  background-color: var(--color-gray-50);
+}
+
+.documentItem input[type="checkbox"] {
+  margin: 0;
+}
+
+.documentInfo {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: between;
+  gap: 8px;
+}
+
+.documentTitle {
+  font-size: 0.875rem;
+  color: var(--color-text-primary);
+  flex: 1;
+}
+
+.hint {
+  font-size: 0.75rem;
+  color: var(--color-text-tertiary);
+  font-style: italic;
+}
+
+.options {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.checkboxOption {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.checkboxOption input[type="checkbox"] {
+  margin: 0;
+}
+
+.checkboxOption span {
+  font-size: 0.875rem;
+  color: var(--color-text-primary);
+}
+
+.optionGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.optionGroup label {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--color-text-primary);
+}
+
+.optionGroup select {
+  padding: 8px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: var(--color-surface);
+  font-size: 0.875rem;
+  color: var(--color-text-primary);
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--color-border);
+}
+
+.processingState,
+.completedState {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 16px;
+  padding: 40px 20px;
+}
+
+.processingIcon,
+.completedIcon {
+  margin-bottom: 8px;
+}
+
+.spinner {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.successIcon {
+  color: var(--color-success-500);
+}
+
+.errorIcon {
+  color: var(--color-error-500);
+}
+
+.processingState h3,
+.completedState h3 {
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  margin: 0;
+}
+
+.processingState p,
+.completedState p {
+  font-size: 0.875rem;
+  color: var(--color-text-secondary);
+  margin: 0;
+}
+
+.jobStatus {
+  margin-top: 8px;
+}
+
+.exportInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  background: var(--color-gray-50);
+  border-radius: 6px;
+  margin: 16px 0;
+}
+
+.infoRow {
+  display: flex;
+  justify-content: between;
+  align-items: center;
+  gap: 12px;
+}
+
+.infoRow span:first-child {
+  font-size: 0.875rem;
+  color: var(--color-text-secondary);
+}
+
+.expiryDate {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.75rem;
+  color: var(--color-text-tertiary);
+}
+
+/* Dark mode adjustments */
+@media (prefers-color-scheme: dark) {
+  .formatOption {
+    background: var(--color-gray-800);
+    border-color: var(--color-gray-700);
+  }
+
+  .formatOption:hover {
+    background-color: var(--color-gray-750);
+  }
+
+  .documentList {
+    background: var(--color-gray-800);
+    border-color: var(--color-gray-700);
+  }
+
+  .documentItem:hover {
+    background-color: var(--color-gray-700);
+  }
+
+  .exportInfo {
+    background: var(--color-gray-800);
+  }
+
+  .optionGroup select {
+    background: var(--color-gray-800);
+    border-color: var(--color-gray-700);
+  }
+}

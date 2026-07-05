@@ -1,0 +1,469 @@
+.shareDialog {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  max-height: 70vh;
+  overflow-y: auto;
+}
+
+.header {
+  display: flex;
+  justify-content: between;
+  align-items: flex-start;
+  gap: 16px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.projectInfo {
+  flex: 1;
+}
+
+.projectInfo h3 {
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  margin: 0 0 4px 0;
+}
+
+.projectInfo p {
+  font-size: 0.875rem;
+  color: var(--color-text-secondary);
+  margin: 0;
+}
+
+.createForm {
+  background: var(--color-gray-50);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.createForm h4 {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  margin: 0;
+}
+
+.formGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.formGroup label {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--color-text-primary);
+}
+
+.formRow {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.accessOptions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.accessOption {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px;
+  border: 2px solid var(--color-border);
+  border-radius: 6px;
+  background: var(--color-surface);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  text-align: left;
+}
+
+.accessOption:hover {
+  border-color: var(--color-primary-300);
+  background-color: var(--color-primary-25);
+}
+
+.accessOption.selected {
+  border-color: var(--color-primary-500);
+  background-color: var(--color-primary-50);
+}
+
+.accessOption svg {
+  margin-top: 2px;
+  color: var(--color-text-secondary);
+  flex-shrink: 0;
+}
+
+.accessOption.selected svg {
+  color: var(--color-primary-600);
+}
+
+.accessLabel {
+  font-weight: 500;
+  font-size: 0.875rem;
+  color: var(--color-text-primary);
+  margin-bottom: 2px;
+}
+
+.accessDescription {
+  font-size: 0.75rem;
+  color: var(--color-text-tertiary);
+  line-height: 1.4;
+}
+
+.hint {
+  font-size: 0.75rem;
+  color: var(--color-text-tertiary);
+  font-style: italic;
+}
+
+.formActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 8px;
+}
+
+.shareLinksSection {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.shareLinksSection h4 {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  margin: 0;
+}
+
+.loadingState {
+  text-align: center;
+  padding: 40px;
+  color: var(--color-text-secondary);
+}
+
+.emptyState {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 40px;
+  gap: 16px;
+}
+
+.emptyState svg {
+  color: var(--color-text-tertiary);
+}
+
+.emptyState h4 {
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  margin: 0;
+}
+
+.emptyState p {
+  font-size: 0.875rem;
+  color: var(--color-text-secondary);
+  margin: 0;
+}
+
+.shareLinks {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.shareLinkCard {
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  padding: 16px;
+  background: var(--color-surface);
+  transition: all 0.2s ease;
+}
+
+.shareLinkCard.inactive {
+  opacity: 0.6;
+  background: var(--color-gray-50);
+}
+
+.linkHeader {
+  display: flex;
+  justify-content: between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.linkInfo {
+  flex: 1;
+}
+
+.linkTitle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.linkTitle span {
+  font-weight: 500;
+  color: var(--color-text-primary);
+}
+
+.linkTitle svg {
+  color: var(--color-text-secondary);
+}
+
+.linkMeta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 0.75rem;
+  color: var(--color-text-tertiary);
+}
+
+.linkMeta span {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.linkMeta .expired {
+  color: var(--color-error-600);
+  font-weight: 500;
+}
+
+.linkActions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.deleteButton {
+  color: var(--color-error-600);
+}
+
+.deleteButton:hover {
+  background-color: var(--color-error-50);
+}
+
+.linkUrl {
+  margin-bottom: 8px;
+}
+
+.linkUrl input {
+  font-family: monospace;
+  font-size: 0.75rem;
+}
+
+.emailRestrictions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.75rem;
+  color: var(--color-text-secondary);
+  background: var(--color-blue-50);
+  border: 1px solid var(--color-blue-200);
+  padding: 6px 8px;
+  border-radius: 4px;
+  margin-top: 8px;
+}
+
+.emailRestrictions svg {
+  color: var(--color-blue-500);
+}
+
+.inactiveWarning,
+.expiredWarning {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.75rem;
+  padding: 6px 8px;
+  border-radius: 4px;
+  margin-top: 8px;
+}
+
+.inactiveWarning {
+  background: var(--color-yellow-50);
+  border: 1px solid var(--color-yellow-200);
+  color: var(--color-yellow-700);
+}
+
+.expiredWarning {
+  background: var(--color-error-50);
+  border: 1px solid var(--color-error-200);
+  color: var(--color-error-700);
+}
+
+.analytics {
+  background: var(--color-gray-50);
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  padding: 16px;
+  margin-top: 12px;
+}
+
+.analyticsHeader {
+  display: flex;
+  justify-content: between;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.analyticsHeader h5 {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  margin: 0;
+}
+
+.closeAnalytics {
+  background: none;
+  border: none;
+  font-size: 1.25rem;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  padding: 0;
+  width: 20px;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 3px;
+  transition: all 0.2s ease;
+}
+
+.closeAnalytics:hover {
+  background-color: var(--color-gray-200);
+  color: var(--color-text-primary);
+}
+
+.analyticsStats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.stat {
+  text-align: center;
+}
+
+.statValue {
+  font-size: 1.5rem;
+  font-weight: 600;
+  color: var(--color-primary-600);
+}
+
+.statLabel {
+  font-size: 0.75rem;
+  color: var(--color-text-secondary);
+  margin-top: 2px;
+}
+
+.recentAccess h6 {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  margin: 0 0 8px 0;
+}
+
+.accessList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.accessItem {
+  display: flex;
+  justify-content: between;
+  align-items: center;
+  font-size: 0.75rem;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.accessItem:last-child {
+  border-bottom: none;
+}
+
+.accessEmail {
+  color: var(--color-text-primary);
+  font-weight: 500;
+}
+
+.accessTime {
+  color: var(--color-text-tertiary);
+}
+
+.analyticsLoading,
+.analyticsError {
+  text-align: center;
+  padding: 20px;
+  color: var(--color-text-secondary);
+  font-size: 0.875rem;
+}
+
+.analyticsError {
+  color: var(--color-error-600);
+}
+
+/* Dark mode adjustments */
+@media (prefers-color-scheme: dark) {
+  .createForm {
+    background: var(--color-gray-800);
+  }
+
+  .accessOption {
+    background: var(--color-gray-800);
+    border-color: var(--color-gray-700);
+  }
+
+  .accessOption:hover {
+    background-color: var(--color-gray-750);
+  }
+
+  .shareLinkCard {
+    background: var(--color-gray-800);
+    border-color: var(--color-gray-700);
+  }
+
+  .shareLinkCard.inactive {
+    background: var(--color-gray-750);
+  }
+
+  .emailRestrictions {
+    background: var(--color-blue-900);
+    border-color: var(--color-blue-700);
+  }
+
+  .inactiveWarning {
+    background: var(--color-yellow-900);
+    border-color: var(--color-yellow-700);
+  }
+
+  .expiredWarning {
+    background: var(--color-error-900);
+    border-color: var(--color-error-700);
+  }
+
+  .analytics {
+    background: var(--color-gray-800);
+  }
+
+  .closeAnalytics:hover {
+    background-color: var(--color-gray-700);
+  }
+}
