@@ -8,6 +8,13 @@ import authRoutes from "./routes/auth";
 import projectRoutes from "./routes/projects";
 import generationRoutes from "./routes/generation";
 import documentRoutes from "./routes/documents";
+import exportRoutes from "./routes/export";
+import shareRoutes from "./routes/share";
+import settingsRoutes from "./routes/settings";
+import billingRoutes from "./routes/billing";
+import healthRoutes from "./routes/health";
+import { globalRateLimit, authRateLimit } from "./middleware/rate-limit";
+import { auditLogger } from "./middleware/audit-log";
 
 config();
 
@@ -31,15 +38,20 @@ const start = async () => {
       hook: "onRequest",
     });
 
+    // Security middleware
+    server.addHook("onRequest", auditLogger.middleware());
+    server.addHook("preHandler", globalRateLimit.handler());
+
     // Register routes
     await server.register(authRoutes, { prefix: "/api/v1" });
     await server.register(projectRoutes, { prefix: "/api/v1" });
     await server.register(generationRoutes, { prefix: "/api/v1" });
     await server.register(documentRoutes, { prefix: "/api/v1" });
-
-    server.get("/health", async (_request, _reply) => {
-      return { status: "ok", timestamp: new Date().toISOString() };
-    });
+    await server.register(exportRoutes, { prefix: "/api/v1" });
+    await server.register(shareRoutes, { prefix: "/api/v1" });
+    await server.register(settingsRoutes, { prefix: "/api/v1" });
+    await server.register(billingRoutes, { prefix: "/api/v1" });
+    await server.register(healthRoutes);
 
     const port = parseInt(process.env.PORT || "3001", 10);
     await server.listen({ port, host: "0.0.0.0" });
