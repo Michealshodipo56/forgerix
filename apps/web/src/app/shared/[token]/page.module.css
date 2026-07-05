@@ -1,0 +1,388 @@
+.container {
+  min-height: 100vh;
+  background: var(--color-gray-50);
+  padding: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.loadingState,
+.errorState {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 16px;
+  max-width: 400px;
+}
+
+.spinner {
+  width: 32px;
+  height: 32px;
+  border: 3px solid var(--color-gray-200);
+  border-top: 3px solid var(--color-primary-500);
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+.errorState svg {
+  color: var(--color-error-500);
+}
+
+.errorState h2 {
+  color: var(--color-text-primary);
+  margin: 0;
+}
+
+.errorState p {
+  color: var(--color-text-secondary);
+  margin: 0;
+}
+
+.accessForm {
+  width: 100%;
+  max-width: 500px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.projectViewer {
+  width: 100%;
+  max-width: 1200px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.projectHeader {
+  display: flex;
+  justify-content: between;
+  align-items: flex-start;
+  gap: 24px;
+  padding: 24px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1);
+}
+
+.titleSection {
+  flex: 1;
+}
+
+.titleSection h1 {
+  font-size: 2rem;
+  font-weight: 700;
+  color: var(--color-text-primary);
+  margin: 0 0 8px 0;
+}
+
+.titleSection p {
+  font-size: 1rem;
+  color: var(--color-text-secondary);
+  margin: 0;
+  line-height: 1.5;
+}
+
+.metaSection {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.ownerInfo {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.875rem;
+  color: var(--color-text-secondary);
+}
+
+.ownerInfo svg {
+  color: var(--color-text-tertiary);
+}
+
+.statusMessage {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 20px;
+  background: var(--color-yellow-50);
+  border: 1px solid var(--color-yellow-200);
+  border-radius: 8px;
+  color: var(--color-yellow-800);
+}
+
+.statusMessage svg {
+  color: var(--color-yellow-600);
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.statusMessage h3 {
+  font-size: 1rem;
+  font-weight: 600;
+  margin: 0 0 4px 0;
+}
+
+.statusMessage p {
+  font-size: 0.875rem;
+  margin: 0;
+  line-height: 1.4;
+}
+
+.errorMessage {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+  background: var(--color-error-50);
+  border: 1px solid var(--color-error-200);
+  border-radius: 6px;
+  color: var(--color-error-700);
+  font-size: 0.875rem;
+  margin-bottom: 16px;
+}
+
+.errorMessage svg {
+  color: var(--color-error-500);
+  flex-shrink: 0;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.formGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.formGroup label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--color-text-primary);
+}
+
+.formGroup label svg {
+  color: var(--color-text-secondary);
+}
+
+.hint {
+  font-size: 0.75rem;
+  color: var(--color-text-tertiary);
+  font-style: italic;
+}
+
+.accessButton {
+  margin-top: 8px;
+}
+
+.permissionsNotice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  background: var(--color-green-50);
+  border: 1px solid var(--color-green-200);
+  border-radius: 8px;
+  color: var(--color-green-800);
+  font-size: 0.875rem;
+}
+
+.permissionsNotice svg {
+  color: var(--color-green-600);
+  flex-shrink: 0;
+}
+
+.documentsSection {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.documentsSection h2 {
+  font-size: 1.5rem;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  margin: 0;
+}
+
+.emptyDocuments {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 60px 20px;
+  border: 2px dashed var(--color-border);
+  border-radius: 12px;
+  gap: 16px;
+}
+
+.emptyDocuments svg {
+  color: var(--color-text-tertiary);
+}
+
+.emptyDocuments h3 {
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  margin: 0;
+}
+
+.emptyDocuments p {
+  font-size: 0.875rem;
+  color: var(--color-text-secondary);
+  margin: 0;
+}
+
+.documentsList {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.documentCard {
+  background: var(--color-surface);
+}
+
+.documentCard .cardHeader {
+  display: flex;
+  align-items: center;
+  justify-content: between;
+  gap: 12px;
+}
+
+.documentCard .cardTitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+}
+
+.documentCard .cardTitle svg {
+  color: var(--color-primary-500);
+}
+
+.documentContent {
+  max-height: 400px;
+  overflow-y: auto;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: var(--color-gray-50);
+}
+
+.documentText {
+  padding: 16px;
+  margin: 0;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+  font-family: ui-monospace, SFMono-Regular, "SF Mono", Consolas, monospace;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--color-text-primary);
+  background: transparent;
+  border: none;
+}
+
+.footer {
+  display: flex;
+  justify-content: center;
+  padding: 24px;
+  border-top: 1px solid var(--color-border);
+}
+
+.branding {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.75rem;
+  color: var(--color-text-tertiary);
+}
+
+.branding svg {
+  color: var(--color-text-quaternary);
+}
+
+/* Responsive Design */
+@media (max-width: 768px) {
+  .container {
+    padding: 16px;
+  }
+
+  .projectHeader {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 16px;
+  }
+
+  .metaSection {
+    flex-direction: row;
+    align-items: center;
+    justify-content: between;
+  }
+
+  .titleSection h1 {
+    font-size: 1.5rem;
+  }
+
+  .documentContent {
+    max-height: 300px;
+  }
+
+  .documentText {
+    font-size: 0.8rem;
+    padding: 12px;
+  }
+}
+
+/* Dark mode adjustments */
+@media (prefers-color-scheme: dark) {
+  .container {
+    background: var(--color-gray-900);
+  }
+
+  .projectHeader {
+    background: var(--color-gray-800);
+    border-color: var(--color-gray-700);
+  }
+
+  .statusMessage {
+    background: var(--color-yellow-900);
+    border-color: var(--color-yellow-700);
+    color: var(--color-yellow-200);
+  }
+
+  .errorMessage {
+    background: var(--color-error-900);
+    border-color: var(--color-error-700);
+    color: var(--color-error-200);
+  }
+
+  .permissionsNotice {
+    background: var(--color-green-900);
+    border-color: var(--color-green-700);
+    color: var(--color-green-200);
+  }
+
+  .documentContent {
+    background: var(--color-gray-800);
+    border-color: var(--color-gray-700);
+  }
+}
