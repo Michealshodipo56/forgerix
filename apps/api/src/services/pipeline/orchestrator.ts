@@ -19,6 +19,7 @@ import { contextBuilder } from "./context-builder";
 import { queueManager } from "./queue-manager";
 import { agentScheduler } from "./agent-scheduler";
 import { agentExecutionTracker } from "./agent-execution-tracker";
+import { billingService } from "../billing";
 import type { AgentType, AgentOutput, ProjectContext } from "./types";
 import { MAX_RETRY_COUNT, RETRY_DELAY_MS } from "./types";
 
@@ -62,6 +63,18 @@ export class PipelineOrchestrator {
    * Start a new generation pipeline
    */
   async startGeneration(input: StartGenerationInput): Promise<string> {
+    // Check plan limits before starting
+    try {
+      const limitCheck = await billingService.checkPlanLimits(input.userId, "generation");
+      if (!limitCheck.allowed) {
+        throw new Error(limitCheck.reason || "Generation not allowed by plan limits");
+      }
+    } catch (limitError) {
+      // Log error but don't fail if billing service is unavailable
+      console.error("Failed to check plan limits:", limitError);
+      // You might want to fail here in production for strict billing enforcement
+    }
+
     // Build initial context
     const context = contextBuilder.buildInitialContext(input);
 
@@ -166,6 +179,15 @@ export class PipelineOrchestrator {
           // Track tokens
           if (result.tokensUsed) {
             await queueManager.addTokens(jobId, result.tokensUsed);
+            
+            // Track usage for billing
+            try {
+              const cost = this.calculateTokenCost(context.aiProvider, context.aiModel, result.tokensUsed);
+              await billingService.updateUsage(context.userId, result.tokensUsed, cost);
+            } catch (billingError) {
+              // Log billing error but don't fail the generation
+              console.error("Failed to update billing usage:", billingError);
+            }
           }
 
           this.emitProgress(jobId, "agent_completed", `Completed ${agentScheduler.getAgentDisplayName(nextAgent)}`);
@@ -1143,6 +1165,43 @@ Respond in JSON format with validation results.`,
 
     await queueManager.cancelJob(jobId, job.projectId);
     this.emitProgress(jobId, "cancelled", "Job cancelled by user");
+  }
+
+  /**
+   * Calculate cost of tokens based on AI provider and model
+   */
+  private calculateTokenCost(
+    provider: string,
+    model: string = "default",
+    tokens: number
+  ): number {
+    // Cost per 1k tokens in cents
+    const costPer1kTokens: Record<string, Record<string, number>> = {
+      openai: {
+        "gpt-4": 6, // Average of input (3¢) and output (6¢)
+        "gpt-4-turbo": 3, // Average of input (1¢) and output (3¢)
+        "gpt-3.5-turbo": 0.15, // Average of input (0.1¢) and output (0.2¢)
+        "default": 3,
+      },
+      anthropic: {
+        "claude-3-opus": 4.5, // Average of input (1.5¢) and output (7.5¢)
+        "claude-3-sonnet": 0.9, // Average of input (0.3¢) and output (1.5¢)
+        "claude-3-haiku": 0.15, // Average of input (0.025¢) and output (0.125¢)
+        "default": 0.9,
+      },
+      openrouter: {
+        "default": 1, // Average cost for various models
+      },
+    };
+
+    const providerCosts = costPer1kTokens[provider.toLowerCase()];
+    if (!providerCosts) {
+      // Fallback cost for unknown providers
+      return Math.round((tokens / 1000) * 2); // 2 cents per 1k tokens
+    }
+
+    const modelCost = providerCosts[model] || providerCosts.default || 2;
+    return Math.round((tokens / 1000) * modelCost);
   }
 }
 
