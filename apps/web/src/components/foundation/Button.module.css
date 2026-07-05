@@ -5,11 +5,25 @@
   border-radius: var(--radius-md);
   font-weight: var(--font-weight-medium);
   transition: var(--transition-colors);
+  position: relative;
+  border: none;
+  cursor: pointer;
 }
+
 .button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
+
+.button:focus-visible {
+  outline: 2px solid var(--primary-500);
+  outline-offset: 2px;
+}
+
+.reduced-motion {
+  transition: none;
+}
+
 .button-sm {
   padding: var(--spacing-2) var(--spacing-3);
   font-size: var(--text-sm);
@@ -62,4 +76,10 @@
 }
 .button-destructive:hover:not(:disabled) {
   background: var(--error-dark);
+}
+
+.loader {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
 }
