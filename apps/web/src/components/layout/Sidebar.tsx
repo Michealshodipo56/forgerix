@@ -4,6 +4,7 @@ import {
   History,
   Download,
   Settings,
+  CreditCard,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -24,6 +25,7 @@ const NAV_ITEMS = [
   { label: "Projects", href: "/dashboard/projects", icon: Folder },
   { label: "History", href: "/dashboard/history", icon: History },
   { label: "Exports", href: "/dashboard/exports", icon: Download },
+  { label: "Billing", href: "/dashboard/billing", icon: CreditCard },
   { label: "Settings", href: "/dashboard/settings", icon: Settings },
 ];
 
