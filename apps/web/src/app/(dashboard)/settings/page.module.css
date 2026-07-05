@@ -484,3 +484,11 @@
     grid-template-columns: 1fr;
   }
 }
+.billingRedirect {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  align-items: center;
+  text-align: center;
+  padding: 24px;
+}
