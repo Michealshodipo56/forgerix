@@ -1,3 +1,5 @@
+"use client";
+
 import {
   MessageSquare,
   Brain,
@@ -6,6 +8,7 @@ import {
   Rocket,
   ChevronRight,
 } from "lucide-react";
+import { Reveal, motionStyles } from "./motion";
 import styles from "./landing.module.css";
 
 const steps = [
@@ -44,28 +47,34 @@ export function HowItWorks() {
   return (
     <section className={styles.howItWorks}>
       <div className={styles.container}>
-        <h2 className={styles.sectionTitle}>How PromptForge works</h2>
-        <p className={styles.sectionSubtitle}>
-          From idea to organized blueprint in five simple steps.
-        </p>
+        <Reveal>
+          <h2 className={styles.sectionTitle}>How PromptForge works</h2>
+        </Reveal>
+        <Reveal delay={80}>
+          <p className={styles.sectionSubtitle}>
+            From idea to organized blueprint in five simple steps.
+          </p>
+        </Reveal>
 
         <div className={styles.stepsRow}>
           {steps.map((step, index) => {
             const Icon = step.icon;
             return (
-              <div key={step.title} className={styles.stepItem}>
-                <div className={styles.stepIcon}>
-                  <Icon size={28} />
+              <Reveal key={step.title} delay={index * 100} variant="up" inline>
+                <div className={styles.stepItem}>
+                  <div
+                    className={`${styles.stepIcon} ${motionStyles.stepPulse}`}
+                    style={{ animationDelay: `${index * -0.8}s` }}
+                  >
+                    <Icon size={28} />
+                  </div>
+                  {index < steps.length - 1 && (
+                    <ChevronRight size={20} className={styles.stepArrow} />
+                  )}
+                  <h3 className={styles.stepTitle}>{step.title}</h3>
+                  <p className={styles.stepDesc}>{step.description}</p>
                 </div>
-                {index < steps.length - 1 && (
-                  <ChevronRight
-                    size={20}
-                    className={styles.stepArrow}
-                  />
-                )}
-                <h3 className={styles.stepTitle}>{step.title}</h3>
-                <p className={styles.stepDesc}>{step.description}</p>
-              </div>
+              </Reveal>
             );
           })}
         </div>

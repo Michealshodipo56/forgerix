@@ -1,0 +1,511 @@
+/* =====================================================================
+   PromptForge Motion Design System — Phase 2
+   GPU-only: transform, opacity, filter
+   ===================================================================== */
+
+.motionRoot {
+  --mx: 0;
+  --my: 0;
+  --cursor-x: 50%;
+  --cursor-y: 50%;
+  --motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --motion-duration: 0.7s;
+}
+
+/* ─── Ambient background ─── */
+.ambient {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+
+.aurora {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(80px);
+  opacity: 0.45;
+  will-change: transform, opacity;
+}
+
+.aurora1 {
+  width: 55vw;
+  height: 55vw;
+  top: -18%;
+  left: -12%;
+  background: radial-gradient(circle, rgba(0, 123, 255, 0.18) 0%, transparent 68%);
+  animation: auroraDrift1 28s ease-in-out infinite;
+}
+
+.aurora2 {
+  width: 48vw;
+  height: 48vw;
+  top: 8%;
+  right: -14%;
+  background: radial-gradient(circle, rgba(138, 43, 226, 0.14) 0%, transparent 70%);
+  animation: auroraDrift2 34s ease-in-out infinite;
+}
+
+.aurora3 {
+  width: 40vw;
+  height: 40vw;
+  bottom: -10%;
+  left: 30%;
+  background: radial-gradient(circle, rgba(0, 210, 255, 0.1) 0%, transparent 72%);
+  animation: auroraDrift3 40s ease-in-out infinite;
+}
+
+.lightRay {
+  position: absolute;
+  width: 1px;
+  height: 120%;
+  top: -10%;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    rgba(0, 210, 255, 0.06) 40%,
+    rgba(138, 43, 226, 0.04) 60%,
+    transparent 100%
+  );
+  opacity: 0.5;
+  transform-origin: top center;
+  animation: raySweep 18s ease-in-out infinite;
+}
+
+.lightRay:nth-child(4) { left: 22%; animation-delay: -4s; }
+.lightRay:nth-child(5) { left: 58%; animation-delay: -9s; }
+.lightRay:nth-child(6) { left: 78%; animation-delay: -14s; }
+
+.noise {
+  position: absolute;
+  inset: 0;
+  opacity: 0.035;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  animation: noiseShift 12s steps(8) infinite;
+}
+
+.particleCanvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0.6;
+}
+
+/* ─── Cursor spotlight ─── */
+.spotlight {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  background: radial-gradient(
+    600px circle at var(--cursor-x) var(--cursor-y),
+    rgba(0, 123, 255, 0.07) 0%,
+    rgba(138, 43, 226, 0.03) 25%,
+    transparent 55%
+  );
+  opacity: 1;
+  transition: opacity 0.4s var(--motion-ease);
+}
+
+/* ─── Scroll reveal ─── */
+.reveal {
+  opacity: 0;
+  transform: translate3d(0, 28px, 0);
+  transition:
+    opacity var(--motion-duration) var(--motion-ease),
+    transform var(--motion-duration) var(--motion-ease);
+  will-change: transform, opacity;
+}
+
+.revealVisible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+.revealFade {
+  transform: translate3d(0, 0, 0) scale(0.98);
+}
+
+.revealFade.revealVisible {
+  transform: translate3d(0, 0, 0) scale(1);
+}
+
+.revealLeft {
+  transform: translate3d(-32px, 0, 0);
+}
+
+.revealLeft.revealVisible {
+  transform: translate3d(0, 0, 0);
+}
+
+.revealRight {
+  transform: translate3d(32px, 0, 0);
+}
+
+.revealRight.revealVisible {
+  transform: translate3d(0, 0, 0);
+}
+
+/* ─── Hero motion layers ─── */
+.heroParallaxContent {
+  transform: translate3d(
+    calc(var(--mx) * 10px),
+    calc(var(--my) * 8px),
+    0
+  );
+  transition: transform 0.1s linear;
+  will-change: transform;
+}
+
+.heroParallaxVisual {
+  transform: translate3d(
+    calc(var(--mx) * -14px),
+    calc(var(--my) * -10px),
+    0
+  );
+  transition: transform 0.1s linear;
+  will-change: transform;
+}
+
+.heroEntrance {
+  animation: heroRise 1s var(--motion-ease) both;
+}
+
+.heroEntranceDelay1 { animation-delay: 0.1s; }
+.heroEntranceDelay2 { animation-delay: 0.22s; }
+.heroEntranceDelay3 { animation-delay: 0.34s; }
+.heroEntranceDelay4 { animation-delay: 0.46s; }
+.heroEntranceDelay5 { animation-delay: 0.58s; }
+
+.badgeShimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.badgeShimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    105deg,
+    transparent 40%,
+    rgba(0, 210, 255, 0.12) 50%,
+    transparent 60%
+  );
+  transform: translateX(-120%);
+  animation: badgeShine 5s ease-in-out infinite;
+}
+
+.gradientTextAnim {
+  background-size: 200% 200%;
+  animation: gradientFlow 8s ease infinite;
+}
+
+.gradientTextAnimBuild {
+  background-size: 200% 200%;
+  animation: gradientFlow 8s ease infinite reverse;
+}
+
+/* ─── Navigation motion ─── */
+.navLinkMotion {
+  position: relative;
+}
+
+.navLinkMotion::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -4px;
+  width: 100%;
+  height: 1px;
+  background: linear-gradient(90deg, #00d2ff, #8a2be2);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.35s var(--motion-ease);
+  opacity: 0.8;
+}
+
+.navLinkMotion:hover::after {
+  transform: scaleX(1);
+}
+
+.navScrolled {
+  background: rgba(2, 4, 10, 0.92) !important;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.25);
+  transition: background 0.4s var(--motion-ease), box-shadow 0.4s var(--motion-ease);
+}
+
+/* ─── Premium buttons ─── */
+.motionBtn {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  transition:
+    transform 0.35s var(--motion-ease),
+    box-shadow 0.35s var(--motion-ease),
+    filter 0.35s var(--motion-ease);
+}
+
+.motionBtn::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    105deg,
+    transparent 35%,
+    rgba(255, 255, 255, 0.18) 50%,
+    transparent 65%
+  );
+  transform: translateX(-130%);
+  transition: transform 0.6s var(--motion-ease);
+  z-index: 1;
+  pointer-events: none;
+}
+
+.motionBtn:hover::before {
+  transform: translateX(130%);
+}
+
+.motionBtn:hover {
+  transform: translate3d(0, -2px, 0);
+  filter: brightness(1.08);
+}
+
+.motionBtn:active {
+  transform: translate3d(0, 0, 0) scale(0.98);
+  transition-duration: 0.1s;
+}
+
+.motionBtnGlow {
+  animation: btnGlowPulse 4s ease-in-out infinite;
+}
+
+.ripple {
+  position: absolute;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.35);
+  transform: scale(0);
+  animation: rippleExpand 0.6s ease-out forwards;
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* ─── Glass cards ─── */
+.glassCard {
+  position: relative;
+  transition:
+    transform 0.45s var(--motion-ease),
+    box-shadow 0.45s var(--motion-ease),
+    border-color 0.45s var(--motion-ease),
+    filter 0.45s var(--motion-ease);
+  will-change: transform;
+  animation: cardFloat 7s ease-in-out infinite;
+}
+
+.glassCard::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(
+    135deg,
+    rgba(0, 210, 255, 0.15),
+    transparent 40%,
+    rgba(138, 43, 226, 0.15)
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0.5;
+  transition: opacity 0.45s var(--motion-ease);
+  pointer-events: none;
+}
+
+.glassCard:hover {
+  transform: translate3d(0, -6px, 0) scale(1.02);
+  box-shadow:
+    0 20px 50px rgba(0, 0, 0, 0.35),
+    0 0 40px rgba(0, 123, 255, 0.12);
+  border-color: rgba(0, 210, 255, 0.28) !important;
+  filter: brightness(1.05);
+  animation-play-state: paused;
+}
+
+.glassCard:hover::before {
+  opacity: 1;
+}
+
+.glassCard:nth-child(2) { animation-delay: -1.2s; }
+.glassCard:nth-child(3) { animation-delay: -2.4s; }
+.glassCard:nth-child(4) { animation-delay: -3.6s; }
+.glassCard:nth-child(5) { animation-delay: -0.8s; }
+.glassCard:nth-child(6) { animation-delay: -2s; }
+.glassCard:nth-child(7) { animation-delay: -3.2s; }
+.glassCard:nth-child(8) { animation-delay: -4.4s; }
+
+/* nth-child overridden by inline style on feature cards */
+
+/* ─── Dashboard parallax ─── */
+.dashboardParallax {
+  transform: translate3d(0, var(--scroll-y, 0), 0);
+  will-change: transform;
+}
+
+.statCount {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ─── CTA banner ─── */
+.ctaAlive {
+  animation: ctaGlowBreath 6s ease-in-out infinite;
+}
+
+.ctaRobotFloat {
+  animation: cardFloat 5s ease-in-out infinite;
+}
+
+/* ─── Trusted logos ─── */
+.logoDrift {
+  transition: transform 0.4s var(--motion-ease), opacity 0.4s var(--motion-ease);
+}
+
+.logoDrift:hover {
+  transform: translate3d(0, -3px, 0);
+  opacity: 0.75 !important;
+}
+
+/* ─── Step icons ─── */
+.stepPulse {
+  animation: stepGlow 4s ease-in-out infinite;
+}
+
+/* ─── Connector line animation ─── */
+.connectorAnim line {
+  stroke-dasharray: 4 6;
+  animation: dashFlow 3s linear infinite;
+}
+
+/* ─── Keyframes ─── */
+@keyframes auroraDrift1 {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); opacity: 0.45; }
+  50% { transform: translate3d(4%, 3%, 0) scale(1.06); opacity: 0.55; }
+}
+
+@keyframes auroraDrift2 {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(-5%, 2%, 0) scale(1.04); }
+}
+
+@keyframes auroraDrift3 {
+  0%, 100% { transform: translate3d(0, 0, 0); opacity: 0.35; }
+  50% { transform: translate3d(3%, -4%, 0); opacity: 0.5; }
+}
+
+@keyframes raySweep {
+  0%, 100% { transform: rotate(-8deg) translateY(0); opacity: 0.3; }
+  50% { transform: rotate(8deg) translateY(2%); opacity: 0.55; }
+}
+
+@keyframes noiseShift {
+  0% { transform: translate3d(0, 0, 0); }
+  100% { transform: translate3d(-2%, -2%, 0); }
+}
+
+@keyframes heroRise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 24px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes badgeShine {
+  0%, 75%, 100% { transform: translateX(-120%); }
+  40% { transform: translateX(120%); }
+}
+
+@keyframes gradientFlow {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+
+@keyframes btnGlowPulse {
+  0%, 100% {
+    box-shadow: 0 4px 24px rgba(0, 123, 255, 0.35), 0 0 50px rgba(138, 43, 226, 0.2);
+  }
+  50% {
+    box-shadow: 0 6px 32px rgba(0, 123, 255, 0.5), 0 0 70px rgba(138, 43, 226, 0.3);
+  }
+}
+
+@keyframes rippleExpand {
+  to {
+    transform: scale(4);
+    opacity: 0;
+  }
+}
+
+@keyframes cardFloat {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -6px, 0); }
+}
+
+@keyframes stepGlow {
+  0%, 100% { filter: drop-shadow(0 0 8px rgba(0, 123, 255, 0.2)); }
+  50% { filter: drop-shadow(0 0 16px rgba(0, 210, 255, 0.35)); }
+}
+
+@keyframes ctaGlowBreath {
+  0%, 100% { box-shadow: 0 0 40px rgba(138, 43, 226, 0.12); }
+  50% { box-shadow: 0 0 60px rgba(0, 123, 255, 0.18); }
+}
+
+@keyframes dashFlow {
+  to { stroke-dashoffset: -20; }
+}
+
+/* ─── Reduced motion ─── */
+@media (prefers-reduced-motion: reduce) {
+  .motionRoot[data-reduced-motion="true"] *,
+  .motionRoot[data-reduced-motion="true"] *::before,
+  .motionRoot[data-reduced-motion="true"] *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .motionRoot[data-reduced-motion="true"] .reveal {
+    opacity: 1;
+    transform: none;
+  }
+
+  .motionRoot[data-reduced-motion="true"] .heroParallaxContent,
+  .motionRoot[data-reduced-motion="true"] .heroParallaxVisual {
+    transform: none;
+  }
+
+  .motionRoot[data-reduced-motion="true"] .spotlight,
+  .motionRoot[data-reduced-motion="true"] .particleCanvas {
+    display: none;
+  }
+}
+
+.motionRoot[data-motion-paused="true"] .aurora,
+.motionRoot[data-motion-paused="true"] .lightRay,
+.motionRoot[data-motion-paused="true"] .glassCard,
+.motionRoot[data-motion-paused="true"] .badgeShimmer::after,
+.motionRoot[data-motion-paused="true"] .gradientTextAnim,
+.motionRoot[data-motion-paused="true"] .gradientTextAnimBuild,
+.motionRoot[data-motion-paused="true"] .motionBtnGlow,
+.motionRoot[data-motion-paused="true"] .ctaAlive,
+.motionRoot[data-motion-paused="true"] .ctaRobotFloat,
+.motionRoot[data-motion-paused="true"] .stepPulse {
+  animation-play-state: paused;
+}

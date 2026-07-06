@@ -45,22 +45,26 @@ export function useSettings() {
         setSettings(response.data);
         
         // Apply theme immediately
-        applyTheme(response.data.theme);
+        if (typeof window !== 'undefined') {
+          applyTheme(response.data.theme);
+        }
       }
     } catch (err) {
       console.error("Failed to load settings:", err);
       setError(err instanceof Error ? err.message : "Failed to load settings");
       
-      // Fallback to localStorage
-      const savedSettings = localStorage.getItem("user-preferences");
-      if (savedSettings) {
-        try {
-          const parsed = JSON.parse(savedSettings);
-          const mergedSettings = { ...DEFAULT_SETTINGS, ...parsed };
-          setSettings(mergedSettings);
-          applyTheme(mergedSettings.theme);
-        } catch (parseError) {
-          console.error("Failed to parse localStorage settings:", parseError);
+      // Fallback to localStorage (client-side only)
+      if (typeof window !== 'undefined') {
+        const savedSettings = localStorage.getItem("user-preferences");
+        if (savedSettings) {
+          try {
+            const parsed = JSON.parse(savedSettings);
+            const mergedSettings = { ...DEFAULT_SETTINGS, ...parsed };
+            setSettings(mergedSettings);
+            applyTheme(mergedSettings.theme);
+          } catch (parseError) {
+            console.error("Failed to parse localStorage settings:", parseError);
+          }
         }
       }
     } finally {
@@ -77,8 +81,8 @@ export function useSettings() {
       // Optimistically update UI
       setSettings(newSettings);
       
-      // Apply theme change immediately
-      if (updates.theme) {
+      // Apply theme change immediately (client-side only)
+      if (updates.theme && typeof window !== 'undefined') {
         applyTheme(updates.theme);
       }
 
@@ -93,21 +97,25 @@ export function useSettings() {
       console.error("Failed to update settings:", err);
       setError(err instanceof Error ? err.message : "Failed to update settings");
       
-      // Fallback to localStorage
-      try {
-        const fallbackSettings = { ...settings, ...updates };
-        localStorage.setItem("user-preferences", JSON.stringify(fallbackSettings));
-        setSettings(fallbackSettings);
-        
-        if (updates.theme) {
-          applyTheme(updates.theme);
+      // Fallback to localStorage (client-side only)
+      if (typeof window !== 'undefined') {
+        try {
+          const fallbackSettings = { ...settings, ...updates };
+          localStorage.setItem("user-preferences", JSON.stringify(fallbackSettings));
+          setSettings(fallbackSettings);
+          
+          if (updates.theme) {
+            applyTheme(updates.theme);
+          }
+          
+          return true;
+        } catch (fallbackError) {
+          console.error("Failed to save to localStorage:", fallbackError);
+          return false;
         }
-        
-        return true;
-      } catch (fallbackError) {
-        console.error("Failed to save to localStorage:", fallbackError);
-        return false;
       }
+      
+      return false;
     }
   }, [settings]);
 
@@ -128,6 +136,8 @@ export function useSettings() {
   }, []);
 
   const applyTheme = (theme: UserSettings["theme"]) => {
+    if (typeof window === 'undefined') return;
+    
     if (theme === "system") {
       document.documentElement.removeAttribute("data-theme");
     } else {

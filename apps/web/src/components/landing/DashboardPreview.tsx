@@ -1,3 +1,5 @@
+"use client";
+
 import {
   LayoutDashboard,
   FolderKanban,
@@ -10,6 +12,7 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { LogoIcon } from "./icons";
+import { Reveal, AnimatedCounter, useScrollParallax, motionStyles } from "./motion";
 import styles from "./landing.module.css";
 
 const sidebarItems = [
@@ -67,115 +70,132 @@ const activities = [
 ];
 
 export function DashboardPreview() {
+  const parallaxRef = useScrollParallax(0.06);
+
   return (
     <section className={styles.dashboardSection}>
       <div className={styles.container}>
-        <div className={styles.dashboardFrame}>
-          <div className={styles.dashboardLayout}>
-            <aside className={styles.dashboardSidebar}>
-              <div className={styles.sidebarLogo}>
-                <LogoIcon size={24} />
-                <span className={styles.sidebarLogoText}>PromptForge</span>
-              </div>
-              <nav className={styles.sidebarNav}>
-                {sidebarItems.map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <div
-                      key={item.label}
-                      className={`${styles.sidebarItem} ${item.active ? styles.sidebarItemActive : ""}`}
-                    >
-                      <Icon size={16} />
-                      {item.label}
-                    </div>
-                  );
-                })}
-              </nav>
-              <div className={styles.sidebarUsage}>
-                <div className={styles.usageLabel}>This Month Usage</div>
-                <div className={styles.usageBar}>
-                  <div className={styles.usageFill} />
+        <Reveal variant="fade">
+          <div
+            ref={parallaxRef}
+            className={`${styles.dashboardFrame} ${motionStyles.dashboardParallax}`}
+          >
+            <div className={styles.dashboardLayout}>
+              <aside className={styles.dashboardSidebar}>
+                <div className={styles.sidebarLogo}>
+                  <LogoIcon size={24} />
+                  <span className={styles.sidebarLogoText}>PromptForge</span>
                 </div>
-                <div className={styles.usagePercent}>91%</div>
-              </div>
-            </aside>
-
-            <div className={styles.dashboardMain}>
-              <div className={styles.dashboardTopBar}>
-                <div className={styles.searchBar}>
-                  <Search size={14} />
-                  Search projects, documents...
-                </div>
-                <div className={styles.topBarActions}>
-                  <Bell size={18} color="rgba(255,255,255,0.5)" />
-                  <div className={styles.avatarCircle} />
-                </div>
-              </div>
-
-              <div className={styles.statsRow}>
-                {stats.map((stat) => (
-                  <div key={stat.label} className={styles.statCard}>
-                    <div className={styles.statLabel}>{stat.label}</div>
-                    <div className={styles.statValue}>{stat.value}</div>
-                    <div className={styles.statChange}>
-                      <TrendingUp size={13} />
-                      {stat.change}
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              <div className={styles.dashboardContent}>
-                <div className={styles.projectsPanel}>
-                  <div className={styles.panelHeader}>
-                    <span>Recent Projects</span>
-                    <button type="button" className={styles.viewAll}>
-                      View All →
-                    </button>
-                  </div>
-                  <div className={styles.tableHeader}>
-                    <span>Project</span>
-                    <span>Type</span>
-                    <span>Documents</span>
-                    <span>Updated</span>
-                    <span>Status</span>
-                  </div>
-                  {projects.map((project) => (
-                    <div key={project.name} className={styles.tableRow}>
-                      <span className={styles.projectName}>{project.name}</span>
-                      <span className={styles.projectType}>{project.type}</span>
-                      <span>{project.docs}</span>
-                      <span className={styles.projectType}>{project.updated}</span>
-                      <span>
-                        <span className={styles.statusBadge}>
-                          {project.status}
-                        </span>
-                      </span>
-                    </div>
-                  ))}
-                </div>
-
-                <div className={styles.activityPanel}>
-                  <div className={styles.panelHeader}>
-                    <span>Recent Activity</span>
-                  </div>
-                  {activities.map((activity) => (
-                    <div key={activity.text} className={styles.activityItem}>
+                <nav className={styles.sidebarNav}>
+                  {sidebarItems.map((item) => {
+                    const Icon = item.icon;
+                    return (
                       <div
-                        className={styles.activityDot}
-                        style={{ background: activity.color }}
-                      />
-                      <div>
-                        <div className={styles.activityText}>{activity.text}</div>
-                        <div className={styles.activityTime}>{activity.time}</div>
+                        key={item.label}
+                        className={`${styles.sidebarItem} ${item.active ? styles.sidebarItemActive : ""}`}
+                      >
+                        <Icon size={16} />
+                        {item.label}
                       </div>
-                    </div>
+                    );
+                  })}
+                </nav>
+                <div className={styles.sidebarUsage}>
+                  <div className={styles.usageLabel}>This Month Usage</div>
+                  <div className={styles.usageBar}>
+                    <div className={styles.usageFill} />
+                  </div>
+                  <div className={styles.usagePercent}>91%</div>
+                </div>
+              </aside>
+
+              <div className={styles.dashboardMain}>
+                <div className={styles.dashboardTopBar}>
+                  <div className={styles.searchBar}>
+                    <Search size={14} />
+                    Search projects, documents...
+                  </div>
+                  <div className={styles.topBarActions}>
+                    <Bell size={18} color="rgba(255,255,255,0.5)" />
+                    <div className={styles.avatarCircle} />
+                  </div>
+                </div>
+
+                <div className={styles.statsRow}>
+                  {stats.map((stat, index) => (
+                    <Reveal key={stat.label} delay={index * 80} variant="up" inline>
+                      <div className={styles.statCard}>
+                        <div className={styles.statLabel}>{stat.label}</div>
+                        <div className={styles.statValue}>
+                          <AnimatedCounter value={stat.value} />
+                        </div>
+                        <div className={styles.statChange}>
+                          <TrendingUp size={13} />
+                          {stat.change}
+                        </div>
+                      </div>
+                    </Reveal>
                   ))}
+                </div>
+
+                <div className={styles.dashboardContent}>
+                  <div className={styles.projectsPanel}>
+                    <div className={styles.panelHeader}>
+                      <span>Recent Projects</span>
+                      <button type="button" className={styles.viewAll}>
+                        View All →
+                      </button>
+                    </div>
+                    <div className={styles.tableHeader}>
+                      <span>Project</span>
+                      <span>Type</span>
+                      <span>Documents</span>
+                      <span>Updated</span>
+                      <span>Status</span>
+                    </div>
+                    {projects.map((project) => (
+                      <div key={project.name} className={styles.tableRow}>
+                        <span className={styles.projectName}>{project.name}</span>
+                        <span className={styles.projectType}>{project.type}</span>
+                        <span>{project.docs}</span>
+                        <span className={styles.projectType}>
+                          {project.updated}
+                        </span>
+                        <span>
+                          <span className={styles.statusBadge}>
+                            {project.status}
+                          </span>
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className={styles.activityPanel}>
+                    <div className={styles.panelHeader}>
+                      <span>Recent Activity</span>
+                    </div>
+                    {activities.map((activity) => (
+                      <div key={activity.text} className={styles.activityItem}>
+                        <div
+                          className={styles.activityDot}
+                          style={{ background: activity.color }}
+                        />
+                        <div>
+                          <div className={styles.activityText}>
+                            {activity.text}
+                          </div>
+                          <div className={styles.activityTime}>
+                            {activity.time}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               </div>
             </div>
           </div>
-        </div>
+        </Reveal>
       </div>
     </section>
   );

@@ -1,3 +1,5 @@
+"use client";
+
 import { LandingNavbar } from "./LandingNavbar";
 import { LandingHero } from "./LandingHero";
 import { TrustedBy } from "./TrustedBy";
@@ -6,11 +8,12 @@ import { DashboardPreview } from "./DashboardPreview";
 import { HowItWorks } from "./HowItWorks";
 import { FinalCTA } from "./FinalCTA";
 import { LandingFooter } from "./LandingFooter";
+import { MotionProvider } from "./motion";
 import styles from "./landing.module.css";
 
 export function LandingPage() {
   return (
-    <div className={styles.page}>
+    <MotionProvider className={styles.page}>
       <LandingNavbar />
       <LandingHero />
       <TrustedBy />
@@ -19,6 +22,6 @@ export function LandingPage() {
       <HowItWorks />
       <FinalCTA />
       <LandingFooter />
-    </div>
+    </MotionProvider>
   );
 }

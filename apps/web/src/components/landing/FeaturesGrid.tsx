@@ -1,3 +1,5 @@
+"use client";
+
 import {
   FileText,
   GitBranch,
@@ -8,6 +10,7 @@ import {
   Layers,
   Terminal,
 } from "lucide-react";
+import { Reveal, motionStyles } from "./motion";
 import styles from "./landing.module.css";
 
 const features = [
@@ -63,24 +66,33 @@ export function FeaturesGrid() {
   return (
     <section className={styles.features}>
       <div className={styles.container}>
-        <h2 className={styles.sectionTitle}>
-          Everything you need to plan and ship better software
-        </h2>
-        <p className={styles.sectionSubtitle}>
-          AI-powered. Developer-first. Built for real projects.
-        </p>
+        <Reveal>
+          <h2 className={styles.sectionTitle}>
+            Everything you need to plan and ship better software
+          </h2>
+        </Reveal>
+        <Reveal delay={80}>
+          <p className={styles.sectionSubtitle}>
+            AI-powered. Developer-first. Built for real projects.
+          </p>
+        </Reveal>
 
         <div className={styles.featureGrid}>
-          {features.map((feature) => {
+          {features.map((feature, index) => {
             const Icon = feature.icon;
             return (
-              <div key={feature.title} className={styles.featureCard}>
-                <div className={styles.featureIcon}>
-                  <Icon size={22} />
+              <Reveal key={feature.title} delay={index * 60} variant="fade" inline>
+                <div
+                  className={`${styles.featureCard} ${motionStyles.glassCard}`}
+                  style={{ animationDelay: `${index * -0.9}s` }}
+                >
+                  <div className={styles.featureIcon}>
+                    <Icon size={22} />
+                  </div>
+                  <h3 className={styles.featureTitle}>{feature.title}</h3>
+                  <p className={styles.featureDesc}>{feature.description}</p>
                 </div>
-                <h3 className={styles.featureTitle}>{feature.title}</h3>
-                <p className={styles.featureDesc}>{feature.description}</p>
-              </div>
+              </Reveal>
             );
           })}
         </div>
