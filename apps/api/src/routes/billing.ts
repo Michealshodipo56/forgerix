@@ -311,7 +311,7 @@ export default async function billingRoutes(server: FastifyInstance) {
           });
         }
 
-        await billingService.handleWebhook(request.rawBody, signature);
+        await billingService.handleWebhook((request as any).rawBody, signature);
 
         return reply.send({
           success: true,

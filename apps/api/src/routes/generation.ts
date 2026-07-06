@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyRequest, FastifyReply } from "fastify";
 import { z } from "zod";
 import { orchestrator } from "../services/pipeline/orchestrator";
+import type { StartGenerationInput } from "../services/pipeline/orchestrator";
 import { queueManager } from "../services/pipeline/queue-manager";
 import { agentExecutionTracker } from "../services/pipeline/agent-execution-tracker";
 import { agentScheduler } from "../services/pipeline/agent-scheduler";
@@ -28,10 +29,19 @@ export default async function generationRoutes(server: FastifyInstance) {
 
       const body = startGenerationSchema.parse(request.body);
 
-      const jobId = await orchestrator.startGeneration({
-        ...body,
+      const input: StartGenerationInput = {
+        projectId: body.projectId,
+        projectName: body.projectName,
+        projectDescription: body.projectDescription,
+        techPreferences: body.techPreferences,
+        scaleTarget: body.scaleTarget,
+        aiProvider: body.aiProvider,
+        aiModel: body.aiModel,
+        generationOptions: body.generationOptions,
         userId: "temp-user-id", // TODO: Get from auth
-      });
+      };
+
+      const jobId = await orchestrator.startGeneration(input);
 
       return reply.code(201).send({
         success: true,
