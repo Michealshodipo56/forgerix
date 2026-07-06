@@ -38,7 +38,7 @@ export class AuditLogger {
       const startTime = Date.now();
       
       // Log after response
-      reply.addHook('onSend', async () => {
+      reply.raw.on("finish", async () => {
         const endTime = Date.now();
         const duration = endTime - startTime;
         

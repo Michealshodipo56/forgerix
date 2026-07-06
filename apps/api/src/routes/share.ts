@@ -25,6 +25,14 @@ const accessShareLinkSchema = z.object({
 });
 
 export default async function shareRoutes(server: FastifyInstance) {
+  const authenticate = async (request: FastifyRequest, reply: FastifyReply) => {
+    try {
+      await request.jwtVerify();
+    } catch (_err) {
+      void reply.status(401).send({ error: "Unauthorized" });
+    }
+  };
+
   /**
    * Create share link (authenticated)
    * POST /api/v1/projects/:projectId/share
@@ -32,7 +40,7 @@ export default async function shareRoutes(server: FastifyInstance) {
   server.post(
     "/projects/:projectId/share",
     {
-      preValidation: [server.authenticate],
+      preValidation: [authenticate],
     },
     async (request: FastifyRequest, reply: FastifyReply) => {
       try {
@@ -78,7 +86,7 @@ export default async function shareRoutes(server: FastifyInstance) {
   server.get(
     "/projects/:projectId/share",
     {
-      preValidation: [server.authenticate],
+      preValidation: [authenticate],
     },
     async (request: FastifyRequest, reply: FastifyReply) => {
       try {
@@ -108,7 +116,7 @@ export default async function shareRoutes(server: FastifyInstance) {
   server.patch(
     "/share/:linkId",
     {
-      preValidation: [server.authenticate],
+      preValidation: [authenticate],
     },
     async (request: FastifyRequest, reply: FastifyReply) => {
       try {
@@ -151,7 +159,7 @@ export default async function shareRoutes(server: FastifyInstance) {
   server.delete(
     "/share/:linkId",
     {
-      preValidation: [server.authenticate],
+      preValidation: [authenticate],
     },
     async (request: FastifyRequest, reply: FastifyReply) => {
       try {
@@ -181,7 +189,7 @@ export default async function shareRoutes(server: FastifyInstance) {
   server.get(
     "/share/:linkId/analytics",
     {
-      preValidation: [server.authenticate],
+      preValidation: [authenticate],
     },
     async (request: FastifyRequest, reply: FastifyReply) => {
       try {
@@ -333,11 +341,5 @@ export default async function shareRoutes(server: FastifyInstance) {
   );
 
   // Add authentication hook registration
-  server.decorate('authenticate', async (request: FastifyRequest, reply: FastifyReply) => {
-    try {
-      await request.jwtVerify();
-    } catch (_err) {
-      void reply.status(401).send({ error: "Unauthorized" });
-    }
-  });
+  server.decorate("authenticate", authenticate);
 }
