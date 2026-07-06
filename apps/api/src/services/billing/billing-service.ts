@@ -1,5 +1,6 @@
-import { eq, and, desc, gte, lte } from "drizzle-orm";
-import Stripe from "stripe";
+import { eq, and, desc } from "drizzle-orm";
+
+type Stripe = any;
 
 import { db } from "../../db";
 import {
@@ -7,8 +8,6 @@ import {
   userSubscriptions,
   userPaymentMethods,
   userUsage,
-  invoices,
-  paymentTransactions,
   users
 } from "../../db/schema";
 import type {
@@ -32,7 +31,19 @@ export class BillingService {
       if (!stripeSecretKey) {
         throw new Error("STRIPE_SECRET_KEY environment variable is required for billing features");
       }
-      this._stripe = new Stripe(stripeSecretKey, {
+      let StripeCtor: any;
+      try {
+        // Load Stripe only when billing features are actually used.
+        // This keeps the API bootable in environments where the package is not installed yet.
+        const stripeModule = require("stripe");
+        StripeCtor = stripeModule.default ?? stripeModule;
+      } catch (error) {
+        throw new Error(
+          "The stripe package is not installed. Install dependencies to use billing features."
+        );
+      }
+
+      this._stripe = new StripeCtor(stripeSecretKey, {
         apiVersion: "2024-06-20",
       });
     }
@@ -141,7 +152,7 @@ export class BillingService {
     userId: string,
     planId: string,
     billingCycle: "monthly" | "yearly",
-    paymentMethodId?: string
+    _paymentMethodId?: string
   ): Promise<{ url: string }> {
     // Get the subscription plan
     const [plan] = await db
@@ -500,7 +511,7 @@ export class BillingService {
       throw new Error("STRIPE_WEBHOOK_SECRET not configured");
     }
 
-    let event: Stripe.Event;
+    let event: any;
     
     try {
       event = this.stripe.webhooks.constructEvent(body, signature, webhookSecret);
@@ -510,23 +521,23 @@ export class BillingService {
 
     switch (event.type) {
       case "checkout.session.completed":
-        await this.handleCheckoutCompleted(event.data.object as Stripe.Checkout.Session);
+        await this.handleCheckoutCompleted(event.data.object as any);
         break;
 
       case "customer.subscription.updated":
-        await this.handleSubscriptionUpdated(event.data.object as Stripe.Subscription);
+        await this.handleSubscriptionUpdated(event.data.object as any);
         break;
 
       case "customer.subscription.deleted":
-        await this.handleSubscriptionDeleted(event.data.object as Stripe.Subscription);
+        await this.handleSubscriptionDeleted(event.data.object as any);
         break;
 
       case "invoice.payment_succeeded":
-        await this.handlePaymentSucceeded(event.data.object as Stripe.Invoice);
+        await this.handlePaymentSucceeded(event.data.object as any);
         break;
 
       case "invoice.payment_failed":
-        await this.handlePaymentFailed(event.data.object as Stripe.Invoice);
+        await this.handlePaymentFailed(event.data.object as any);
         break;
 
       default:
@@ -534,7 +545,7 @@ export class BillingService {
     }
   }
 
-  private async handleCheckoutCompleted(session: Stripe.Checkout.Session): Promise<void> {
+  private async handleCheckoutCompleted(session: any): Promise<void> {
     const { userId, planId, billingCycle } = session.metadata!;
     
     if (!userId || !planId) {
@@ -585,7 +596,7 @@ export class BillingService {
     }
   }
 
-  private async handleSubscriptionUpdated(subscription: Stripe.Subscription): Promise<void> {
+  private async handleSubscriptionUpdated(subscription: any): Promise<void> {
     await db
       .update(userSubscriptions)
       .set({
@@ -599,7 +610,7 @@ export class BillingService {
       .where(eq(userSubscriptions.stripeSubscriptionId, subscription.id));
   }
 
-  private async handleSubscriptionDeleted(subscription: Stripe.Subscription): Promise<void> {
+  private async handleSubscriptionDeleted(subscription: any): Promise<void> {
     await db
       .update(userSubscriptions)
       .set({
@@ -610,12 +621,12 @@ export class BillingService {
       .where(eq(userSubscriptions.stripeSubscriptionId, subscription.id));
   }
 
-  private async handlePaymentSucceeded(invoice: Stripe.Invoice): Promise<void> {
+  private async handlePaymentSucceeded(_invoice: any): Promise<void> {
     // Update invoice status in database if we track invoices
     // This is mostly handled by subscription status updates
   }
 
-  private async handlePaymentFailed(invoice: Stripe.Invoice): Promise<void> {
+  private async handlePaymentFailed(_invoice: any): Promise<void> {
     // Handle failed payments - could send notifications, update subscription status, etc.
     // For now, Stripe will handle dunning management
   }
