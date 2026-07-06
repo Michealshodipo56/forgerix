@@ -200,7 +200,7 @@ export class SettingsService {
         .set({ isDefault: false })
         .where(and(
           eq(userAIProviders.userId, userId),
-          eq(userAIProviders.id, providerId, true)
+          eq(userAIProviders.id, providerId)
         ));
     }
 
@@ -248,9 +248,10 @@ export class SettingsService {
       .where(and(
         eq(userAIProviders.userId, userId),
         eq(userAIProviders.id, providerId)
-      ));
+      ))
+      .returning({ id: userAIProviders.id });
 
-    if (result.rowCount === 0) {
+    if (result.length === 0) {
       throw new Error("AI provider not found or access denied");
     }
   }
