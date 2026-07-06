@@ -47,7 +47,7 @@ const validateDependencies = async () => {
     await db.execute("SELECT 1");
     server.log.info("✓ Database connection OK");
   } catch (error) {
-    server.log.error("✗ Database connection failed:", error);
+    server.log.error({ err: error }, "Database connection failed");
     throw new Error("Failed to connect to database. Check DATABASE_URL and ensure PostgreSQL is running.");
   }
 
@@ -57,7 +57,7 @@ const validateDependencies = async () => {
     await redis.ping();
     server.log.info("✓ Redis connection OK");
   } catch (error) {
-    server.log.error("✗ Redis connection failed:", error);
+    server.log.error({ err: error }, "Redis connection failed");
     throw new Error("Failed to connect to Redis. Check REDIS_URL and ensure Redis is running.");
   }
 };
