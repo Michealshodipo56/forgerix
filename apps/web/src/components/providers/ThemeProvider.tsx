@@ -12,6 +12,17 @@ interface ThemeContextValue {
 
 const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
 
+// Script to prevent theme flash on initial load
+export const THEME_INIT_SCRIPT = `
+  (function() {
+    try {
+      const theme = localStorage.getItem('theme') || 'system';
+      const isDark = theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.classList.toggle('dark', isDark);
+    } catch (e) {}
+  })()
+`;
+
 export function useTheme() {
   const context = useContext(ThemeContext);
   if (context === undefined) {

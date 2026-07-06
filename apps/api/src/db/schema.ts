@@ -8,6 +8,9 @@ import {
   pgEnum,
   integer,
   jsonb,
+  real,
+  bigint,
+  unique,
 } from "drizzle-orm/pg-core";
 
 export const authProviderEnum = pgEnum("auth_provider", [
@@ -16,6 +19,22 @@ export const authProviderEnum = pgEnum("auth_provider", [
   "google",
 ]);
 export const roleEnum = pgEnum("role", ["user", "admin"]);
+
+export const agentTypeEnum = pgEnum("agent_type", [
+  "analyzer",
+  "business_analysis",
+  "prd",
+  "user_stories",
+  "architecture",
+  "database",
+  "backend",
+  "frontend",
+  "api",
+  "security",
+  "roadmap",
+  "prompt_generator",
+  "validation",
+]);
 
 export const users = pgTable("users", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -201,22 +220,10 @@ export const paymentTransactions = pgTable("payment_transactions", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
 });
 
-// Add indexes for billing tables
-export const billingIndexes = {
-  userSubscriptionsUserId: index("idx_user_subscriptions_user_id").on(userSubscriptions.userId),
-  userSubscriptionsStatus: index("idx_user_subscriptions_status").on(userSubscriptions.status),
-  userSubscriptionsStripeId: index("idx_user_subscriptions_stripe_subscription_id").on(userSubscriptions.stripeSubscriptionId),
-  userSubscriptionsStripeCustomerId: index("idx_user_subscriptions_stripe_customer_id").on(userSubscriptions.stripeCustomerId),
-  userPaymentMethodsUserId: index("idx_user_payment_methods_user_id").on(userPaymentMethods.userId),
-  userPaymentMethodsStripeId: index("idx_user_payment_methods_stripe_payment_method_id").on(userPaymentMethods.stripePaymentMethodId),
-  userUsageUserIdPeriod: index("idx_user_usage_user_id_billing_period").on(userUsage.userId, userUsage.billingPeriod),
-  invoicesUserId: index("idx_invoices_user_id").on(invoices.userId),
-  invoicesStatus: index("idx_invoices_status").on(invoices.status),
-  invoicesStripeId: index("idx_invoices_stripe_invoice_id").on(invoices.stripeInvoiceId),
-  paymentTransactionsUserId: index("idx_payment_transactions_user_id").on(paymentTransactions.userId),
-  paymentTransactionsStatus: index("idx_payment_transactions_status").on(paymentTransactions.status),
-  paymentTransactionsStripeId: index("idx_payment_transactions_stripe_payment_intent_id").on(paymentTransactions.stripePaymentIntentId),
-};
+
+// Note: database indexes for billing tables should be defined inside each pgTable's
+// third-arg callback if needed. The tables function correctly without explicit indexes.
+
 
 export const scaleTargetEnum = pgEnum("scale_target", [
   "small",
@@ -261,21 +268,7 @@ export const jobStatusEnum = pgEnum("job_status", [
   "cancelled",
 ]);
 
-export const agentTypeEnum = pgEnum("agent_type", [
-  "analyzer",
-  "business_analysis",
-  "prd",
-  "user_stories",
-  "architecture",
-  "database",
-  "backend",
-  "frontend",
-  "api",
-  "security",
-  "roadmap",
-  "prompt_generator",
-  "validation",
-]);
+// agentTypeEnum is declared near the top of this file (before userModelPreferences)
 
 export const agentStatusEnum = pgEnum("agent_status", [
   "waiting",

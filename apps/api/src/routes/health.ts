@@ -50,7 +50,7 @@ const healthRoutes: FastifyPluginAsync = async (fastify) => {
     // Check database
     try {
       const dbStart = Date.now();
-      await db.execute('SELECT 1');
+      await db.execute(db.$client`SELECT 1`);
       healthCheck.services.database.responseTime = Date.now() - dbStart;
     } catch (error) {
       healthCheck.services.database.status = 'unhealthy';
@@ -121,7 +121,7 @@ const healthRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get('/ready', async (request, reply) => {
     try {
       // Check critical dependencies
-      await db.execute('SELECT 1');
+      await db.execute(db.$client`SELECT 1`);
       await redis.ping();
       
       return reply.status(200).send({ 

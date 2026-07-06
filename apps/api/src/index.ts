@@ -15,6 +15,8 @@ import billingRoutes from "./routes/billing";
 import healthRoutes from "./routes/health";
 import { globalRateLimit, authRateLimit } from "./middleware/rate-limit";
 import { auditLogger } from "./middleware/audit-log";
+import { db } from "./db";
+import { redis } from "./redis";
 
 config();
 
@@ -22,8 +24,49 @@ const server = Fastify({
   logger: true,
 });
 
+// Global error handler - catches all unhandled errors
+server.setErrorHandler((error, request, reply) => {
+  server.log.error(error);
+  
+  const statusCode = (error as any).statusCode || 500;
+  const message = process.env.NODE_ENV === "production" 
+    ? "Internal server error" 
+    : (error as Error).message;
+
+  reply.code(statusCode).send({
+    success: false,
+    error: message,
+    ...(process.env.NODE_ENV !== "production" && { stack: (error as Error).stack }),
+  });
+});
+
+const validateDependencies = async () => {
+  try {
+    // Test database connection
+    server.log.info("Testing database connection...");
+    await db.execute("SELECT 1");
+    server.log.info("✓ Database connection OK");
+  } catch (error) {
+    server.log.error("✗ Database connection failed:", error);
+    throw new Error("Failed to connect to database. Check DATABASE_URL and ensure PostgreSQL is running.");
+  }
+
+  try {
+    // Test Redis connection
+    server.log.info("Testing Redis connection...");
+    await redis.ping();
+    server.log.info("✓ Redis connection OK");
+  } catch (error) {
+    server.log.error("✗ Redis connection failed:", error);
+    throw new Error("Failed to connect to Redis. Check REDIS_URL and ensure Redis is running.");
+  }
+};
+
 const start = async () => {
   try {
+    // Validate dependencies before starting server
+    await validateDependencies();
+
     await server.register(cors, {
       origin: process.env.WEB_URL || "http://localhost:3000",
       credentials: true,

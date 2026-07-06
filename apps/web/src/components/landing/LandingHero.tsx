@@ -1,0 +1,152 @@
+import Link from "next/link";
+import {
+  ArrowRight,
+  Play,
+  Check,
+  Brain,
+  Network,
+  Terminal,
+  FileCheck,
+} from "lucide-react";
+import styles from "./landing.module.css";
+
+const floatingCards = [
+  {
+    icon: Brain,
+    label: "Multi-Agent Pipeline",
+    position: styles.floatingCardTopLeft,
+  },
+  {
+    icon: Network,
+    label: "Architecture Blueprints",
+    position: styles.floatingCardTopRight,
+  },
+  {
+    icon: Terminal,
+    label: "AI-Ready Prompts",
+    position: styles.floatingCardBottomLeft,
+  },
+  {
+    icon: FileCheck,
+    label: "Validated Specs",
+    position: styles.floatingCardBottomRight,
+  },
+];
+
+export function LandingHero() {
+  return (
+    <section className={styles.hero}>
+      <div className={styles.container}>
+        <div className={styles.heroGrid}>
+          <div className={styles.heroContent}>
+            <div className={styles.badge}>
+              ✦ AI-POWERED • ENGINEERING BLUEPRINTS
+            </div>
+
+            <h1 className={styles.heroTitle}>
+              <span className={styles.heroTitleWhite}>Plan.</span>
+              <span className={styles.heroTitleGradient}>Architect.</span>
+              <span className={styles.heroTitleGradientBuild}>Build.</span>
+            </h1>
+
+            <p className={styles.heroSubtitle}>
+              PromptForge transforms raw ideas into complete engineering
+              blueprints, with automated PRDs, system architecture, and
+              AI-ready prompts, in minutes.
+            </p>
+
+            <div className={styles.heroCtas}>
+              <Link
+                href="/dashboard"
+                className={`${styles.gradientBtn} ${styles.gradientBtnLg}`}
+              >
+                Start Free Planning <ArrowRight size={18} />
+              </Link>
+              <button type="button" className={styles.demoBtn}>
+                <span className={styles.playIcon}>
+                  <Play size={14} fill="#00D2FF" color="#00D2FF" />
+                </span>
+                Watch Demo
+              </button>
+            </div>
+
+            <div className={styles.trustItems}>
+              {["No Credit Card", "Setup in Minutes", "Free for Personal Use"].map(
+                (item) => (
+                  <div key={item} className={styles.trustItem}>
+                    <Check size={15} className={styles.trustCheck} />
+                    {item}
+                  </div>
+                ),
+              )}
+            </div>
+          </div>
+
+          <div className={styles.heroVisual}>
+            <div className={styles.anvilPlaceholder}>
+              <svg className={styles.connectorLines} viewBox="0 0 500 560">
+                <line
+                  x1="80"
+                  y1="100"
+                  x2="220"
+                  y2="220"
+                  stroke="rgba(0,210,255,0.25)"
+                  strokeWidth="1"
+                  strokeDasharray="4 4"
+                />
+                <line
+                  x1="420"
+                  y1="120"
+                  x2="280"
+                  y2="230"
+                  stroke="rgba(0,210,255,0.25)"
+                  strokeWidth="1"
+                  strokeDasharray="4 4"
+                />
+                <line
+                  x1="60"
+                  y1="400"
+                  x2="210"
+                  y2="310"
+                  stroke="rgba(138,43,226,0.25)"
+                  strokeWidth="1"
+                  strokeDasharray="4 4"
+                />
+                <line
+                  x1="440"
+                  y1="420"
+                  x2="290"
+                  y2="320"
+                  stroke="rgba(138,43,226,0.25)"
+                  strokeWidth="1"
+                  strokeDasharray="4 4"
+                />
+              </svg>
+
+              <div className={styles.anvilGlow} />
+              <div className={styles.anvilPedestal} />
+              <div className={styles.anvilSlot} />
+
+              <div className={styles.floatingCardsLayer}>
+                {floatingCards.map((card) => {
+                  const Icon = card.icon;
+                  return (
+                    <div
+                      key={card.label}
+                      className={`${styles.floatingCard} ${card.position}`}
+                    >
+                      <div className={styles.floatingCardIcon}>
+                        <Icon size={18} />
+                      </div>
+                      <span className={styles.floatingCardText}>{card.label}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}

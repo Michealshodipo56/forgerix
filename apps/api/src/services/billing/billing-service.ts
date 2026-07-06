@@ -19,17 +19,24 @@ import type {
 } from "./types";
 
 export class BillingService {
-  private stripe: Stripe;
+  private _stripe: Stripe | null = null;
 
   constructor() {
-    const stripeSecretKey = process.env.STRIPE_SECRET_KEY;
-    if (!stripeSecretKey) {
-      throw new Error("STRIPE_SECRET_KEY environment variable is required");
+    // Stripe is lazily initialized to avoid crashing the server at startup
+    // when STRIPE_SECRET_KEY is not configured (e.g. in dev/demo mode).
+  }
+
+  private get stripe(): Stripe {
+    if (!this._stripe) {
+      const stripeSecretKey = process.env.STRIPE_SECRET_KEY;
+      if (!stripeSecretKey) {
+        throw new Error("STRIPE_SECRET_KEY environment variable is required for billing features");
+      }
+      this._stripe = new Stripe(stripeSecretKey, {
+        apiVersion: "2024-06-20",
+      });
     }
-    
-    this.stripe = new Stripe(stripeSecretKey, {
-      apiVersion: "2024-06-20",
-    });
+    return this._stripe;
   }
 
   /**

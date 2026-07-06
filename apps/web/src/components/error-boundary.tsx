@@ -110,3 +110,4 @@ export function withErrorBoundary<P extends object>(
 }
 
 export default ErrorBoundary;
+export { ErrorBoundary };
