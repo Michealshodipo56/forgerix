@@ -114,7 +114,7 @@ export default async function settingsRoutes(server: FastifyInstance) {
         const user = request.user as { sub: string };
         const updates = updateSettingsSchema.parse(request.body);
 
-        const settings = await settingsService.updateUserSettings(user.sub, updates);
+        const settings = await settingsService.updateUserSettings(user.sub, updates as Partial<UserSettings>);
 
         return reply.send({
           success: true,
@@ -254,7 +254,7 @@ export default async function settingsRoutes(server: FastifyInstance) {
         const user = request.user as { sub: string };
         const providerData = createAIProviderSchema.parse(request.body);
 
-        const provider = await settingsService.createAIProvider(user.sub, providerData);
+        const provider = await settingsService.createAIProvider(user.sub, providerData as CreateAIProviderRequest);
 
         return reply.code(201).send({
           success: true,

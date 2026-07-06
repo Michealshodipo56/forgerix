@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import { FastifyPluginAsync } from 'fastify';
 import { db } from '../db/index.js';
 import { redis } from '../redis/index.js';
@@ -28,9 +29,7 @@ interface HealthCheck {
 
 const healthRoutes: FastifyPluginAsync = async (fastify) => {
   // Basic health check
-  fastify.get('/health', async (request, reply) => {
-    const startTime = Date.now();
-    
+  fastify.get('/health', async (_request, reply) => {
     const healthCheck: HealthCheck = {
       status: 'healthy',
       timestamp: new Date().toISOString(),
@@ -50,7 +49,7 @@ const healthRoutes: FastifyPluginAsync = async (fastify) => {
     // Check database
     try {
       const dbStart = Date.now();
-      await db.execute(db.$client`SELECT 1`);
+      await db.execute(sql`SELECT 1`);
       healthCheck.services.database.responseTime = Date.now() - dbStart;
     } catch (error) {
       healthCheck.services.database.status = 'unhealthy';
@@ -96,7 +95,7 @@ const healthRoutes: FastifyPluginAsync = async (fastify) => {
   });
 
   // Detailed metrics endpoint
-  fastify.get('/metrics', async (request, reply) => {
+  fastify.get('/metrics', async (_request, reply) => {
     const metrics = {
       timestamp: new Date().toISOString(),
       system: {
@@ -118,10 +117,10 @@ const healthRoutes: FastifyPluginAsync = async (fastify) => {
   });
 
   // Ready check for container orchestration
-  fastify.get('/ready', async (request, reply) => {
+  fastify.get('/ready', async (_request, reply) => {
     try {
       // Check critical dependencies
-      await db.execute(db.$client`SELECT 1`);
+      await db.execute(sql`SELECT 1`);
       await redis.ping();
       
       return reply.status(200).send({ 
@@ -138,7 +137,7 @@ const healthRoutes: FastifyPluginAsync = async (fastify) => {
   });
 
   // Liveness check for container orchestration
-  fastify.get('/alive', async (request, reply) => {
+  fastify.get('/alive', async (_request, reply) => {
     return reply.status(200).send({ 
       status: 'alive',
       timestamp: new Date().toISOString(),
