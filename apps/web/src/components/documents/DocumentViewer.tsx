@@ -10,9 +10,13 @@ import {
   Eye, 
   Code,
   Maximize2,
-  Minimize2
+  Minimize2,
+  History
 } from "lucide-react";
 import React, { useState, useRef, useEffect } from "react";
+
+import styles from "./DocumentViewer.module.css";
+import { VersionHistoryPanel } from "./VersionHistoryPanel";
 
 import { Modal } from "@/components/feedback/Modal";
 import { useToast } from "@/components/feedback/Toast";
@@ -20,13 +24,12 @@ import { Badge } from "@/components/foundation/Badge";
 import { Button } from "@/components/foundation/Button";
 import type { ProjectDocument } from "@/lib/projects";
 
-import styles from "./DocumentViewer.module.css";
-
 interface DocumentViewerProps {
   document: ProjectDocument;
   isOpen: boolean;
   onClose: () => void;
   onSave?: (content: string) => Promise<void>;
+  onRestore?: (restored: ProjectDocument) => void;
   readOnly?: boolean;
 }
 
@@ -34,7 +37,8 @@ export function DocumentViewer({
   document, 
   isOpen, 
   onClose, 
-  onSave, 
+  onSave,
+  onRestore,
   readOnly = false 
 }: DocumentViewerProps) {
   const { toast } = useToast();
@@ -42,6 +46,9 @@ export function DocumentViewer({
   const showToast = (title: string, variant: "default" | "success" | "error" = "default") => {
     toast({ title, variant });
   };
+
+  const [displayedDoc, setDisplayedDoc] = useState<ProjectDocument>(document);
+  const [showHistory, setShowHistory] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [editedContent, setEditedContent] = useState(document.content);
   const [saving, setSaving] = useState(false);
@@ -50,8 +57,10 @@ export function DocumentViewer({
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
+    setDisplayedDoc(document);
     setEditedContent(document.content);
     setIsEditing(false);
+    setShowHistory(false);
   }, [document]);
 
   useEffect(() => {
@@ -61,7 +70,7 @@ export function DocumentViewer({
   }, [isEditing]);
 
   const handleSave = async () => {
-    if (!onSave || editedContent === document.content) {
+    if (!onSave || editedContent === displayedDoc.content) {
       setIsEditing(false);
       return;
     }
@@ -79,13 +88,13 @@ export function DocumentViewer({
   };
 
   const handleCancel = () => {
-    setEditedContent(document.content);
+    setEditedContent(displayedDoc.content);
     setIsEditing(false);
   };
 
   const handleCopyContent = async () => {
     try {
-      await navigator.clipboard.writeText(document.content);
+      await navigator.clipboard.writeText(displayedDoc.content);
       showToast("Content copied to clipboard", "success");
     } catch (error) {
       showToast("Failed to copy content", "error");
@@ -93,16 +102,25 @@ export function DocumentViewer({
   };
 
   const handleDownload = () => {
-    const blob = new Blob([document.content], { type: "text/markdown" });
+    const blob = new Blob([displayedDoc.content], { type: "text/markdown" });
     const url = URL.createObjectURL(blob);
     const link = window.document.createElement("a");
     link.href = url;
-    link.download = `${document.title.replace(/[^a-z0-9]/gi, "_").toLowerCase()}.md`;
+    link.download = `${displayedDoc.title.replace(/[^a-z0-9]/gi, "_").toLowerCase()}_v${displayedDoc.version}.md`;
     window.document.body.appendChild(link);
     link.click();
     window.document.body.removeChild(link);
     URL.revokeObjectURL(url);
     showToast("Document downloaded", "success");
+  };
+
+  const handleRestoreVersion = (restoredDoc: ProjectDocument) => {
+    setDisplayedDoc(restoredDoc);
+    setEditedContent(restoredDoc.content);
+    setIsEditing(false);
+    if (onRestore) {
+      onRestore(restoredDoc);
+    }
   };
 
   const renderMarkdown = (content: string) => {
@@ -162,22 +180,31 @@ export function DocumentViewer({
         <div className={styles.header}>
           <div className={styles.headerLeft}>
             <div className={styles.titleSection}>
-              <h2 className={styles.title}>{document.title}</h2>
+              <h2 className={styles.title}>{displayedDoc.title}</h2>
               <div className={styles.metadata}>
                 <Badge 
                   variant="default" 
                   className={styles.typeBadge}
                   style={{ 
-                    backgroundColor: `var(--color-${getDocumentTypeColor(document.documentType)}-100)`,
-                    color: `var(--color-${getDocumentTypeColor(document.documentType)}-700)`
+                    backgroundColor: `var(--color-${getDocumentTypeColor(displayedDoc.documentType)}-100)`,
+                    color: `var(--color-${getDocumentTypeColor(displayedDoc.documentType)}-700)`
                   }}
                 >
                   <FileText size={12} />
-                  {document.documentType.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}
+                  {displayedDoc.documentType.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}
                 </Badge>
-                <span className={styles.version}>v{document.version}</span>
+                <span className={styles.version}>v{displayedDoc.version}</span>
+                {displayedDoc.isActive ? (
+                  <Badge variant="success" className={styles.activeBadge}>
+                    Active
+                  </Badge>
+                ) : (
+                  <Badge variant="default" className={styles.inactiveBadge}>
+                    Historical Version
+                  </Badge>
+                )}
                 <span className={styles.date}>
-                  Updated {formatDate(document.updatedAt)}
+                  Updated {formatDate(displayedDoc.updatedAt)}
                 </span>
               </div>
             </div>
@@ -231,7 +258,17 @@ export function DocumentViewer({
               Download
             </Button>
 
-            {!readOnly && (
+            <Button
+              variant={showHistory ? "primary" : "ghost"}
+              size="sm"
+              onClick={() => setShowHistory(!showHistory)}
+              disabled={isEditing}
+            >
+              <History size={16} />
+              History
+            </Button>
+
+            {!readOnly && displayedDoc.isActive && (
               <>
                 {isEditing ? (
                   <div className={styles.editActions}>
@@ -244,14 +281,14 @@ export function DocumentViewer({
                       <X size={16} />
                       Cancel
                     </Button>
-                  <Button
-                    size="sm"
-                    onClick={handleSave}
-                    disabled={saving}
-                  >
-                    <Save size={16} />
-                    {saving ? "Saving..." : "Save"}
-                  </Button>
+                    <Button
+                      size="sm"
+                      onClick={handleSave}
+                      disabled={saving}
+                    >
+                      <Save size={16} />
+                      {saving ? "Saving..." : "Save"}
+                    </Button>
                   </div>
                 ) : (
                   <Button
@@ -267,33 +304,52 @@ export function DocumentViewer({
           </div>
         </div>
 
-        {/* Content */}
-        <div className={styles.content}>
-          {isEditing ? (
-            <div className={styles.editor}>
-              <textarea
-                ref={textareaRef}
-                value={editedContent}
-                onChange={(e) => setEditedContent(e.target.value)}
-                className={styles.textarea}
-                placeholder="Enter document content..."
-              />
-            </div>
-          ) : (
-            <div className={styles.viewer}>
-              {viewMode === "preview" ? (
-                <div 
-                  className={styles.markdown}
-                  dangerouslySetInnerHTML={{ 
-                    __html: renderMarkdown(document.content) 
-                  }}
+        {/* Body Layout */}
+        <div className={styles.bodyLayout}>
+          {/* Content */}
+          <div className={styles.content}>
+            {isEditing ? (
+              <div className={styles.editor}>
+                <textarea
+                  ref={textareaRef}
+                  value={editedContent}
+                  onChange={(e) => setEditedContent(e.target.value)}
+                  className={styles.textarea}
+                  placeholder="Enter document content..."
                 />
-              ) : (
-                <pre className={styles.rawContent}>
-                  {document.content}
-                </pre>
-              )}
-            </div>
+              </div>
+            ) : (
+              <div className={styles.viewer}>
+                {viewMode === "preview" ? (
+                  <div 
+                    className={styles.markdown}
+                    dangerouslySetInnerHTML={{ 
+                      __html: renderMarkdown(displayedDoc.content) 
+                    }}
+                  />
+                ) : (
+                  <pre className={styles.rawContent}>
+                    {displayedDoc.content}
+                  </pre>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* History Panel */}
+          {showHistory && (
+            <VersionHistoryPanel
+              projectId={document.projectId}
+              documentType={document.documentType}
+              currentDocumentId={document.id}
+              onRestore={handleRestoreVersion}
+              onSelectVersion={(doc) => {
+                setDisplayedDoc(doc);
+                setEditedContent(doc.content);
+                setIsEditing(false);
+              }}
+              selectedHistoricalDocId={displayedDoc.id}
+            />
           )}
         </div>
       </div>

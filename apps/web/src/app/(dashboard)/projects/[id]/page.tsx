@@ -425,6 +425,10 @@ export default function ProjectDetailPage() {
               prev.map(d => d.id === updated.id ? updated : d)
             );
           }}
+          onRestore={(restored) => {
+            setSelectedDocument(restored);
+            void loadDocuments();
+          }}
         />
       )}
     </div>

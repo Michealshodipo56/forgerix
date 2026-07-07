@@ -143,5 +143,65 @@ export default async function documentRoutes(server: FastifyInstance) {
       }
     }
   );
-}
 
+  /**
+   * Get version history for a document type
+   * GET /api/v1/projects/:projectId/documents/:documentType/history
+   */
+  server.get(
+    "/projects/:projectId/documents/:documentType/history",
+    async (request: FastifyRequest, reply: FastifyReply) => {
+      try {
+        const { projectId, documentType } = request.params as {
+          projectId: string;
+          documentType: string;
+        };
+
+        const history = await documentStore.getVersionHistory(projectId, documentType);
+
+        return reply.send({
+          success: true,
+          data: history,
+        });
+      } catch (error) {
+        server.log.error(error);
+        return reply.code(500).send({
+          success: false,
+          error: error instanceof Error ? error.message : "Internal server error",
+        });
+      }
+    }
+  );
+
+  /**
+   * Restore a specific document version
+   * POST /api/v1/documents/:documentId/restore
+   */
+  server.post(
+    "/documents/:documentId/restore",
+    async (request: FastifyRequest, reply: FastifyReply) => {
+      try {
+        const { documentId } = request.params as { documentId: string };
+
+        const existing = await documentStore.getDocument(documentId);
+        if (!existing) {
+          return reply.code(404).send({ success: false, error: "Document not found" });
+        }
+
+        const restored = await documentStore.restoreVersion(
+          documentId,
+          existing.projectId,
+          existing.documentType
+        );
+
+        return reply.send({ success: true, data: restored });
+      } catch (error) {
+        server.log.error(error);
+        return reply.code(500).send({
+          success: false,
+          error: error instanceof Error ? error.message : "Internal server error",
+        });
+      }
+    }
+  );
+}

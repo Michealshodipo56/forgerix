@@ -114,6 +114,18 @@ class ProjectsAPI {
       body: JSON.stringify(data),
     });
   }
+
+  async getVersionHistory(projectId: string, documentType: string): Promise<ProjectDocument[]> {
+    return this.request<ProjectDocument[]>(
+      `/projects/${projectId}/documents/${documentType}/history`
+    );
+  }
+
+  async restoreDocumentVersion(documentId: string): Promise<ProjectDocument> {
+    return this.request<ProjectDocument>(`/documents/${documentId}/restore`, {
+      method: "POST",
+    });
+  }
 }
 
 export const projectsAPI = new ProjectsAPI();

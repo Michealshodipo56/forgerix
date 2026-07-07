@@ -813,6 +813,51 @@ ${output.pagination_strategy}
   }
 
   /**
+   * Get full version history for a document type within a project.
+   * Returns ALL versions (active and inactive), newest first.
+   */
+  async getVersionHistory(projectId: string, documentType: string) {
+    return db.query.documents.findMany({
+      where: (docs, { eq, and }) =>
+        and(
+          eq(docs.projectId, projectId),
+          eq(docs.documentType, documentType as any)
+        ),
+      orderBy: (docs, { desc }) => [desc(docs.version), desc(docs.createdAt)],
+    });
+  }
+
+  /**
+   * Restore a specific document version.
+   * Deactivates the current active version, then marks the target document as active.
+   */
+  async restoreVersion(documentId: string, projectId: string, documentType: string) {
+    const { eq, and, ne } = await import("drizzle-orm");
+
+    // Deactivate all other versions of this doc type for this project
+    await db
+      .update(documents)
+      .set({ isActive: false, updatedAt: new Date() })
+      .where(
+        and(
+          eq(documents.projectId, projectId),
+          eq(documents.documentType, documentType as any),
+          ne(documents.id, documentId)
+        )
+      );
+
+    // Activate the target version
+    const [restored] = await db
+      .update(documents)
+      .set({ isActive: true, updatedAt: new Date() })
+      .where(eq(documents.id, documentId))
+      .returning();
+
+    return restored;
+  }
+
+
+  /**
    * Format security output as markdown
    */
   private formatSecurityOutput(output: any): string {
