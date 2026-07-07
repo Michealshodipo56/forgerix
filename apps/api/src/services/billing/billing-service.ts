@@ -632,6 +632,43 @@ export class BillingService {
   }
 
   /**
+   * Calculate cost of tokens based on AI provider and model
+   */
+  calculateTokenCost(
+    provider: string,
+    model: string = "default",
+    tokens: number
+  ): number {
+    // Cost per 1k tokens in cents
+    const costPer1kTokens: Record<string, Record<string, number>> = {
+      openai: {
+        "gpt-4": 6, // Average of input (3¢) and output (6¢)
+        "gpt-4-turbo": 3, // Average of input (1¢) and output (3¢)
+        "gpt-3.5-turbo": 0.15, // Average of input (0.1¢) and output (0.2¢)
+        "default": 3,
+      },
+      anthropic: {
+        "claude-3-opus": 4.5, // Average of input (1.5¢) and output (7.5¢)
+        "claude-3-sonnet": 0.9, // Average of input (0.3¢) and output (1.5¢)
+        "claude-3-haiku": 0.15, // Average of input (0.025¢) and output (0.125¢)
+        "default": 0.9,
+      },
+      openrouter: {
+        "default": 1, // Average cost for various models
+      },
+    };
+
+    const providerCosts = costPer1kTokens[provider.toLowerCase()];
+    if (!providerCosts) {
+      // Fallback cost for unknown providers
+      return Math.round((tokens / 1000) * 2); // 2 cents per 1k tokens
+    }
+
+    const modelCost = providerCosts[model] || providerCosts.default || 2;
+    return Math.round((tokens / 1000) * modelCost);
+  }
+
+  /**
    * Create Stripe customer portal session
    */
   async createPortalSession(userId: string): Promise<{ url: string }> {

@@ -15,6 +15,15 @@ describe('API Integration Tests', () => {
       secret: 'test-secret',
     });
 
+    // Register dummy authentication decorator
+    app.decorate('authenticate', async (request: any, reply: any) => {
+      try {
+        await request.jwtVerify();
+      } catch (_err) {
+        void reply.status(401).send({ error: "Unauthorized" });
+      }
+    });
+
     // Mock routes for testing
     app.get('/api/v1/health', async () => {
       return { status: 'ok' };

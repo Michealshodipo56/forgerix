@@ -51,7 +51,8 @@ describe('BillingService', () => {
 
   it('should throw error without Stripe key', () => {
     delete process.env.STRIPE_SECRET_KEY;
-    expect(() => new BillingService()).toThrow('STRIPE_SECRET_KEY environment variable is required');
+    const service = new BillingService();
+    expect(() => (service as any).stripe).toThrow('STRIPE_SECRET_KEY environment variable is required');
   });
 
   describe('getSubscriptionPlans', () => {
@@ -111,7 +112,7 @@ describe('BillingService', () => {
         projectsCount: 1,
       };
 
-      vi.mocked(billingService.getUserSubscription).mockResolvedValue({
+      vi.spyOn(billingService, 'getUserSubscription').mockResolvedValue({
         plan: {
           limits: {
             monthly_generations: 5,
@@ -121,7 +122,7 @@ describe('BillingService', () => {
         },
       } as any);
 
-      vi.mocked(billingService.getUserUsage).mockResolvedValue(mockUsage as any);
+      vi.spyOn(billingService, 'getUserUsage').mockResolvedValue(mockUsage as any);
 
       const result = await billingService.checkPlanLimits('user-123', 'generation');
       expect(result.allowed).toBe(true);
@@ -134,7 +135,7 @@ describe('BillingService', () => {
         projectsCount: 1,
       };
 
-      vi.mocked(billingService.getUserSubscription).mockResolvedValue({
+      vi.spyOn(billingService, 'getUserSubscription').mockResolvedValue({
         plan: {
           limits: {
             monthly_generations: 5,
@@ -144,7 +145,7 @@ describe('BillingService', () => {
         },
       } as any);
 
-      vi.mocked(billingService.getUserUsage).mockResolvedValue(mockUsage as any);
+      vi.spyOn(billingService, 'getUserUsage').mockResolvedValue(mockUsage as any);
 
       const result = await billingService.checkPlanLimits('user-123', 'generation');
       expect(result.allowed).toBe(false);
