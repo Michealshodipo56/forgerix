@@ -789,6 +789,30 @@ ${output.pagination_strategy}
   }
 
   /**
+   * Update document content (user edit)
+   * Keeps same version number — this is a user edit, not a new generation.
+   */
+  async updateDocument(documentId: string, content: string, title?: string) {
+    const { eq } = await import("drizzle-orm");
+
+    const updateValues: Record<string, unknown> = {
+      content,
+      updatedAt: new Date(),
+    };
+    if (title !== undefined) {
+      updateValues.title = title;
+    }
+
+    const [updated] = await db
+      .update(documents)
+      .set(updateValues)
+      .where(eq(documents.id, documentId))
+      .returning();
+
+    return updated;
+  }
+
+  /**
    * Format security output as markdown
    */
   private formatSecurityOutput(output: any): string {

@@ -96,4 +96,52 @@ export default async function documentRoutes(server: FastifyInstance) {
       }
     }
   );
+
+  /**
+   * Update a document's content (user edit)
+   * PATCH /api/v1/documents/:documentId
+   */
+  server.patch(
+    "/documents/:documentId",
+    async (request: FastifyRequest, reply: FastifyReply) => {
+      try {
+        const { documentId } = request.params as { documentId: string };
+        const { content, title } = request.body as { content?: string; title?: string };
+
+        if (content === undefined && title === undefined) {
+          return reply.code(400).send({
+            success: false,
+            error: "At least one of 'content' or 'title' is required",
+          });
+        }
+
+        // Verify document exists
+        const existing = await documentStore.getDocument(documentId);
+        if (!existing) {
+          return reply.code(404).send({
+            success: false,
+            error: "Document not found",
+          });
+        }
+
+        const updated = await documentStore.updateDocument(
+          documentId,
+          content ?? existing.content,
+          title
+        );
+
+        return reply.send({
+          success: true,
+          data: updated,
+        });
+      } catch (error) {
+        server.log.error(error);
+        return reply.code(500).send({
+          success: false,
+          error: error instanceof Error ? error.message : "Internal server error",
+        });
+      }
+    }
+  );
 }
+

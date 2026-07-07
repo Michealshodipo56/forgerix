@@ -104,6 +104,16 @@ class ProjectsAPI {
   async getDocument(projectId: string, documentId: string): Promise<ProjectDocument> {
     return this.request<ProjectDocument>(`/projects/${projectId}/documents/${documentId}`);
   }
+
+  async updateDocument(
+    documentId: string,
+    data: { content?: string; title?: string }
+  ): Promise<ProjectDocument> {
+    return this.request<ProjectDocument>(`/documents/${documentId}`, {
+      method: "PATCH",
+      body: JSON.stringify(data),
+    });
+  }
 }
 
 export const projectsAPI = new ProjectsAPI();

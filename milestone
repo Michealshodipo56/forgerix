@@ -238,9 +238,10 @@ Search
 Copy
 Code highlighting
 
-## Milestone 30
+## Milestone 30 ✅
 
 Document Editor
+**COMPLETED** - Rich textarea editor with preview/raw modes, edit/save/cancel flow, auto-refresh of document list on save, connected to PATCH /documents/:id API
 
 Rich editing
 Auto-save

@@ -17,6 +17,7 @@ import { useParams, useRouter } from "next/navigation";
 import React, { useEffect, useState, useCallback } from "react";
 
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/data-display/Card";
+import { DocumentViewer } from "@/components/documents/DocumentViewer";
 import { useToast } from "@/components/feedback/Toast";
 import { Badge } from "@/components/foundation/Badge";
 import { Button } from "@/components/foundation/Button";
@@ -52,6 +53,7 @@ export default function ProjectDetailPage() {
   });
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<"overview" | "documents" | "generation">("overview");
+  const [selectedDocument, setSelectedDocument] = useState<ProjectDocument | null>(null);
 
   const loadProject = useCallback(async () => {
     try {
@@ -382,6 +384,7 @@ export default function ProjectDetailPage() {
                         variant="outline" 
                         size="sm"
                         className={styles.viewButton}
+                        onClick={() => setSelectedDocument(doc)}
                       >
                         View Document
                       </Button>
@@ -408,6 +411,22 @@ export default function ProjectDetailPage() {
           </div>
         )}
       </div>
+
+      {/* Document Editor Modal */}
+      {selectedDocument && (
+        <DocumentViewer
+          document={selectedDocument}
+          isOpen={selectedDocument !== null}
+          onClose={() => setSelectedDocument(null)}
+          onSave={async (content) => {
+            const updated = await projectsAPI.updateDocument(selectedDocument.id, { content });
+            setSelectedDocument(updated);
+            setDocuments(prev =>
+              prev.map(d => d.id === updated.id ? updated : d)
+            );
+          }}
+        />
+      )}
     </div>
   );
 }
