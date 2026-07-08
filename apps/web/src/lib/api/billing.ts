@@ -88,12 +88,14 @@ export interface AddPaymentMethodRequest {
   stripePaymentMethodId: string;
 }
 
-import { cached, cache } from "./cache";
+import { cached, cache } from "../cache";
+
+import { getAuthToken } from "./client";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api/v1";
 
 async function apiCall(endpoint: string, options: RequestInit = {}) {
-  const token = localStorage.getItem("authToken");
+  const token = getAuthToken();
   
   const response = await fetch(`${API_BASE}${endpoint}`, {
     ...options,

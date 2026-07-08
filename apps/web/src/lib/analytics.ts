@@ -2,7 +2,9 @@
  * Analytics and tracking utilities
  */
 
-// Google Analytics 4
+import * as Sentry from "@sentry/nextjs";
+
+import { SENTRY_DSN } from "@/sentry.shared";
 declare global {
   interface Window {
     gtag: (command: string, ...args: any[]) => void;
@@ -134,11 +136,16 @@ export const trackWebVitals = () => {
 };
 
 // Error boundary integration
-export const trackErrorBoundary = (error: Error, errorInfo: any) => {
-  analytics.error('react_error_boundary', error.message);
-  
-  // Log to external service if configured
-  if (process.env.NODE_ENV === 'production') {
-    console.error('Error Boundary caught an error:', error, errorInfo);
+export const trackErrorBoundary = (error: Error, errorInfo: { componentStack?: string | null }) => {
+  analytics.error("react_error_boundary", error.message);
+
+  if (SENTRY_DSN) {
+    Sentry.captureException(error, {
+      contexts: {
+        react: {
+          componentStack: errorInfo.componentStack ?? undefined,
+        },
+      },
+    });
   }
 };
