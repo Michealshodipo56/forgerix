@@ -32,10 +32,12 @@ export interface ExportResult {
   error?: string;
 }
 
+import { getAuthToken } from "./client";
+
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api/v1";
 
 async function apiCall(endpoint: string, options: RequestInit = {}) {
-  const token = localStorage.getItem("authToken");
+  const token = getAuthToken();
   
   const response = await fetch(`${API_BASE}${endpoint}`, {
     ...options,
@@ -76,7 +78,7 @@ export const exportApi = {
    * Download exported file
    */
   async downloadExport(jobId: string): Promise<Blob> {
-    const token = localStorage.getItem("authToken");
+    const token = getAuthToken();
     
     const response = await fetch(`${API_BASE}/exports/${jobId}/download`, {
       headers: {
