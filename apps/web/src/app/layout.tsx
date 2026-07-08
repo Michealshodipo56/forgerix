@@ -49,12 +49,25 @@ export const metadata: Metadata = {
     "PromptForge",
   ],
   authors: [{ name: "PromptForge" }],
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_WEB_URL ?? "http://localhost:3000",
+  ),
   openGraph: {
     type: "website",
     title: "PromptForge — AI-Powered Project Blueprint Generator",
     description:
       "Describe your idea. Get a complete project blueprint in minutes.",
     siteName: "PromptForge",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "PromptForge — AI-Powered Project Blueprint Generator",
+    description:
+      "Describe your idea. Get a complete project blueprint in minutes.",
+  },
+  robots: {
+    index: true,
+    follow: true,
   },
 };
 
@@ -65,7 +78,9 @@ export const metadata: Metadata = {
 import { ToastProvider } from "@/components/feedback/Toast";
 import { AuthProvider } from "@/components/providers/AuthProvider";
 import { AnalyticsProvider } from "@/components/providers/AnalyticsProvider";
+import { MonitoringProvider } from "@/components/providers/MonitoringProvider";
 import { ErrorBoundary } from "@/components/error-boundary";
+import { SkipLink } from "@/components/layout/SkipLink";
 
 export default function RootLayout({
   children,
@@ -105,12 +120,15 @@ export default function RootLayout({
         )}
       </head>
       <body>
+        <SkipLink />
         <ErrorBoundary>
           <ThemeProvider>
             <AuthProvider>
-              <AnalyticsProvider>
-                <ToastProvider>{children}</ToastProvider>
-              </AnalyticsProvider>
+              <MonitoringProvider>
+                <AnalyticsProvider>
+                  <ToastProvider>{children}</ToastProvider>
+                </AnalyticsProvider>
+              </MonitoringProvider>
             </AuthProvider>
           </ThemeProvider>
         </ErrorBoundary>

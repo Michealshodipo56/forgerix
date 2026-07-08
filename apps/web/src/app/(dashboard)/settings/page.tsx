@@ -14,6 +14,7 @@ import {
   Save,
   Upload
 } from "lucide-react";
+import Link from "next/link";
 import React, { useState, useEffect } from "react";
 
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/data-display/Card";
@@ -517,9 +518,11 @@ export default function SettingsPage() {
                     <h4>Active Sessions</h4>
                     <p>Manage devices that are signed in to your account</p>
                   </div>
-                  <Button variant="outline" size="sm">
-                    View Sessions
-                  </Button>
+                  <Link href="/profile">
+                    <Button variant="outline" size="sm">
+                      View Sessions
+                    </Button>
+                  </Link>
                 </div>
 
                 <div className={styles.securityItem}>
