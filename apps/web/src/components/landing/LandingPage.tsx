@@ -15,12 +15,14 @@ export function LandingPage() {
   return (
     <MotionProvider className={styles.page}>
       <LandingNavbar />
+      <main id="main-content">
       <LandingHero />
       <TrustedBy />
       <FeaturesGrid />
       <DashboardPreview />
       <HowItWorks />
       <FinalCTA />
+      </main>
       <LandingFooter />
     </MotionProvider>
   );
