@@ -1,12 +1,18 @@
 import { createContext, useContext, useEffect, useState } from "react";
 
+import { apiCall, getAuthToken, setAuthToken, clearAuthToken } from "@/lib/api/client";
+
 export interface User {
   id: string;
   email: string;
   name: string;
-  avatar?: string;
-  createdAt: string;
-  updatedAt: string;
+  avatarUrl?: string | null;
+  role?: string | null;
+  emailVerified?: boolean | null;
+  authProvider?: string;
+  createdAt?: string | null;
+  updatedAt?: string | null;
+  lastLoginAt?: string | null;
 }
 
 export interface AuthState {
@@ -20,7 +26,9 @@ export interface AuthContextType extends AuthState {
   register: (email: string, password: string, name: string) => Promise<void>;
   logout: () => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
-  updateProfile: (data: Partial<User>) => Promise<void>;
+  updateProfile: (data: Partial<User>) => Promise<User>;
+  refreshUser: () => Promise<User | null>;
+  setUser: (user: User | null) => void;
   clearError: () => void;
 }
 
@@ -34,60 +42,52 @@ export const useAuth = () => {
   return context;
 };
 
-// API base URL - in production this should come from environment variables
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
-
 class AuthAPI {
-  private async request<T = unknown>(endpoint: string, options: RequestInit = {}): Promise<T> {
-    const token = localStorage.getItem("auth_token");
-    
-    const response = await fetch(`${API_BASE_URL}${endpoint}`, {
-      ...options,
-      headers: {
-        "Content-Type": "application/json",
-        ...(token && { Authorization: `Bearer ${token}` }),
-        ...options.headers,
-      },
-    });
-
-    if (!response.ok) {
-      const error = await response.json().catch(() => ({ message: "An error occurred" })) as { message?: string };
-      throw new Error(error.message || response.statusText);
-    }
-
-    return response.json() as T;
+  private async request<T = unknown>(
+    endpoint: string,
+    options: RequestInit = {},
+  ): Promise<T> {
+    return apiCall<T>(endpoint, options);
   }
 
-  async login(email: string, password: string): Promise<{ user: User; token: string }> {
-    const result = await this.request<{ user: User; token: string }>("/auth/login", {
-      method: "POST",
-      body: JSON.stringify({ email, password }),
-    });
-    
-    localStorage.setItem("auth_token", result.token);
+  async login(
+    email: string,
+    password: string,
+  ): Promise<{ user: User; accessToken: string }> {
+    const result = await this.request<{ user: User; accessToken: string }>(
+      "/auth/login",
+      {
+        method: "POST",
+        body: JSON.stringify({ email, password }),
+      },
+    );
+
+    setAuthToken(result.accessToken);
     return result;
   }
 
-  async register(email: string, password: string, name: string): Promise<{ user: User; token: string }> {
-    const result = await this.request<{ user: User; token: string }>("/auth/register", {
+  async register(
+    email: string,
+    password: string,
+    name: string,
+  ): Promise<{ user: User }> {
+    return this.request<{ user: User }>("/auth/register", {
       method: "POST",
       body: JSON.stringify({ email, password, name }),
     });
-    
-    localStorage.setItem("auth_token", result.token);
-    return result;
   }
 
   async logout(): Promise<void> {
     try {
       await this.request<void>("/auth/logout", { method: "POST" });
     } finally {
-      localStorage.removeItem("auth_token");
+      clearAuthToken();
     }
   }
 
   async getCurrentUser(): Promise<User> {
-    return this.request<User>("/auth/me");
+    const result = await this.request<{ user: User }>("/auth/me");
+    return result.user;
   }
 
   async resetPassword(email: string): Promise<void> {
@@ -98,39 +98,53 @@ class AuthAPI {
   }
 
   async updateProfile(data: Partial<User>): Promise<User> {
-    return this.request<User>("/auth/profile", {
+    const result = await this.request<{ user: User }>("/auth/profile", {
       method: "PATCH",
       body: JSON.stringify(data),
     });
+    return result.user;
   }
 }
 
 export const authAPI = new AuthAPI();
 
-export const useAuthState = (): AuthState => {
+export function useAuthState(): AuthState & {
+  setUser: (user: User | null) => void;
+  refreshUser: () => Promise<User | null>;
+} {
   const [state, setState] = useState<AuthState>({
     user: null,
     loading: true,
     error: null,
   });
 
-  useEffect(() => {
-    const token = localStorage.getItem("auth_token");
-    
+  const refreshUser = async (): Promise<User | null> => {
+    const token = getAuthToken();
     if (!token) {
       setState({ user: null, loading: false, error: null });
-      return;
+      return null;
     }
 
-    authAPI.getCurrentUser()
-      .then((user) => {
-        setState({ user, loading: false, error: null });
-      })
-      .catch(() => {
-        localStorage.removeItem("auth_token");
-        setState({ user: null, loading: false, error: null });
-      });
+    try {
+      const user = await authAPI.getCurrentUser();
+      setState({ user, loading: false, error: null });
+      return user;
+    } catch {
+      clearAuthToken();
+      setState({ user: null, loading: false, error: null });
+      return null;
+    }
+  };
+
+  useEffect(() => {
+    void refreshUser();
   }, []);
 
-  return state;
-};
+  return {
+    ...state,
+    setUser: (user) => setState((prev) => ({ ...prev, user })),
+    refreshUser,
+  };
+}
+
+export { getAuthToken, setAuthToken, clearAuthToken };
