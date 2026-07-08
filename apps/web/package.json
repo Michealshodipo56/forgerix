@@ -16,6 +16,7 @@
     "@react-three/drei": "^10.7.7",
     "@react-three/fiber": "^9.6.1",
     "@react-three/postprocessing": "^3.0.4",
+    "@sentry/nextjs": "^10.64.0",
     "@stripe/stripe-js": "^3.5.0",
     "critters": "^0.0.23",
     "gsap": "^3.15.0",

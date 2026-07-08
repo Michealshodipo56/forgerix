@@ -21,7 +21,7 @@ export default function DashboardLayout({
         <Navbar onMenuClick={() => setSidebarOpen(!sidebarOpen)} />
         <div className={styles.mainWrapper}>
           <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
-          <main className={styles.content}>{children}</main>
+          <main id="main-content" className={styles.content}>{children}</main>
         </div>
       </div>
     </ProtectedRoute>
