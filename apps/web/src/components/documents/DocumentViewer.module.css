@@ -99,6 +99,8 @@
   align-items: center;
   gap: var(--spacing-2);
   flex-shrink: 0;
+  flex-wrap: wrap;
+  justify-content: flex-end;
 }
 
 .viewControls {
@@ -319,6 +321,31 @@
 [data-theme="dark"] .rawContent {
   color: var(--color-neutral-200);
   background-color: var(--color-neutral-900);
+}
+
+.markdown :global(.search-highlight),
+.rawContent :global(.search-highlight) {
+  background-color: rgba(250, 204, 21, 0.45);
+  color: inherit;
+  border-radius: 2px;
+  padding: 0 1px;
+}
+
+.markdown :global(.search-highlight-active),
+.rawContent :global(.search-highlight-active) {
+  background-color: rgba(249, 115, 22, 0.65);
+  outline: 2px solid var(--color-orange-500);
+  outline-offset: 1px;
+}
+
+[data-theme="dark"] .markdown :global(.search-highlight),
+[data-theme="dark"] .rawContent :global(.search-highlight) {
+  background-color: rgba(250, 204, 21, 0.35);
+}
+
+[data-theme="dark"] .markdown :global(.search-highlight-active),
+[data-theme="dark"] .rawContent :global(.search-highlight-active) {
+  background-color: rgba(249, 115, 22, 0.5);
 }
 
 @media (max-width: 768px) {

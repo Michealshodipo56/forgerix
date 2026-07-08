@@ -1,21 +1,29 @@
 "use client";
 
-import { 
-  FileText, 
-  Download, 
-  Copy, 
-  Edit3, 
-  Save, 
-  X, 
-  Eye, 
+import {
+  FileText,
+  Download,
+  Copy,
+  Edit3,
+  Save,
+  X,
+  Eye,
   Code,
   Maximize2,
   Minimize2,
-  History
+  History,
 } from "lucide-react";
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef, useEffect, useMemo, useCallback } from "react";
 
+import { DocumentSearch } from "./DocumentSearch";
 import styles from "./DocumentViewer.module.css";
+import { DocumentToc } from "./DocumentToc";
+import {
+  countSearchMatches,
+  extractToc,
+  highlightRawContent,
+  renderMarkdown,
+} from "./markdown-utils";
 import { VersionHistoryPanel } from "./VersionHistoryPanel";
 
 import { Modal } from "@/components/feedback/Modal";
@@ -33,17 +41,20 @@ interface DocumentViewerProps {
   readOnly?: boolean;
 }
 
-export function DocumentViewer({ 
-  document, 
-  isOpen, 
-  onClose, 
+export function DocumentViewer({
+  document,
+  isOpen,
+  onClose,
   onSave,
   onRestore,
-  readOnly = false 
+  readOnly = false,
 }: DocumentViewerProps) {
   const { toast } = useToast();
 
-  const showToast = (title: string, variant: "default" | "success" | "error" = "default") => {
+  const showToast = (
+    title: string,
+    variant: "default" | "success" | "error" = "default",
+  ) => {
     toast({ title, variant });
   };
 
@@ -54,13 +65,32 @@ export function DocumentViewer({
   const [saving, setSaving] = useState(false);
   const [viewMode, setViewMode] = useState<"preview" | "raw">("preview");
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [currentMatchIndex, setCurrentMatchIndex] = useState(0);
+  const [activeHeadingId, setActiveHeadingId] = useState<string | null>(null);
+
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const viewerRef = useRef<HTMLDivElement>(null);
+  const markdownRef = useRef<HTMLDivElement>(null);
+
+  const toc = useMemo(
+    () => extractToc(displayedDoc.content),
+    [displayedDoc.content],
+  );
+
+  const matchCount = useMemo(
+    () => countSearchMatches(displayedDoc.content, searchQuery),
+    [displayedDoc.content, searchQuery],
+  );
 
   useEffect(() => {
     setDisplayedDoc(document);
     setEditedContent(document.content);
     setIsEditing(false);
     setShowHistory(false);
+    setSearchQuery("");
+    setCurrentMatchIndex(0);
+    setActiveHeadingId(null);
   }, [document]);
 
   useEffect(() => {
@@ -68,6 +98,77 @@ export function DocumentViewer({
       textareaRef.current.focus();
     }
   }, [isEditing]);
+
+  useEffect(() => {
+    setCurrentMatchIndex(0);
+  }, [searchQuery, displayedDoc.content]);
+
+  const scrollToMatch = useCallback(
+    (index: number) => {
+      if (!viewerRef.current || matchCount === 0) return;
+
+      const marks = viewerRef.current.querySelectorAll(".search-highlight");
+      const target = marks[index];
+      if (target) {
+        target.scrollIntoView({ behavior: "smooth", block: "center" });
+        marks.forEach((mark, i) => {
+          mark.classList.toggle("search-highlight-active", i === index);
+        });
+      }
+    },
+    [matchCount],
+  );
+
+  useEffect(() => {
+    if (searchQuery && matchCount > 0) {
+      scrollToMatch(currentMatchIndex);
+    }
+  }, [searchQuery, matchCount, currentMatchIndex, scrollToMatch, viewMode]);
+
+  useEffect(() => {
+    if (viewMode !== "preview" || isEditing || !markdownRef.current) return;
+
+    const headings = markdownRef.current.querySelectorAll("h1, h2, h3, h4");
+    if (headings.length === 0) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((e) => e.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+
+        if (visible.length > 0 && visible[0]!.target.id) {
+          setActiveHeadingId(visible[0]!.target.id);
+        }
+      },
+      {
+        root: viewerRef.current,
+        rootMargin: "-10% 0px -80% 0px",
+        threshold: 0,
+      },
+    );
+
+    headings.forEach((heading) => observer.observe(heading));
+    return () => observer.disconnect();
+  }, [viewMode, isEditing, displayedDoc.content, toc]);
+
+  const handleSearchNext = () => {
+    if (matchCount === 0) return;
+    setCurrentMatchIndex((prev) => (prev + 1) % matchCount);
+  };
+
+  const handleSearchPrevious = () => {
+    if (matchCount === 0) return;
+    setCurrentMatchIndex((prev) => (prev - 1 + matchCount) % matchCount);
+  };
+
+  const handleTocSelect = (id: string) => {
+    const element = markdownRef.current?.querySelector(`#${CSS.escape(id)}`);
+    if (element) {
+      element.scrollIntoView({ behavior: "smooth", block: "start" });
+      setActiveHeadingId(id);
+    }
+  };
 
   const handleSave = async () => {
     if (!onSave || editedContent === displayedDoc.content) {
@@ -80,7 +181,7 @@ export function DocumentViewer({
       await onSave(editedContent);
       setIsEditing(false);
       showToast("Document saved successfully", "success");
-    } catch (error) {
+    } catch {
       showToast("Failed to save document", "error");
     } finally {
       setSaving(false);
@@ -96,7 +197,7 @@ export function DocumentViewer({
     try {
       await navigator.clipboard.writeText(displayedDoc.content);
       showToast("Content copied to clipboard", "success");
-    } catch (error) {
+    } catch {
       showToast("Failed to copy content", "error");
     }
   };
@@ -118,80 +219,68 @@ export function DocumentViewer({
     setDisplayedDoc(restoredDoc);
     setEditedContent(restoredDoc.content);
     setIsEditing(false);
-    if (onRestore) {
-      onRestore(restoredDoc);
-    }
-  };
-
-  const renderMarkdown = (content: string) => {
-    // Simple markdown-to-HTML renderer
-    return content
-      .replace(/^# (.*$)/gim, '<h1>$1</h1>')
-      .replace(/^## (.*$)/gim, '<h2>$1</h2>')
-      .replace(/^### (.*$)/gim, '<h3>$1</h3>')
-      .replace(/^#### (.*$)/gim, '<h4>$1</h4>')
-      .replace(/^\* (.*$)/gim, '<li>$1</li>')
-      .replace(/^\d+\. (.*$)/gim, '<li>$1</li>')
-      .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
-      .replace(/\*(.*?)\*/g, '<em>$1</em>')
-      .replace(/`(.*?)`/g, '<code>$1</code>')
-      .replace(/```([\s\S]*?)```/g, '<pre><code>$1</code></pre>')
-      .replace(/\n/g, '<br>')
-      .replace(/(<li>.*<\/li>)/g, '<ul>$1</ul>')
-      .replace(/<\/ul><br><ul>/g, '');
+    onRestore?.(restoredDoc);
   };
 
   const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('en-US', {
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
+    return new Date(dateString).toLocaleDateString("en-US", {
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
     });
   };
 
   const getDocumentTypeColor = (type: string) => {
     const colors: Record<string, string> = {
-      'business_analysis': 'blue',
-      'prd': 'green',
-      'user_stories': 'purple',
-      'architecture': 'orange',
-      'database_schema': 'red',
-      'backend_spec': 'indigo',
-      'frontend_spec': 'pink',
-      'api_spec': 'yellow',
-      'security_spec': 'gray',
-      'roadmap': 'cyan',
-      'cursor_prompt': 'emerald',
+      business_analysis: "blue",
+      prd: "green",
+      user_stories: "purple",
+      architecture: "orange",
+      database_schema: "red",
+      backend_spec: "indigo",
+      frontend_spec: "pink",
+      api_spec: "yellow",
+      security_spec: "gray",
+      roadmap: "cyan",
+      cursor_prompt: "emerald",
     };
-    return colors[type] || 'neutral';
+    return colors[type] || "neutral";
   };
 
+  const showToc = !isEditing && viewMode === "preview" && !showHistory;
+  const previewHtml = renderMarkdown(displayedDoc.content, {
+    searchQuery,
+    toc,
+  });
+  const rawHtml = highlightRawContent(displayedDoc.content, searchQuery);
+
   return (
-    <Modal 
-      isOpen={isOpen} 
+    <Modal
+      isOpen={isOpen}
       onClose={onClose}
       title=""
       className={`${styles.modal} ${isFullscreen ? styles.fullscreen : ""}`}
     >
       <div className={styles.container}>
-        {/* Header */}
         <div className={styles.header}>
           <div className={styles.headerLeft}>
             <div className={styles.titleSection}>
               <h2 className={styles.title}>{displayedDoc.title}</h2>
               <div className={styles.metadata}>
-                <Badge 
-                  variant="default" 
+                <Badge
+                  variant="default"
                   className={styles.typeBadge}
-                  style={{ 
+                  style={{
                     backgroundColor: `var(--color-${getDocumentTypeColor(displayedDoc.documentType)}-100)`,
-                    color: `var(--color-${getDocumentTypeColor(displayedDoc.documentType)}-700)`
+                    color: `var(--color-${getDocumentTypeColor(displayedDoc.documentType)}-700)`,
                   }}
                 >
                   <FileText size={12} />
-                  {displayedDoc.documentType.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}
+                  {displayedDoc.documentType
+                    .replace(/_/g, " ")
+                    .replace(/\b\w/g, (l) => l.toUpperCase())}
                 </Badge>
                 <span className={styles.version}>v{displayedDoc.version}</span>
                 {displayedDoc.isActive ? (
@@ -211,6 +300,18 @@ export function DocumentViewer({
           </div>
 
           <div className={styles.headerActions}>
+            {!isEditing && (
+              <DocumentSearch
+                query={searchQuery}
+                matchCount={matchCount}
+                currentMatch={matchCount === 0 ? 0 : currentMatchIndex + 1}
+                onQueryChange={setSearchQuery}
+                onNext={handleSearchNext}
+                onPrevious={handleSearchPrevious}
+                onClear={() => setSearchQuery("")}
+              />
+            )}
+
             <div className={styles.viewControls}>
               <Button
                 variant={viewMode === "preview" ? "primary" : "ghost"}
@@ -240,20 +341,12 @@ export function DocumentViewer({
               {isFullscreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
             </Button>
 
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={handleCopyContent}
-            >
+            <Button variant="ghost" size="sm" onClick={handleCopyContent}>
               <Copy size={16} />
               Copy
             </Button>
 
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={handleDownload}
-            >
+            <Button variant="ghost" size="sm" onClick={handleDownload}>
               <Download size={16} />
               Download
             </Button>
@@ -281,20 +374,13 @@ export function DocumentViewer({
                       <X size={16} />
                       Cancel
                     </Button>
-                    <Button
-                      size="sm"
-                      onClick={handleSave}
-                      disabled={saving}
-                    >
+                    <Button size="sm" onClick={handleSave} disabled={saving}>
                       <Save size={16} />
                       {saving ? "Saving..." : "Save"}
                     </Button>
                   </div>
                 ) : (
-                  <Button
-                    size="sm"
-                    onClick={() => setIsEditing(true)}
-                  >
+                  <Button size="sm" onClick={() => setIsEditing(true)}>
                     <Edit3 size={16} />
                     Edit
                   </Button>
@@ -304,9 +390,15 @@ export function DocumentViewer({
           </div>
         </div>
 
-        {/* Body Layout */}
         <div className={styles.bodyLayout}>
-          {/* Content */}
+          {showToc && (
+            <DocumentToc
+              items={toc}
+              activeId={activeHeadingId}
+              onSelect={handleTocSelect}
+            />
+          )}
+
           <div className={styles.content}>
             {isEditing ? (
               <div className={styles.editor}>
@@ -319,24 +411,23 @@ export function DocumentViewer({
                 />
               </div>
             ) : (
-              <div className={styles.viewer}>
+              <div className={styles.viewer} ref={viewerRef}>
                 {viewMode === "preview" ? (
-                  <div 
+                  <div
+                    ref={markdownRef}
                     className={styles.markdown}
-                    dangerouslySetInnerHTML={{ 
-                      __html: renderMarkdown(displayedDoc.content) 
-                    }}
+                    dangerouslySetInnerHTML={{ __html: previewHtml }}
                   />
                 ) : (
-                  <pre className={styles.rawContent}>
-                    {displayedDoc.content}
-                  </pre>
+                  <pre
+                    className={styles.rawContent}
+                    dangerouslySetInnerHTML={{ __html: rawHtml }}
+                  />
                 )}
               </div>
             )}
           </div>
 
-          {/* History Panel */}
           {showHistory && (
             <VersionHistoryPanel
               projectId={document.projectId}
