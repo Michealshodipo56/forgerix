@@ -1,0 +1,20 @@
+.skipLink {
+  position: absolute;
+  top: -100%;
+  left: var(--spacing-4);
+  z-index: 9999;
+  padding: var(--spacing-2) var(--spacing-4);
+  background: var(--color-primary-600, #2563eb);
+  color: #fff;
+  border-radius: var(--border-radius-md, 0.375rem);
+  font-size: var(--font-size-sm, 0.875rem);
+  font-weight: 500;
+  text-decoration: none;
+  transition: top 0.2s ease;
+}
+
+.skipLink:focus {
+  top: var(--spacing-4);
+  outline: 2px solid var(--color-primary-300, #93c5fd);
+  outline-offset: 2px;
+}
