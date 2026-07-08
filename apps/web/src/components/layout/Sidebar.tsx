@@ -5,6 +5,7 @@ import {
   Download,
   Settings,
   CreditCard,
+  User,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -22,11 +23,12 @@ interface SidebarProps {
 
 const NAV_ITEMS = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
-  { label: "Projects", href: "/dashboard/projects", icon: Folder },
+  { label: "Projects", href: "/projects", icon: Folder },
   { label: "History", href: "/dashboard/history", icon: History },
   { label: "Exports", href: "/dashboard/exports", icon: Download },
-  { label: "Billing", href: "/dashboard/billing", icon: CreditCard },
-  { label: "Settings", href: "/dashboard/settings", icon: Settings },
+  { label: "Profile", href: "/profile", icon: User },
+  { label: "Billing", href: "/billing", icon: CreditCard },
+  { label: "Settings", href: "/settings", icon: Settings },
 ];
 
 export function Sidebar({ isOpen, onClose, className }: SidebarProps) {
