@@ -1,10 +1,12 @@
 import cookie from "@fastify/cookie";
 import cors from "@fastify/cors";
 import jwt from "@fastify/jwt";
+import multipart from "@fastify/multipart";
 import { config } from "dotenv";
 import Fastify from "fastify";
 
 import authRoutes from "./routes/auth";
+import profileRoutes from "./routes/profile";
 import projectRoutes from "./routes/projects";
 import generationRoutes from "./routes/generation";
 import documentRoutes from "./routes/documents";
@@ -15,10 +17,13 @@ import billingRoutes from "./routes/billing";
 import healthRoutes from "./routes/health";
 import { globalRateLimit, authRateLimit } from "./middleware/rate-limit";
 import { auditLogger } from "./middleware/audit-log";
+import { initSentry, captureApiError } from "./lib/sentry";
 import { db } from "./db";
 import { redis } from "./redis";
 
 config();
+
+initSentry();
 
 const server = Fastify({
   logger: true,
@@ -27,8 +32,14 @@ const server = Fastify({
 // Global error handler - catches all unhandled errors
 server.setErrorHandler((error, request, reply) => {
   server.log.error(error);
-  
-  const statusCode = (error as any).statusCode || 500;
+
+  captureApiError(error, {
+    url: request.url,
+    method: request.method,
+    statusCode: (error as { statusCode?: number }).statusCode,
+  });
+
+  const statusCode = (error as { statusCode?: number }).statusCode || 500;
   const message = process.env.NODE_ENV === "production" 
     ? "Internal server error" 
     : (error as Error).message;
@@ -81,12 +92,17 @@ const start = async () => {
       hook: "onRequest",
     });
 
+    await server.register(multipart, {
+      limits: { fileSize: 2 * 1024 * 1024 },
+    });
+
     // Security middleware
     server.addHook("onRequest", auditLogger.middleware());
     server.addHook("preHandler", globalRateLimit.handler());
 
     // Register routes
     await server.register(authRoutes, { prefix: "/api/v1" });
+    await server.register(profileRoutes, { prefix: "/api/v1" });
     await server.register(projectRoutes, { prefix: "/api/v1" });
     await server.register(generationRoutes, { prefix: "/api/v1" });
     await server.register(documentRoutes, { prefix: "/api/v1" });

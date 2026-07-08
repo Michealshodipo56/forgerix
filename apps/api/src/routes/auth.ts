@@ -6,6 +6,13 @@ import { z } from "zod";
 import { db } from "../db";
 import { users } from "../db/schema";
 import { redis } from "../redis";
+import {
+  createSession,
+  touchSession,
+  updateSessionRefreshToken,
+  getSessionIdFromRefreshToken,
+  revokeSession,
+} from "../services/user";
 
 const registerSchema = z.object({
   email: z.string().email(),
@@ -17,6 +24,14 @@ const loginSchema = z.object({
   email: z.string().email(),
   password: z.string(),
 });
+
+function clientIp(request: { ip: string; headers: Record<string, unknown> }) {
+  const forwarded = request.headers["x-forwarded-for"];
+  if (typeof forwarded === "string" && forwarded.length > 0) {
+    return forwarded.split(",")[0]?.trim() || request.ip;
+  }
+  return request.ip;
+}
 
 export default function authRoutes(server: FastifyInstance) {
   server.post("/auth/register", async (request, reply) => {
@@ -68,7 +83,11 @@ export default function authRoutes(server: FastifyInstance) {
         return reply.status(401).send({ error: "Invalid email or password" });
       }
 
-      // Generate access & refresh tokens
+      await db
+        .update(users)
+        .set({ lastLoginAt: new Date() })
+        .where(eq(users.id, user.id));
+
       const accessToken = server.jwt.sign(
         { sub: user.id },
         { expiresIn: "15m" },
@@ -78,12 +97,11 @@ export default function authRoutes(server: FastifyInstance) {
         { expiresIn: "7d" },
       );
 
-      // Store refresh token in redis for validity checking
-      await redis.set(
-        `refresh_token:${user.id}:${refreshToken}`,
-        "valid",
-        "EX",
-        60 * 60 * 24 * 7,
+      await createSession(
+        user.id,
+        refreshToken,
+        clientIp(request),
+        String(request.headers["user-agent"] || ""),
       );
 
       void reply.setCookie("refreshToken", refreshToken, {
@@ -96,7 +114,17 @@ export default function authRoutes(server: FastifyInstance) {
 
       return reply.send({
         accessToken,
-        user: { id: user.id, email: user.email, name: user.name },
+        user: {
+          id: user.id,
+          email: user.email,
+          name: user.name,
+          avatarUrl: user.avatarUrl,
+          role: user.role,
+          emailVerified: user.emailVerified,
+          createdAt: user.createdAt,
+          updatedAt: user.updatedAt,
+          lastLoginAt: new Date(),
+        },
       });
     } catch (error) {
       server.log.error(error);
@@ -111,7 +139,6 @@ export default function authRoutes(server: FastifyInstance) {
         return reply.status(401).send({ error: "No refresh token" });
       }
 
-      // Verify token
       const decoded = server.jwt.verify<{ sub: string; type: string }>(
         originRefreshToken,
       );
@@ -119,16 +146,13 @@ export default function authRoutes(server: FastifyInstance) {
         return reply.status(401).send({ error: "Invalid token type" });
       }
 
-      // Check redis
-      const isValid = await redis.get(
-        `refresh_token:${decoded.sub}:${originRefreshToken}`,
+      const sessionId = await getSessionIdFromRefreshToken(
+        decoded.sub,
+        originRefreshToken,
       );
-      if (!isValid) {
+      if (!sessionId) {
         return reply.status(401).send({ error: "Token revoked or expired" });
       }
-
-      // Rotate token
-      await redis.del(`refresh_token:${decoded.sub}:${originRefreshToken}`);
 
       const accessToken = server.jwt.sign(
         { sub: decoded.sub },
@@ -139,12 +163,13 @@ export default function authRoutes(server: FastifyInstance) {
         { expiresIn: "7d" },
       );
 
-      await redis.set(
-        `refresh_token:${decoded.sub}:${refreshToken}`,
-        "valid",
-        "EX",
-        60 * 60 * 24 * 7,
+      await updateSessionRefreshToken(
+        sessionId,
+        decoded.sub,
+        originRefreshToken,
+        refreshToken,
       );
+      await touchSession(sessionId);
 
       void reply.setCookie("refreshToken", refreshToken, {
         httpOnly: true,
@@ -167,7 +192,15 @@ export default function authRoutes(server: FastifyInstance) {
     if (refreshToken) {
       try {
         const decoded = server.jwt.verify<{ sub: string }>(refreshToken);
-        await redis.del(`refresh_token:${decoded.sub}:${refreshToken}`);
+        const sessionId = await getSessionIdFromRefreshToken(
+          decoded.sub,
+          refreshToken,
+        );
+        if (sessionId) {
+          await revokeSession(decoded.sub, sessionId);
+        } else {
+          await redis.del(`refresh_token:${decoded.sub}:${refreshToken}`);
+        }
       } catch (_e) {
         // Ignore parsing errors on logout
       }
@@ -176,7 +209,6 @@ export default function authRoutes(server: FastifyInstance) {
     return reply.send({ success: true });
   });
 
-  // Protected route
   server.get("/auth/me", async (request, reply) => {
     try {
       await request.jwtVerify();
@@ -187,7 +219,13 @@ export default function authRoutes(server: FastifyInstance) {
           id: users.id,
           email: users.email,
           name: users.name,
+          avatarUrl: users.avatarUrl,
           role: users.role,
+          emailVerified: users.emailVerified,
+          authProvider: users.authProvider,
+          createdAt: users.createdAt,
+          updatedAt: users.updatedAt,
+          lastLoginAt: users.lastLoginAt,
         })
         .from(users)
         .where(eq(users.id, decoded.sub))
@@ -196,7 +234,7 @@ export default function authRoutes(server: FastifyInstance) {
       if (!user) return reply.status(404).send({ error: "User not found" });
 
       return reply.send({ user });
-    } catch (err) {
+    } catch (_err) {
       return reply.status(401).send({ error: "Unauthorized" });
     }
   });
