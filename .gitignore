@@ -23,5 +23,7 @@ yarn-error.log*
 *.sln
 *.sw?
 
+devhelper.md
 
-prompt
+# User uploads
+apps/api/uploads/
