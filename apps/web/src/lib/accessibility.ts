@@ -141,3 +141,130 @@ export const ariaUtils = {
     element.textContent = message;
   },
 };
+
+export interface AccessibilityIssue {
+  element: string;
+  issue: string;
+  severity: "error" | "warning" | "info";
+  description: string;
+  recommendation: string;
+}
+
+export interface AccessibilityReport {
+  score: number;
+  issues: AccessibilityIssue[];
+  summary: { errors: number; warnings: number; info: number };
+}
+
+function getElementSelector(element: Element): string {
+  const tag = element.tagName.toLowerCase();
+  const id = element.id ? `#${element.id}` : "";
+  const classes = element.className
+    ? `.${String(element.className).trim().split(/\s+/).slice(0, 2).join(".")}`
+    : "";
+  return `${tag}${id}${classes}`;
+}
+
+export async function auditPageAccessibility(): Promise<AccessibilityReport> {
+  if (typeof document === "undefined") {
+    return { score: 100, issues: [], summary: { errors: 0, warnings: 0, info: 0 } };
+  }
+
+  const issues: AccessibilityIssue[] = [];
+
+  document.querySelectorAll("img:not([alt])").forEach((img) => {
+    issues.push({
+      element: getElementSelector(img),
+      issue: "Missing alt text",
+      severity: "error",
+      description: "Image elements must have alt attributes for screen readers.",
+      recommendation: 'Add a descriptive alt attribute or alt="" for decorative images.',
+    });
+  });
+
+  document.querySelectorAll("button, a[href], input, select, textarea").forEach((el) => {
+    const hasLabel =
+      el.getAttribute("aria-label") ||
+      el.getAttribute("aria-labelledby") ||
+      (el.textContent?.trim().length ?? 0) > 0 ||
+      (el instanceof HTMLInputElement && el.labels && el.labels.length > 0);
+
+    if (!hasLabel) {
+      issues.push({
+        element: getElementSelector(el),
+        issue: "Missing accessible name",
+        severity: "warning",
+        description: "Interactive elements should have an accessible name.",
+        recommendation:
+          "Add visible text, aria-label, or associate with a label element.",
+      });
+    }
+  });
+
+  document.querySelectorAll("input:not([type='hidden'])").forEach((input) => {
+    const id = input.id;
+    const hasLabel =
+      (id && document.querySelector(`label[for="${id}"]`)) ||
+      input.getAttribute("aria-label") ||
+      input.getAttribute("aria-labelledby");
+
+    if (!hasLabel) {
+      issues.push({
+        element: getElementSelector(input),
+        issue: "Form input missing label",
+        severity: "error",
+        description: "Form inputs must be associated with labels.",
+        recommendation: "Add a <label for='...'> or aria-label attribute.",
+      });
+    }
+  });
+
+  const headings = Array.from(document.querySelectorAll("h1, h2, h3, h4, h5, h6"));
+  let previousLevel = 0;
+  headings.forEach((heading) => {
+    const level = parseInt(heading.tagName.charAt(1), 10);
+    if (previousLevel > 0 && level > previousLevel + 1) {
+      issues.push({
+        element: getElementSelector(heading),
+        issue: "Skipped heading level",
+        severity: "warning",
+        description: `Heading jumps from h${previousLevel} to h${level}.`,
+        recommendation: "Use sequential heading levels for proper document structure.",
+      });
+    }
+    previousLevel = level;
+  });
+
+  if (headings.filter((h) => h.tagName === "H1").length === 0) {
+    issues.push({
+      element: "page",
+      issue: "Missing h1",
+      severity: "warning",
+      description: "Pages should have exactly one main h1 heading.",
+      recommendation: "Add an h1 element that describes the page topic.",
+    });
+  }
+
+  if (!document.documentElement.lang) {
+    issues.push({
+      element: "html",
+      issue: "Missing lang attribute",
+      severity: "error",
+      description: "The html element should specify the page language.",
+      recommendation: 'Add lang="en" (or appropriate language) to the html element.',
+    });
+  }
+
+  const summary = {
+    errors: issues.filter((i) => i.severity === "error").length,
+    warnings: issues.filter((i) => i.severity === "warning").length,
+    info: issues.filter((i) => i.severity === "info").length,
+  };
+
+  const score = Math.max(
+    0,
+    100 - summary.errors * 10 - summary.warnings * 3 - summary.info,
+  );
+
+  return { score, issues, summary };
+}
