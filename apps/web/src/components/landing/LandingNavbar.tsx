@@ -1,59 +1,40 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
-import { LogoIcon } from "./icons";
-import { Magnetic, motionStyles } from "./motion";
+
 import styles from "./landing.module.css";
 
-const navItems = ["Product", "Features", "Pricing", "Solutions", "Docs", "Company"];
+const navItems = [
+  { label: "Product", href: "#product" },
+  { label: "Features", href: "#features" },
+  { label: "Pricing", href: "#pricing" },
+  { label: "Docs", href: "#docs" },
+];
 
 export function LandingNavbar() {
-  const [scrolled, setScrolled] = useState(false);
-
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 24);
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
-
   return (
-    <nav className={`${styles.nav} ${scrolled ? motionStyles.navScrolled : ""}`}>
-      <div className={styles.navInner}>
-        <Link href="/" className={styles.logo}>
-          <LogoIcon size={30} />
-          <span className={styles.logoText}>PromptForge</span>
+    <nav className={styles.navbar}>
+      <Link href="/" className={styles.logo}>
+        PROMPTFORGE<span className={styles.logoMark}>®</span>
+      </Link>
+
+      <ul className={styles.navLinks}>
+        {navItems.map((item) => (
+          <li key={item.label}>
+            <Link href={item.href}>{item.label}</Link>
+          </li>
+        ))}
+      </ul>
+
+      <div className={styles.navRight}>
+        <Link href="/register" className={styles.btnPill}>
+          GET STARTED <span className={styles.arrowSymbol}>↗</span>
         </Link>
-
-        <div className={styles.navLinks}>
-          {navItems.map((item) => (
-            <Link
-              key={item}
-              href={`/${item.toLowerCase()}`}
-              className={`${styles.navLink} ${motionStyles.navLinkMotion}`}
-            >
-              {item}
-            </Link>
-          ))}
-        </div>
-
-        <div className={styles.navActions}>
-          <Magnetic strength={0.2}>
-            <Link href="/login" className={styles.signInBtn}>
-              Sign In
-            </Link>
-          </Magnetic>
-          <Magnetic strength={0.25}>
-            <Link
-              href="/dashboard"
-              className={`${styles.gradientBtn} ${motionStyles.motionBtn} ${motionStyles.motionBtnGlow}`}
-            >
-              Start Free <ArrowRight size={16} />
-            </Link>
-          </Magnetic>
-        </div>
+        <button className={styles.hamburgerCircle} type="button" aria-label="Menu">
+          <span />
+          <span />
+          <span />
+        </button>
       </div>
     </nav>
   );
