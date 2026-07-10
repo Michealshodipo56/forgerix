@@ -11,6 +11,15 @@ const navItems = [
   { label: "Docs", href: "#docs" },
 ];
 
+function scrollToSection(e: React.MouseEvent<HTMLAnchorElement>, href: string) {
+  e.preventDefault();
+  const id = href.replace("#", "");
+  const target = document.getElementById(id);
+  if (target) {
+    target.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+}
+
 export function LandingNavbar() {
   return (
     <nav className={styles.navbar}>
@@ -21,7 +30,12 @@ export function LandingNavbar() {
       <ul className={styles.navLinks}>
         {navItems.map((item) => (
           <li key={item.label}>
-            <Link href={item.href}>{item.label}</Link>
+            <a
+              href={item.href}
+              onClick={(e) => scrollToSection(e, item.href)}
+            >
+              {item.label}
+            </a>
           </li>
         ))}
       </ul>

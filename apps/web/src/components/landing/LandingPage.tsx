@@ -4,9 +4,18 @@ import { Inter, Space_Mono, Unbounded } from "next/font/google";
 
 import { CustomCursor } from "./CustomCursor";
 import { GlassRail } from "./GlassRail";
+import { LandingCTA } from "./LandingCTA";
+import { LandingDocs } from "./LandingDocs";
+import { LandingFeatures } from "./LandingFeatures";
+import { LandingFooter } from "./LandingFooter";
 import { LandingHero } from "./LandingHero";
+import { LandingLoader } from "./LandingLoader";
+import { LandingMarquee } from "./LandingMarquee";
 import { LandingNavbar } from "./LandingNavbar";
+import { LandingPricing } from "./LandingPricing";
+import { LandingProduct } from "./LandingProduct";
 import { LandingStats } from "./LandingStats";
+import { ScrollProgress } from "./ScrollProgress";
 import styles from "./landing.module.css";
 
 const inter = Inter({
@@ -65,6 +74,8 @@ export function LandingPage() {
       </div>
       <CustomCursor />
       <GlassRail />
+      <LandingLoader />
+      <ScrollProgress />
 
       <div className={styles.frame}>
         <LandingNavbar />
@@ -74,6 +85,16 @@ export function LandingPage() {
         </main>
 
         <LandingStats />
+      </div>
+
+      <div className={styles.sections}>
+        <LandingMarquee />
+        <LandingProduct />
+        <LandingFeatures />
+        <LandingPricing />
+        <LandingDocs />
+        <LandingCTA />
+        <LandingFooter />
       </div>
     </div>
   );
