@@ -941,8 +941,9 @@
 
   .pricingGrid {
     grid-template-columns: 1fr;
-    max-width: 420px;
+    max-width: 360px;
     margin: 0 auto;
+    gap: 16px;
   }
 
   .priceFeatured {
@@ -991,6 +992,45 @@
     margin-left: 0;
     width: 100%;
     justify-content: center;
+  }
+
+  .pricingGrid {
+    max-width: 100%;
+    gap: 12px;
+  }
+
+  .priceCard {
+    padding: 22px 18px 26px;
+    border-radius: 18px;
+  }
+
+  .priceAmount {
+    font-size: clamp(1.75rem, 7vw, 2.1rem);
+    margin: 12px 0 2px;
+  }
+
+  .pricePeriod {
+    margin-bottom: 14px;
+  }
+
+  .priceBlurb {
+    font-size: 12px;
+    margin: 0 0 16px;
+    padding-bottom: 16px;
+  }
+
+  .priceList {
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+
+  .priceList li {
+    font-size: 12px;
+  }
+
+  .priceBtn {
+    padding: 12px 16px;
+    font-size: 10px;
   }
 }
 
