@@ -25,7 +25,7 @@ export function LandingCTA() {
                 <span className={styles.purpleText}>DIGITAL BLUEPRINT?</span>
               </h2>
               <p className={styles.ctaBandDesc}>
-                ONE IDEA IN. A COMPLETE, VALIDATED PLAN OUT — IN MINUTES.
+                One idea in. A complete, validated plan out — in minutes.
               </p>
 
               <div className={styles.ctaBandActions}>

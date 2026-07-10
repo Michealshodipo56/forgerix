@@ -1,40 +1,50 @@
+"use client";
+
 import Link from "next/link";
 
-import styles from "./landing.module.css";
+import styles from "./sections.module.css";
+
+function scrollTo(e: React.MouseEvent<HTMLAnchorElement>, id: string) {
+  e.preventDefault();
+  document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
+}
 
 export function LandingFooter() {
   return (
-    <footer className={styles.landingFooter}>
-      <div className={styles.footerInner}>
-        <div className={styles.footerBrand}>
-          <span className={styles.footerLogo}>
-            PROMPTFORGE<span className={styles.logoMark}>®</span>
-          </span>
-          <p className={styles.footerTagline}>
+    <footer className={styles.footer}>
+      <div className={styles.footerGrid}>
+        <div>
+          <div className={styles.footerBrand}>PROMPTFORGE®</div>
+          <p className={styles.footerTag}>
             AI-powered project blueprints for developers, founders, and teams.
           </p>
         </div>
 
-        <div className={styles.footerLinks}>
-          <div className={styles.footerCol}>
-            <span className={styles.footerColTitle}>PRODUCT</span>
-            <a href="#product">Workflow</a>
-            <a href="#features">Features</a>
-            <a href="#pricing">Pricing</a>
-          </div>
-          <div className={styles.footerCol}>
-            <span className={styles.footerColTitle}>RESOURCES</span>
-            <a href="#docs">Documentation</a>
-            <Link href="/register">Get Started</Link>
-            <Link href="/login">Sign In</Link>
-          </div>
+        <div className={styles.footerCol}>
+          <h4>Product</h4>
+          <a href="#product" onClick={(e) => scrollTo(e, "product")}>
+            Workflow
+          </a>
+          <a href="#features" onClick={(e) => scrollTo(e, "features")}>
+            Features
+          </a>
+          <a href="#pricing" onClick={(e) => scrollTo(e, "pricing")}>
+            Pricing
+          </a>
+        </div>
+
+        <div className={styles.footerCol}>
+          <h4>Resources</h4>
+          <a href="#docs" onClick={(e) => scrollTo(e, "docs")}>
+            Documentation
+          </a>
+          <Link href="/register">Get started</Link>
+          <Link href="/login">Sign in</Link>
         </div>
       </div>
 
-      <div className={styles.footerBottom}>
-        <span className={styles.footerCopy}>
-          © {new Date().getFullYear()} PROMPTFORGE. ALL RIGHTS RESERVED.
-        </span>
+      <div className={styles.footerBar}>
+        © {new Date().getFullYear()} PromptForge. All rights reserved.
       </div>
     </footer>
   );

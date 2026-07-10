@@ -14,65 +14,62 @@ import {
   Workflow,
 } from "lucide-react";
 
+import { AgentNetworkDiagram } from "./AgentNetworkDiagram";
 import { Reveal } from "./Reveal";
-import styles from "./landing.module.css";
+import styles from "./sections.module.css";
 
 const agents = [
   {
     icon: Briefcase,
-    title: "BUSINESS ANALYSIS",
+    title: "Business Analysis",
     desc: "Market insights, goals, and risk mapping before a line is written.",
     wide: true,
   },
-  {
-    icon: FileText,
-    title: "PRD",
-    desc: "Feature scope and success metrics.",
-  },
+  { icon: FileText, title: "PRD", desc: "Feature scope and success metrics." },
   {
     icon: Network,
-    title: "SYSTEM ARCHITECTURE",
+    title: "System Architecture",
     desc: "Services, flows, and tradeoffs.",
   },
   {
     icon: Database,
-    title: "DATABASE DESIGN",
+    title: "Database Design",
     desc: "Schema models and index strategy.",
   },
   {
     icon: LayoutPanelLeft,
-    title: "FRONTEND BLUEPRINT",
+    title: "Frontend Blueprint",
     desc: "UI structure and component map.",
   },
   {
     icon: Server,
-    title: "BACKEND BLUEPRINT",
+    title: "Backend Blueprint",
     desc: "API layers and service contracts.",
   },
   {
     icon: Webhook,
-    title: "API SPECIFICATION",
+    title: "API Specification",
     desc: "Endpoints, requests, responses.",
   },
   {
     icon: ShieldCheck,
-    title: "SECURITY REVIEW",
+    title: "Security Review",
     desc: "Threats, controls, and hardening across every surface.",
     wide: true,
   },
   {
     icon: Gauge,
-    title: "SCALABILITY",
+    title: "Scalability",
     desc: "Bottlenecks and growth plans.",
   },
   {
     icon: FlaskConical,
-    title: "TESTING STRATEGY",
+    title: "Testing Strategy",
     desc: "Unit, integration, E2E coverage.",
   },
   {
     icon: Workflow,
-    title: "DEVOPS PIPELINE",
+    title: "DevOps Pipeline",
     desc: "CI/CD workflows and quality gates.",
   },
 ];
@@ -80,42 +77,40 @@ const agents = [
 export function LandingFeatures() {
   return (
     <section id="features" className={styles.section}>
-      <div
-        className={`${styles.sectionAmbient} ${styles.sectionAmbientRight}`}
-        aria-hidden
-      />
+      <div className={`${styles.glow} ${styles.glowLeft}`} aria-hidden />
 
-      <div className={styles.sectionHead}>
-        <Reveal variant="up">
-          <span className={styles.sectionIndex}>◇ 02 — AGENTS</span>
-          <span className={styles.sectionEyebrow}>FEATURES</span>
-          <h2 className={styles.sectionTitle}>
-            THE AGENT <span className={styles.purpleText}>NETWORK</span>
+      <div className={`${styles.split} ${styles.splitReverse}`}>
+        <Reveal variant="left" className={styles.visual}>
+          <div className={styles.diagramPanel}>
+            <AgentNetworkDiagram />
+          </div>
+        </Reveal>
+
+        <Reveal variant="right" delay={100} className={styles.copy}>
+          <span className={styles.index}>◇ 02 — Agents</span>
+          <span className={styles.eyebrow}>Features</span>
+          <h2 className={styles.title}>
+            The agent <span className={styles.titleAccent}>network</span>
           </h2>
-          <p className={styles.sectionLead}>
+          <p className={styles.lead}>
             Specialized agents generate every layer of your plan — from business
             analysis to deployment — orchestrated to hand off seamlessly.
           </p>
         </Reveal>
       </div>
 
-      <div className={styles.bentoGrid}>
+      <div className={styles.agentGrid}>
         {agents.map((agent, i) => (
-          <Reveal
-            key={agent.title}
-            variant="up"
-            delay={(i % 4) * 70}
-            className={agent.wide ? styles.bentoWide : ""}
-          >
-            <article className={styles.bentoCard} data-cursor-hover>
-              <span className={styles.bentoIcon}>
+          <Reveal key={agent.title} delay={(i % 4) * 60} gridChild>
+            <article
+              className={`${styles.agentCard} ${agent.wide ? styles.agentCardWide : ""}`}
+              data-cursor-hover
+            >
+              <span className={styles.agentIcon}>
                 <agent.icon size={20} strokeWidth={1.6} />
               </span>
-              <div className={styles.bentoBody}>
-                <h3 className={styles.bentoTitle}>{agent.title}</h3>
-                <p className={styles.bentoDesc}>{agent.desc}</p>
-              </div>
-              <span className={styles.bentoGlow} aria-hidden />
+              <h3 className={styles.agentTitle}>{agent.title}</h3>
+              <p className={styles.agentDesc}>{agent.desc}</p>
             </article>
           </Reveal>
         ))}

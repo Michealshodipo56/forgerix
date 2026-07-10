@@ -4,16 +4,15 @@ import { Check, Sparkles } from "lucide-react";
 import Link from "next/link";
 
 import { Reveal } from "./Reveal";
-import { Tilt } from "./Tilt";
-import styles from "./landing.module.css";
+import styles from "./sections.module.css";
 
 const plans = [
   {
-    name: "FREE",
+    name: "Free",
     price: "$0",
-    period: "/ forever",
+    period: "forever",
     desc: "For exploring your first idea.",
-    cta: "START FREE",
+    cta: "Start free",
     href: "/register",
     features: [
       "3 projects",
@@ -23,11 +22,11 @@ const plans = [
     ],
   },
   {
-    name: "PRO",
+    name: "Pro",
     price: "$29",
     period: "/ month",
     desc: "For builders shipping real products.",
-    cta: "GET PRO",
+    cta: "Get Pro",
     href: "/register",
     featured: true,
     features: [
@@ -39,11 +38,11 @@ const plans = [
     ],
   },
   {
-    name: "TEAM",
+    name: "Team",
     price: "$79",
     period: "/ month",
     desc: "For teams planning together.",
-    cta: "CONTACT SALES",
+    cta: "Contact sales",
     href: "/register",
     features: [
       "Everything in Pro",
@@ -58,69 +57,59 @@ const plans = [
 export function LandingPricing() {
   return (
     <section id="pricing" className={styles.section}>
-      <div className={styles.sectionAmbient} aria-hidden />
+      <div className={`${styles.glow} ${styles.glowRight}`} aria-hidden />
 
-      <div className={styles.sectionHead}>
-        <Reveal variant="up">
-          <span className={styles.sectionIndex}>◇ 03 — PLANS</span>
-          <span className={styles.sectionEyebrow}>PRICING</span>
-          <h2 className={styles.sectionTitle}>
-            SCALE AS <span className={styles.purpleText}>YOU GROW</span>
-          </h2>
-          <p className={styles.sectionLead}>
-            Start free, upgrade when your ideas outgrow the plan. No credit card
-            required to begin.
-          </p>
-        </Reveal>
-      </div>
+      <Reveal className={styles.pricingHead}>
+        <span className={styles.index}>◇ 03 — Plans</span>
+        <span className={styles.eyebrow}>Pricing</span>
+        <h2 className={styles.title}>
+          Scale as <span className={styles.titleAccent}>you grow</span>
+        </h2>
+        <p className={styles.lead}>
+          Start free, upgrade when your ideas outgrow the plan. No credit card
+          required to begin.
+        </p>
+      </Reveal>
 
       <div className={styles.pricingGrid}>
         {plans.map((plan, i) => (
-          <Reveal key={plan.name} variant="up" delay={i * 110}>
-            <Tilt max={4}>
-              <article
-                className={`${styles.planCard} ${
-                  plan.featured ? styles.planCardFeatured : ""
-                }`}
-                data-cursor-hover
+          <Reveal key={plan.name} delay={i * 100} gridChild>
+            <article
+              className={`${styles.priceCard} ${
+                plan.featured ? styles.priceFeatured : ""
+              }`}
+              data-cursor-hover
+            >
+              {plan.featured && (
+                <span className={styles.priceBadge}>
+                  <Sparkles size={11} /> Most popular
+                </span>
+              )}
+              <span className={styles.priceTier}>{plan.name}</span>
+              <div className={styles.priceAmount}>{plan.price}</div>
+              <div className={styles.pricePeriod}>{plan.period}</div>
+              <p className={styles.priceBlurb}>{plan.desc}</p>
+              <ul className={styles.priceList}>
+                {plan.features.map((f) => (
+                  <li key={f}>
+                    <span className={styles.priceCheck}>
+                      <Check size={11} strokeWidth={3} />
+                    </span>
+                    {f}
+                  </li>
+                ))}
+              </ul>
+              <Link
+                href={plan.href}
+                className={
+                  plan.featured
+                    ? `${styles.priceBtn} ${styles.priceBtnPrimary}`
+                    : `${styles.priceBtn} ${styles.priceBtnGhost}`
+                }
               >
-                {plan.featured && (
-                  <span className={styles.planBadge}>
-                    <Sparkles size={11} strokeWidth={2} /> MOST POPULAR
-                  </span>
-                )}
-
-                <div className={styles.planHead}>
-                  <span className={styles.planName}>{plan.name}</span>
-                  <p className={styles.planDesc}>{plan.desc}</p>
-                </div>
-
-                <div className={styles.planPriceRow}>
-                  <span className={styles.planPrice}>{plan.price}</span>
-                  <span className={styles.planPeriod}>{plan.period}</span>
-                </div>
-
-                <ul className={styles.planFeatures}>
-                  {plan.features.map((f) => (
-                    <li key={f} className={styles.planFeature}>
-                      <span className={styles.planCheck}>
-                        <Check size={12} strokeWidth={3} />
-                      </span>
-                      {f}
-                    </li>
-                  ))}
-                </ul>
-
-                <Link
-                  href={plan.href}
-                  className={
-                    plan.featured ? styles.planCtaPrimary : styles.planCtaGhost
-                  }
-                >
-                  {plan.cta}
-                </Link>
-              </article>
-            </Tilt>
+                {plan.cta}
+              </Link>
+            </article>
           </Reveal>
         ))}
       </div>

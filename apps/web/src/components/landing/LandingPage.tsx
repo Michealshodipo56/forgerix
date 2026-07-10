@@ -16,6 +16,7 @@ import { LandingPricing } from "./LandingPricing";
 import { LandingProduct } from "./LandingProduct";
 import { LandingStats } from "./LandingStats";
 import { ScrollProgress } from "./ScrollProgress";
+import sectionStyles from "./sections.module.css";
 import styles from "./landing.module.css";
 
 const inter = Inter({
@@ -87,14 +88,16 @@ export function LandingPage() {
         <LandingStats />
       </div>
 
-      <div className={styles.sections}>
-        <LandingMarquee />
-        <LandingProduct />
-        <LandingFeatures />
-        <LandingPricing />
-        <LandingDocs />
-        <LandingCTA />
-        <LandingFooter />
+      <div className={sectionStyles.shell}>
+        <div className={sectionStyles.inner}>
+          <LandingMarquee />
+          <LandingProduct />
+          <LandingFeatures />
+          <LandingPricing />
+          <LandingDocs />
+          <LandingCTA />
+          <LandingFooter />
+        </div>
       </div>
     </div>
   );

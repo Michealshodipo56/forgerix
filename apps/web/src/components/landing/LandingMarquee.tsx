@@ -26,7 +26,7 @@ export function LandingMarquee() {
         {[0, 1].map((dup) => (
           <div key={dup} className={styles.marqueeGroup}>
             {capabilities.map((item) => (
-              <span key={item} className={styles.marqueeItem}>
+              <span key={`${dup}-${item}`} className={styles.marqueeItem}>
                 <span className={styles.marqueeStar}>✦</span>
                 {item}
               </span>

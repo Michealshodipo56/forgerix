@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
-import styles from "./landing.module.css";
+import styles from "./sections.module.css";
 
 type RevealVariant = "up" | "left" | "right" | "scale" | "fade";
 
@@ -11,6 +11,8 @@ interface RevealProps {
   delay?: number;
   variant?: RevealVariant;
   className?: string;
+  /** Keeps parent CSS grid intact when wrapping grid children */
+  gridChild?: boolean;
 }
 
 export function Reveal({
@@ -18,6 +20,7 @@ export function Reveal({
   delay = 0,
   variant = "up",
   className = "",
+  gridChild = false,
 }: RevealProps) {
   const ref = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
@@ -33,7 +36,7 @@ export function Reveal({
           observer.disconnect();
         }
       },
-      { threshold: 0.1, rootMargin: "0px 0px -6% 0px" },
+      { threshold: 0.12, rootMargin: "0px 0px -5% 0px" },
     );
 
     observer.observe(el);
@@ -44,7 +47,7 @@ export function Reveal({
     <div
       ref={ref}
       data-variant={variant}
-      className={`${styles.reveal} ${visible ? styles.revealVisible : ""} ${className}`}
+      className={`${styles.reveal} ${visible ? styles.revealVisible : ""} ${gridChild ? styles.revealGridChild : ""} ${className}`}
       style={{ transitionDelay: `${delay}ms` }}
     >
       {children}

@@ -12,83 +12,78 @@ import {
 import Link from "next/link";
 
 import { Reveal } from "./Reveal";
-import styles from "./landing.module.css";
+import styles from "./sections.module.css";
 
 const resources = [
   {
     icon: Rocket,
-    title: "QUICK START",
+    title: "Getting Started",
     desc: "Go from idea to first blueprint in under five minutes.",
-    tag: "GUIDE",
+    tag: "Guide",
   },
   {
     icon: BookOpen,
-    title: "DOCUMENTATION",
+    title: "Documentation",
     desc: "Every agent, output, and export format explained in depth.",
-    tag: "REFERENCE",
+    tag: "Reference",
   },
   {
     icon: Puzzle,
-    title: "INTEGRATIONS",
+    title: "Integrations",
     desc: "Connect PromptForge to Cursor, GitHub, and your stack.",
-    tag: "CONNECT",
+    tag: "Connect",
   },
   {
     icon: Code2,
-    title: "API ACCESS",
+    title: "API Access",
     desc: "Generate blueprints programmatically from your own tools.",
-    tag: "DEVELOPERS",
+    tag: "Developers",
   },
   {
     icon: GraduationCap,
-    title: "TEMPLATES",
+    title: "Templates",
     desc: "Battle-tested starting points for common project types.",
-    tag: "LIBRARY",
+    tag: "Library",
   },
   {
     icon: LifeBuoy,
-    title: "SUPPORT",
+    title: "Support",
     desc: "Answers, best practices, and a community of builders.",
-    tag: "HELP",
+    tag: "Help",
   },
 ];
 
 export function LandingDocs() {
   return (
     <section id="docs" className={styles.section}>
-      <div
-        className={`${styles.sectionAmbient} ${styles.sectionAmbientRight}`}
-        aria-hidden
-      />
+      <div className={`${styles.glow} ${styles.glowLeft}`} aria-hidden />
 
-      <div className={styles.sectionHead}>
-        <Reveal variant="up">
-          <span className={styles.sectionIndex}>◇ 04 — RESOURCES</span>
-          <span className={styles.sectionEyebrow}>DOCUMENTATION</span>
-          <h2 className={styles.sectionTitle}>
-            EVERYTHING <span className={styles.purpleText}>CONNECTED</span>
-          </h2>
-          <p className={styles.sectionLead}>
-            From your first project to production — the knowledge, tools, and
-            references you need, all in one place.
-          </p>
-        </Reveal>
-      </div>
+      <Reveal>
+        <span className={styles.index}>◇ 04 — Resources</span>
+        <span className={styles.eyebrow}>Documentation</span>
+        <h2 className={styles.title}>
+          Everything <span className={styles.titleAccent}>connected</span>
+        </h2>
+        <p className={styles.lead}>
+          From your first project to production — the knowledge, tools, and
+          references you need, all in one place.
+        </p>
+      </Reveal>
 
       <div className={styles.docsGrid}>
         {resources.map((res, i) => (
-          <Reveal key={res.title} variant="up" delay={(i % 3) * 80}>
-            <Link href="/register" className={styles.resourceCard} data-cursor-hover>
-              <div className={styles.resourceTop}>
-                <span className={styles.resourceIcon}>
+          <Reveal key={res.title} delay={(i % 3) * 80} gridChild>
+            <Link href="/register" className={styles.docCard} data-cursor-hover>
+              <div className={styles.docTop}>
+                <span className={styles.docIcon}>
                   <res.icon size={20} strokeWidth={1.6} />
                 </span>
-                <span className={styles.resourceTag}>{res.tag}</span>
+                <span className={styles.docTag}>{res.tag}</span>
               </div>
-              <h3 className={styles.resourceTitle}>{res.title}</h3>
-              <p className={styles.resourceDesc}>{res.desc}</p>
-              <span className={styles.resourceArrow}>
-                <ArrowUpRight size={16} strokeWidth={2} />
+              <h3 className={styles.docTitle}>{res.title}</h3>
+              <p className={styles.docDesc}>{res.desc}</p>
+              <span className={styles.docArrow}>
+                <ArrowUpRight size={16} />
               </span>
             </Link>
           </Reveal>

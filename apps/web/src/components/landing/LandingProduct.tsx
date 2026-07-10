@@ -11,95 +11,98 @@ import {
 import Link from "next/link";
 
 import { Reveal } from "./Reveal";
-import styles from "./landing.module.css";
+import { WorkflowDiagram } from "./WorkflowDiagram";
+import styles from "./sections.module.css";
 
 const steps = [
   {
     icon: MessageSquareText,
     n: "01",
-    title: "DESCRIBE",
-    desc: "Tell PromptForge your idea in plain language — a sentence or a paragraph.",
+    title: "Describe",
+    desc: "Share your idea in plain language — scope, goals, and constraints.",
   },
   {
     icon: ScanSearch,
     n: "02",
-    title: "ANALYZE",
-    desc: "Eleven specialized agents dissect scope, goals, risks, and constraints.",
+    title: "Analyze",
+    desc: "Eleven agents dissect feasibility, risks, and technical requirements.",
   },
   {
     icon: Layers,
     n: "03",
-    title: "GENERATE",
-    desc: "PRDs, architecture, schemas, and API specs are produced in parallel.",
+    title: "Generate",
+    desc: "PRDs, architecture, schemas, and API specs produced in parallel.",
   },
   {
     icon: ShieldCheck,
     n: "04",
-    title: "VALIDATE",
-    desc: "Every layer is cross-checked for gaps, conflicts, and consistency.",
+    title: "Validate",
+    desc: "Cross-layer consistency checks catch gaps before you write code.",
   },
   {
     icon: Rocket,
     n: "05",
-    title: "SHIP",
-    desc: "Export Cursor-ready prompts and start building in minutes, not weeks.",
+    title: "Ship",
+    desc: "Export Cursor-ready prompts and start building in minutes.",
   },
 ];
 
-const stats = [
-  { value: "11", label: "AI AGENTS" },
-  { value: "10+", label: "DOC TYPES" },
-  { value: "~5", label: "MINUTES" },
-  { value: "100%", label: "VALIDATED" },
+const metrics = [
+  { value: "11", label: "AI agents" },
+  { value: "10+", label: "Doc types" },
+  { value: "~5", label: "Minutes" },
 ];
 
 export function LandingProduct() {
   return (
     <section id="product" className={styles.section}>
-      <div className={styles.sectionAmbient} aria-hidden />
+      <div className={`${styles.glow} ${styles.glowRight}`} aria-hidden />
 
-      <div className={styles.sectionHead}>
-        <Reveal variant="up">
-          <span className={styles.sectionIndex}>◇ 01 — WORKFLOW</span>
-          <span className={styles.sectionEyebrow}>HOW IT WORKS</span>
-          <h2 className={styles.sectionTitle}>
-            IDEA TO <span className={styles.purpleText}>PRODUCTION</span>
+      <div className={styles.split}>
+        <Reveal variant="left" className={styles.copy}>
+          <span className={styles.index}>◇ 01 — Workflow</span>
+          <span className={styles.eyebrow}>How it works</span>
+          <h2 className={styles.title}>
+            Idea to <span className={styles.titleAccent}>production</span>
           </h2>
-          <p className={styles.sectionLead}>
-            One description in. A complete, validated blueprint out. Five stages,
-            fully automated, ready before your coffee cools.
+          <p className={styles.lead}>
+            One description in. A complete, validated blueprint out. Five
+            automated stages — ready before your coffee cools.
           </p>
+        </Reveal>
+
+        <Reveal variant="right" delay={100} className={styles.visual}>
+          <div className={styles.diagramPanel}>
+            <WorkflowDiagram />
+          </div>
         </Reveal>
       </div>
 
-      <div className={styles.processTrack}>
-        <div className={styles.processLine} aria-hidden />
+      <div className={styles.stepsRow}>
         {steps.map((step, i) => (
-          <Reveal key={step.n} variant="up" delay={i * 90}>
-            <article className={styles.processStep} data-cursor-hover>
-              <div className={styles.processStepTop}>
-                <span className={styles.processIcon}>
-                  <step.icon size={18} strokeWidth={1.75} />
-                </span>
-                <span className={styles.processNum}>{step.n}</span>
-              </div>
-              <h3 className={styles.processTitle}>{step.title}</h3>
-              <p className={styles.processDesc}>{step.desc}</p>
+          <Reveal key={step.n} delay={i * 70} gridChild>
+            <article className={styles.stepCard} data-cursor-hover>
+              <span className={styles.stepNum}>{step.n}</span>
+              <span className={styles.stepIcon}>
+                <step.icon size={18} strokeWidth={1.75} />
+              </span>
+              <h3 className={styles.stepTitle}>{step.title}</h3>
+              <p className={styles.stepDesc}>{step.desc}</p>
             </article>
           </Reveal>
         ))}
       </div>
 
-      <Reveal variant="up" delay={120}>
-        <div className={styles.statBand}>
-          {stats.map((s) => (
-            <div key={s.label} className={styles.statBandItem}>
-              <span className={styles.statBandValue}>{s.value}</span>
-              <span className={styles.statBandLabel}>{s.label}</span>
+      <Reveal delay={120}>
+        <div className={styles.metrics}>
+          {metrics.map((m) => (
+            <div key={m.label}>
+              <div className={styles.metricValue}>{m.value}</div>
+              <div className={styles.metricLabel}>{m.label}</div>
             </div>
           ))}
-          <Link href="/register" className={styles.statBandCta}>
-            START FREE <ArrowRight size={14} strokeWidth={2} />
+          <Link href="/register" className={styles.metricCta}>
+            Start free <ArrowRight size={14} />
           </Link>
         </div>
       </Reveal>
