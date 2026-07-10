@@ -1,0 +1,941 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Digital Futures</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;900&family=Space+Mono:wght@400;700&family=Unbounded:wght@400;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+      --white: #FFFFFF;
+      --off-white: #F4F4F8;
+      --black: #0A0A0A;
+      --purple: #5B42F3;
+      --purple-vibrant: #6C5CE7;
+      --lavender: #E5E0FF;
+      --muted-grey: #8E8E93;
+      --glass-bg: rgba(255, 255, 255, 0.22);
+      --glass-border: rgba(255, 255, 255, 0.45);
+      --glow: #D3C9FF;
+      --font-heading: 'Unbounded', sans-serif;
+      --font-body: 'Inter', sans-serif;
+      --font-mono: 'Space Mono', monospace;
+    }
+
+    html, body {
+      width: 100%;
+      min-height: 100vh;
+      overflow-x: hidden;
+      font-family: var(--font-body);
+      /* Lavender fill for area left of the character image */
+      background-color: #D4CCF0;
+      color: var(--black);
+    }
+
+    .cursor {
+      position: fixed;
+      width: 10px;
+      height: 10px;
+      border: 1px solid rgba(0,0,0,0.2);
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 9999;
+      transform: translate(-50%, -50%);
+      transition: width 0.2s, height 0.2s, background 0.2s;
+    }
+
+    .frame {
+      position: relative;
+      width: 100%;
+      min-height: 100vh;
+      padding: 3vw 4vw 3vw clamp(100px, 8vw, 160px);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      /* Background art is for the top section only */
+      background-image: url('background.png');
+      background-repeat: no-repeat;
+      background-position: right top;
+      background-size: auto 100vh;
+      background-attachment: scroll;
+    }
+
+    /* Left glass panel rail */
+    .glass-rail {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: clamp(75px, 6vw, 110px);
+      height: 100vh;
+      background: rgba(255, 255, 255, 0.18);
+      backdrop-filter: blur(28px);
+      -webkit-backdrop-filter: blur(28px);
+      border-right: 1px solid rgba(255,255,255,0.5);
+      z-index: 90;
+    }
+
+    /* Avatar card inside rail */
+    .avatar-card {
+      position: absolute;
+      top: 25px;
+      left: 12px;
+      width: 155px;
+      background: rgba(255, 255, 255, 0.25);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--glass-border);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      box-shadow: 0 10px 30px rgba(91, 66, 243, 0.03);
+      z-index: 100;
+    }
+
+    .avatar-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .avatar-img-box {
+      width: 32px;
+      height: 32px;
+      border-radius: 6px;
+      background: radial-gradient(circle at 40% 40%, #E5E0FF, #5B42F3);
+      box-shadow: inset 0 0 5px rgba(255,255,255,0.6), 0 4px 10px rgba(91, 66, 243, 0.2);
+    }
+
+    .avatar-info-text {
+      display: flex;
+      flex-direction: column;
+      font-size: 8px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      line-height: 1.25;
+    }
+
+    .avatar-info-text .name {
+      font-family: var(--font-heading);
+      font-weight: 800;
+      color: var(--black);
+      font-size: 8.5px;
+    }
+
+    .avatar-info-text .subtext {
+      color: var(--muted-grey);
+      font-size: 7px;
+    }
+
+    .avatar-dots {
+      display: flex;
+      gap: 5px;
+    }
+
+    .avatar-dot {
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: var(--black);
+      opacity: 0.15;
+    }
+
+    .avatar-dot.active {
+      background: var(--purple);
+      opacity: 1;
+    }
+
+    /* Vertical Copyright */
+    .vertical-copyright {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%) rotate(-90deg);
+      white-space: nowrap;
+      font-family: var(--font-mono);
+      font-size: 8px;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--muted-grey);
+      opacity: 0.6;
+    }
+
+    /* Left Rail Bottom Content */
+    .rail-bottom {
+      position: absolute;
+      bottom: 25px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .rail-globe {
+      font-size: 13px;
+      color: var(--black);
+      opacity: 0.8;
+    }
+
+    .rail-text {
+      writing-mode: vertical-rl;
+      transform: rotate(180deg);
+      font-family: var(--font-body);
+      font-weight: 700;
+      font-size: 7px;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--muted-grey);
+      white-space: nowrap;
+    }
+
+    .rail-bars {
+      display: flex;
+      gap: 2.5px;
+    }
+
+    .rail-bar {
+      width: 1.5px;
+      height: 8px;
+      background: var(--black);
+      opacity: 0.25;
+    }
+
+    /* Navigation */
+    .navbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: relative;
+      z-index: 80;
+    }
+
+    .logo {
+      font-family: var(--font-heading);
+      font-weight: 900;
+      font-size: 1.05rem;
+      letter-spacing: -0.04em;
+    }
+
+    .logo span {
+      font-size: 0.6em;
+      vertical-align: super;
+      margin-left: 2px;
+    }
+
+    .nav-links {
+      display: flex;
+      gap: 3.5rem;
+      list-style: none;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.15em;
+    }
+
+    .nav-links a {
+      text-decoration: none;
+      color: var(--black);
+      opacity: 0.85;
+      transition: color 0.3s;
+    }
+
+    .nav-links a:hover {
+      color: var(--purple);
+    }
+
+    .nav-right {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .btn-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.6rem;
+      padding: 0.7rem 1.8rem;
+      border-radius: 9999px;
+      background: var(--black);
+      color: var(--white);
+      font-family: var(--font-body);
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      text-decoration: none;
+      border: none;
+      cursor: pointer;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+      transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275), box-shadow 0.3s;
+    }
+
+    .btn-pill:hover {
+      transform: scale(1.05);
+      box-shadow: 0 8px 24px rgba(0,0,0,0.15);
+    }
+
+    .btn-pill .arrow-symbol {
+      font-size: 0.8em;
+      margin-top: -1px;
+    }
+
+    .hamburger-circle {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: var(--white);
+      border: 1px solid var(--glass-border);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: 3.5px;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.02);
+      transition: transform 0.3s;
+    }
+
+    .hamburger-circle:hover {
+      transform: scale(1.05);
+    }
+
+    .hamburger-circle span {
+      display: block;
+      width: 16px;
+      height: 1.5px;
+      background: var(--black);
+      border-radius: 1px;
+    }
+
+    /* Hero section */
+    .hero {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      position: relative;
+      overflow: visible;
+      padding: 3vw 0;
+    }
+
+    .hero-left {
+      flex: 0 0 50%;
+      position: relative;
+      z-index: 5;
+    }
+
+    .hero-heading {
+      font-family: var(--font-heading);
+      font-weight: 900;
+      font-size: clamp(2.5rem, 6.2vw, 6.2rem);
+      line-height: 0.95;
+      letter-spacing: -0.04em;
+      text-transform: uppercase;
+      color: var(--black);
+    }
+
+    .hero-heading .line {
+      display: block;
+    }
+
+    .hero-heading .purple-text {
+      color: var(--purple);
+    }
+
+    .hero-heading .title-star {
+      color: var(--purple);
+      margin-right: 10px;
+      font-size: 0.9em;
+      vertical-align: middle;
+    }
+
+    .creativity-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-body);
+      font-weight: 500;
+      font-size: 7.5px;
+      letter-spacing: 0.12em;
+      color: var(--black);
+      border: 1px solid rgba(0,0,0,0.1);
+      border-radius: 9999px;
+      padding: 6px 14px;
+      margin-bottom: 25px;
+      text-transform: uppercase;
+    }
+
+    .creativity-badge span {
+      color: var(--muted-grey);
+    }
+
+    .hero-sub {
+      margin-top: 2rem;
+      font-family: var(--font-body);
+      font-size: clamp(10px, 0.82vw, 12px);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted-grey);
+      max-width: 440px;
+      line-height: 1.65;
+    }
+
+    .cta-group {
+      margin-top: 2.2rem;
+      display: flex;
+      align-items: center;
+      gap: 30px;
+    }
+
+    .btn-hero {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0.95rem 2.4rem;
+      border-radius: 9999px;
+      background: var(--black);
+      color: var(--white);
+      font-family: var(--font-body);
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      text-decoration: none;
+      transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275), box-shadow 0.3s;
+    }
+
+    .btn-hero:hover {
+      transform: scale(1.05);
+      box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+    }
+
+    .btn-hero .btn-star {
+      font-size: 1.1em;
+      color: var(--white);
+      margin-top: -1px;
+    }
+
+    .btn-secondary {
+      font-family: var(--font-body);
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--black);
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: opacity 0.3s;
+    }
+
+    .btn-secondary:hover {
+      opacity: 0.7;
+    }
+
+    .btn-secondary .arrow {
+      transition: transform 0.3s;
+    }
+
+    .btn-secondary:hover .arrow {
+      transform: translate(3px, -3px);
+    }
+
+    /* Right side - floating cards container */
+    .hero-right {
+      flex: 0 0 50%;
+      height: 100%;
+      position: absolute;
+      right: 0;
+      top: 0;
+      left: 50%;
+      bottom: 0;
+      pointer-events: none;
+    }
+
+    /* The character image is now a full page background via body::before */
+    .character-img { display: none; }
+
+    /* Tech coordinates - top right near the orb in image */
+    .tech-coords {
+      position: absolute;
+      top: 12%;
+      right: 4%;
+      font-family: var(--font-mono);
+      font-size: 8px;
+      line-height: 1.7;
+      letter-spacing: 0.12em;
+      color: var(--black);
+      opacity: 0.6;
+      z-index: 10;
+    }
+
+    /* Floating Glass Cards */
+    .glass-card {
+      position: absolute;
+      background: rgba(255, 255, 255, 0.25);
+      backdrop-filter: blur(25px);
+      -webkit-backdrop-filter: blur(25px);
+      border: 1px solid rgba(255, 255, 255, 0.4);
+      border-radius: 12px;
+      padding: 15px 18px;
+      z-index: 10;
+      min-width: 190px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.03);
+      cursor: default;
+      pointer-events: auto;
+      transition: transform 0.1s ease-out;
+    }
+
+    .glass-card:hover {
+      transform: scale(1.02) !important;
+    }
+
+    .glass-card .title {
+      font-family: var(--font-body);
+      font-size: 8px;
+      font-weight: 500;
+      color: var(--muted-grey);
+      line-height: 1.4;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .glass-card .main-title {
+      font-family: var(--font-heading);
+      font-size: 10px;
+      font-weight: 850;
+      color: var(--black);
+      margin-bottom: 4px;
+      display: block;
+      letter-spacing: -0.01em;
+    }
+
+    .glass-card .arrow-link {
+      position: absolute;
+      right: 18px;
+      bottom: 12px;
+      font-size: 10px;
+      color: var(--black);
+      text-decoration: none;
+      font-weight: bold;
+    }
+
+    /* Card 1: DIGITAL DESIGN - upper right area */
+    .glass-card.card-1 {
+      top: 22%;
+      right: 3%;
+      animation: floatCard1 8s ease-in-out infinite;
+    }
+
+    /* Card 2: NFT ART - lower right */
+    .glass-card.card-2 {
+      bottom: 22%;
+      right: 1%;
+      animation: floatCard2 7s ease-in-out infinite;
+    }
+
+    /* Card 3: VISUAL STORIES - lower center-right */
+    .glass-card.card-3 {
+      bottom: 22%;
+      left: 5%;
+      animation: floatCard3 9s ease-in-out infinite;
+    }
+
+    @keyframes floatCard1 {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      50% { transform: translateY(-7px) rotate(0.4deg); }
+    }
+    @keyframes floatCard2 {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      50% { transform: translateY(-11px) rotate(-0.5deg); }
+    }
+    @keyframes floatCard3 {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      50% { transform: translateY(-8px) rotate(0.8deg); }
+    }
+
+    /* Small white indicator button on character shoulder/spike */
+    .indicator-node {
+      position: absolute;
+      bottom: 34%;
+      left: 42%;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--white);
+      border: 1px solid var(--glass-border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.06);
+      z-index: 12;
+      cursor: pointer;
+      pointer-events: auto;
+      transition: transform 0.2s;
+    }
+
+    .indicator-node:hover {
+      transform: scale(1.15);
+    }
+
+    .indicator-node::after {
+      content: '+';
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: bold;
+      color: var(--black);
+    }
+
+    /* Statistics bar */
+    .stats-bar {
+      display: flex;
+      align-items: center;
+      gap: 40px;
+      padding-top: 28px;
+      border-top: 1px solid rgba(0,0,0,0.12);
+      z-index: 10;
+      position: relative;
+      background: rgba(255,255,255,0.08);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      border-radius: 0 0 0 0;
+      margin: 0 -1vw;
+      padding-left: 1vw;
+      padding-bottom: 1.5vw;
+    }
+
+    .stat-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .stat-item .crosshair {
+      font-family: var(--font-mono);
+      font-size: 14px;
+      color: var(--black);
+    }
+
+    .stat-item .value {
+      font-family: var(--font-heading);
+      font-weight: 800;
+      font-size: 19px;
+      color: var(--black);
+      line-height: 1;
+    }
+
+    .stat-item .label {
+      font-family: var(--font-body);
+      font-size: 8px;
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.15em;
+      color: var(--muted-grey);
+      margin-top: 2px;
+      line-height: 1.3;
+    }
+
+    .stat-divider {
+      width: 1px;
+      height: 30px;
+      background: var(--black);
+      opacity: 0.15;
+    }
+
+    /* Twinkling Sparkles */
+    .sparkle {
+      position: absolute;
+      font-size: 7px;
+      color: var(--black);
+      opacity: 0.35;
+      z-index: 1;
+      pointer-events: none;
+      animation: twinkle 3s ease-in-out infinite alternate;
+    }
+
+    @keyframes twinkle {
+      0% { opacity: 0.15; transform: scale(0.85); }
+      100% { opacity: 0.55; transform: scale(1.15); }
+    }
+
+    /* Responsive */
+    @media (max-width: 1100px) {
+      .hero-right {
+        left: 45%;
+      }
+      .character-img {
+        height: 80vh;
+        right: -8vw;
+      }
+      .hero-heading {
+        font-size: clamp(2rem, 5.5vw, 4.5rem);
+      }
+    }
+
+    @media (max-width: 900px) {
+      .frame {
+        padding: 5vw 4vw 4vw clamp(90px, 8vw, 120px);
+      }
+      .hero {
+        flex-direction: column;
+        align-items: flex-start;
+        justify-content: flex-start;
+        padding-top: 80px;
+      }
+      .hero-left {
+        flex: 1 1 auto;
+        width: 100%;
+      }
+      .hero-right {
+        position: relative;
+        left: 0;
+        top: auto;
+        bottom: auto;
+        width: 100%;
+        height: 60vh;
+        margin-top: 40px;
+      }
+      .character-img {
+        height: 60vh;
+        right: -4vw;
+        bottom: 0;
+      }
+      .glass-card.card-3 {
+        left: 4%;
+      }
+      .stats-bar {
+        flex-wrap: wrap;
+        gap: 20px;
+        margin-top: 40px;
+      }
+    }
+
+    @media (max-width: 600px) {
+      .nav-links {
+        display: none;
+      }
+      .hero-heading {
+        font-size: clamp(2rem, 10vw, 3rem);
+      }
+      .avatar-card {
+        display: none;
+      }
+      .glass-rail {
+        width: 50px;
+      }
+      .frame {
+        padding-left: 70px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="cursor" id="cursor"></div>
+  
+  <!-- Left Side Fixed bar -->
+  <div class="glass-rail">
+    <!-- Profile Card inside Left Rail -->
+    <div class="avatar-card">
+      <div class="avatar-header">
+        <div class="avatar-img-box"></div>
+        <div class="avatar-info-text">
+          <span class="name">ANORENT</span>
+          <span class="subtext">DIGITAL ARTIST<br>AND DESIGNER</span>
+        </div>
+      </div>
+      <div class="avatar-dots">
+        <span class="avatar-dot active"></span>
+        <span class="avatar-dot"></span>
+        <span class="avatar-dot"></span>
+      </div>
+    </div>
+
+    <!-- Sideways Credit -->
+    <div class="vertical-copyright">
+      © 2024 ANORENT. ALL RIGHTS RESERVED.
+    </div>
+
+    <!-- Bottom Indicator -->
+    <div class="rail-bottom">
+      <div class="rail-globe">⊕</div>
+      <div class="rail-text">BASED IN THE DIGITAL REALM</div>
+      <div class="rail-bars">
+        <span class="rail-bar"></span>
+        <span class="rail-bar"></span>
+        <span class="rail-bar"></span>
+        <span class="rail-bar"></span>
+        <span class="rail-bar"></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="frame">
+    <!-- Navigation -->
+    <nav class="navbar">
+      <div class="logo">ANORENT<span>®</span></div>
+      <ul class="nav-links">
+        <li><a href="#">SERVICES</a></li>
+        <li><a href="#">PORTFOLIO</a></li>
+        <li><a href="#">NFT</a></li>
+        <li><a href="#">BOOK</a></li>
+      </ul>
+      <div class="nav-right">
+        <a href="#" class="btn-pill">
+          CONTACT ME <span class="arrow-symbol">↗</span>
+        </a>
+        <button class="hamburger-circle" aria-label="Menu">
+          <span></span><span></span><span></span>
+        </button>
+      </div>
+    </nav>
+
+    <!-- Hero -->
+    <section class="hero">
+      <div class="hero-left">
+        <div class="creativity-badge">
+          <span>WHERE CREATIVITY MEETS TECHNOLOGY</span> ↘
+        </div>
+        <h1 class="hero-heading">
+          <span class="line">DESIGNING</span>
+          <span class="line purple-text">DIGITAL</span>
+          <span class="line"><span class="title-star">✦</span>FUTURES</span>
+        </h1>
+        <p class="hero-sub">
+          I'M ANORENT, A DIGITAL ARTIST AND VISUAL DESIGNER CRAFTING IMMERSIVE EXPERIENCES AT THE INTERSECTION OF DESIGN, TECHNOLOGY, AND CULTURE.
+        </p>
+        <div class="cta-group">
+          <a href="#" class="btn-hero">
+            <span class="btn-star">✦</span> VIEW PORTFOLIO
+          </a>
+          <a href="#" class="btn-secondary">
+            BOOK A CALL <span class="arrow">&nearr;</span>
+          </a>
+        </div>
+      </div>
+
+      <div class="hero-right">
+        <!-- Coordinates top right -->
+        <div class="tech-coords">
+          <div>✦ 36.3884°</div>
+          <div>✦ 77.4984°</div>
+          <div>✦ 3M</div>
+        </div>
+
+        <!-- Glass card 1 -->
+        <div class="glass-card card-1">
+          <div class="title">
+            <span class="main-title">DIGITAL DESIGN</span>
+            <span>BRANDING, WEBSITES,</span>
+            <span>UX/UI, ART DIRECTION</span>
+          </div>
+          <a href="#" class="arrow-link">↗</a>
+        </div>
+
+        <!-- Glass card 2 -->
+        <div class="glass-card card-2">
+          <div class="title">
+            <span class="main-title">NFT ART</span>
+            <span>COLLECTIBLE ARTWORKS</span>
+            <span>AND DIGITAL ASSETS</span>
+          </div>
+          <a href="#" class="arrow-link">↗</a>
+        </div>
+
+        <!-- Glass card 3 -->
+        <div class="glass-card card-3">
+          <div class="title">
+            <span class="main-title">VISUAL STORIES</span>
+            <span>CONCEPTS, 3D, MOTION</span>
+            <span>AND IMMERSIVE WORLDS</span>
+          </div>
+          <a href="#" class="arrow-link">↗</a>
+        </div>
+
+        <!-- Small White Node Button on Character Arm/Spike -->
+        <div class="indicator-node" style="bottom: 38%; right: 28%;"></div>
+
+        <!-- Twinkles -->
+        <span class="sparkle" style="top: 15%; left: 0%;">&#10022;</span>
+        <span class="sparkle" style="top: 45%; right: 12%; animation-delay: 1.5s;">&#10022;</span>
+        <span class="sparkle" style="bottom: 15%; left: -5%; animation-delay: 2.2s;">&#10022;</span>
+        <span class="sparkle" style="top: 8%; right: 30%; animation-delay: 0.7s;">&#10022;</span>
+      </div>
+    </section>
+
+    <!-- Statistics -->
+    <div class="stats-bar">
+      <div class="stat-item">
+        <span class="crosshair">+</span>
+        <div>
+          <div class="value">10+</div>
+          <div class="label">YEARS OF<br>EXPERIENCE</div>
+        </div>
+      </div>
+      <div class="stat-divider"></div>
+      <div class="stat-item">
+        <span class="crosshair">+</span>
+        <div>
+          <div class="value">100+</div>
+          <div class="label">PROJECTS<br>COMPLETED</div>
+        </div>
+      </div>
+      <div class="stat-divider"></div>
+      <div class="stat-item">
+        <span class="crosshair">+</span>
+        <div>
+          <div class="value">50+</div>
+          <div class="label">NFTs<br>CREATED</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Custom cursor
+    const cursor = document.getElementById('cursor');
+    document.addEventListener('mousemove', (e) => {
+      cursor.style.left = e.clientX + 'px';
+      cursor.style.top = e.clientY + 'px';
+    });
+
+    document.querySelectorAll('a, button, .glass-card, .indicator-node').forEach(el => {
+      el.addEventListener('mouseenter', () => {
+        cursor.style.width = '24px';
+        cursor.style.height = '24px';
+        cursor.style.background = 'rgba(91, 66, 243, 0.08)';
+        cursor.style.borderColor = 'var(--purple)';
+      });
+      el.addEventListener('mouseleave', () => {
+        cursor.style.width = '10px';
+        cursor.style.height = '10px';
+        cursor.style.background = 'transparent';
+        cursor.style.borderColor = 'rgba(0,0,0,0.2)';
+      });
+    });
+
+    // Glass card parallax tilt on hover
+    document.querySelectorAll('.glass-card').forEach(card => {
+      card.addEventListener('mousemove', (e) => {
+        const rect = card.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+        const centerX = rect.width / 2;
+        const centerY = rect.height / 2;
+        const rotateX = ((y - centerY) / centerY) * -10;
+        const rotateY = ((x - centerX) / centerX) * 10;
+        card.style.transform = `perspective(600px) rotateX(${rotateX}deg) rotateY(${rotateY}deg)`;
+      });
+      card.style.transition = 'transform 0.1s ease-out';
+      card.addEventListener('mouseleave', () => {
+        card.style.transform = '';
+      });
+    });
+  </script>
+</body>
+</html>
