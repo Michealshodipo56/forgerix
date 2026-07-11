@@ -1,4 +1,4 @@
-import styles from "./landing.module.css";
+import styles from "./sections.module.css";
 
 const capabilities = [
   "BUSINESS ANALYSIS",

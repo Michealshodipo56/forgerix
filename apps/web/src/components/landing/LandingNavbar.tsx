@@ -5,10 +5,11 @@ import Link from "next/link";
 import styles from "./landing.module.css";
 
 const navItems = [
+  { label: "Platform", href: "#platform" },
   { label: "Product", href: "#product" },
   { label: "Features", href: "#features" },
   { label: "Pricing", href: "#pricing" },
-  { label: "Docs", href: "#docs" },
+  { label: "FAQ", href: "#faq" },
 ];
 
 function scrollToSection(e: React.MouseEvent<HTMLAnchorElement>, href: string) {

@@ -5,17 +5,21 @@ import { Inter, Space_Mono, Unbounded } from "next/font/google";
 import { CustomCursor } from "./CustomCursor";
 import { GlassRail } from "./GlassRail";
 import { LandingCTA } from "./LandingCTA";
+import { LandingDashboard } from "./LandingDashboard";
 import { LandingDocs } from "./LandingDocs";
+import { LandingFAQ } from "./LandingFAQ";
 import { LandingFeatures } from "./LandingFeatures";
 import { LandingFooter } from "./LandingFooter";
-import { LandingHero } from "./LandingHero";
-import { LandingLoader } from "./LandingLoader";
 import { LandingMarquee } from "./LandingMarquee";
 import { LandingNavbar } from "./LandingNavbar";
+import { LandingOutputs } from "./LandingOutputs";
 import { LandingPricing } from "./LandingPricing";
 import { LandingProduct } from "./LandingProduct";
-import { LandingStats } from "./LandingStats";
+import { SectionBackground } from "./SectionBackground";
 import { ScrollProgress } from "./ScrollProgress";
+import { LandingHero } from "./LandingHero";
+import { LandingLoader } from "./LandingLoader";
+import { LandingStats } from "./LandingStats";
 import sectionStyles from "./sections.module.css";
 import styles from "./landing.module.css";
 
@@ -89,11 +93,15 @@ export function LandingPage() {
       </div>
 
       <div className={sectionStyles.shell}>
+        <SectionBackground />
         <div className={sectionStyles.inner}>
           <LandingMarquee />
+          <LandingDashboard />
           <LandingProduct />
+          <LandingOutputs />
           <LandingFeatures />
           <LandingPricing />
+          <LandingFAQ />
           <LandingDocs />
           <LandingCTA />
           <LandingFooter />

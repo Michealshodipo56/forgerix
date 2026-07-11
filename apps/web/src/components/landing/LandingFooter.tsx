@@ -22,8 +22,11 @@ export function LandingFooter() {
 
         <div className={styles.footerCol}>
           <h4>Product</h4>
-          <a href="#product" onClick={(e) => scrollTo(e, "product")}>
-            Workflow
+          <a href="#faq" onClick={(e) => scrollTo(e, "faq")}>
+            FAQ
+          </a>
+          <a href="#platform" onClick={(e) => scrollTo(e, "platform")}>
+            Platform
           </a>
           <a href="#features" onClick={(e) => scrollTo(e, "features")}>
             Features

@@ -87,7 +87,7 @@ export function LandingFeatures() {
         </Reveal>
 
         <Reveal variant="right" delay={100} className={styles.copy}>
-          <span className={styles.index}>◇ 02 — Agents</span>
+          <span className={styles.index}>◇ 03 — Agents</span>
           <span className={styles.eyebrow}>Features</span>
           <h2 className={styles.title}>
             The agent <span className={styles.titleAccent}>network</span>

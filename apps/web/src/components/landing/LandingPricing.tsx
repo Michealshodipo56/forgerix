@@ -60,7 +60,7 @@ export function LandingPricing() {
       <div className={`${styles.glow} ${styles.glowRight}`} aria-hidden />
 
       <Reveal className={styles.pricingHead}>
-        <span className={styles.index}>◇ 03 — Plans</span>
+        <span className={styles.index}>◇ 04 — Plans</span>
         <span className={styles.eyebrow}>Pricing</span>
         <h2 className={styles.title}>
           Scale as <span className={styles.titleAccent}>you grow</span>

@@ -59,7 +59,7 @@ export function LandingDocs() {
       <div className={`${styles.glow} ${styles.glowLeft}`} aria-hidden />
 
       <Reveal>
-        <span className={styles.index}>◇ 04 — Resources</span>
+        <span className={styles.index}>◇ 06 — Resources</span>
         <span className={styles.eyebrow}>Documentation</span>
         <h2 className={styles.title}>
           Everything <span className={styles.titleAccent}>connected</span>
