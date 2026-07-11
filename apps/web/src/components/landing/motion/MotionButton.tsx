@@ -35,7 +35,7 @@ export function MotionButton({
       if (reducedMotion || !ref.current) return;
       const rect = ref.current.getBoundingClientRect();
       const ripple = document.createElement("span");
-      ripple.className = motion.ripple;
+      ripple.className = motion.ripple ?? "";
       const size = Math.max(rect.width, rect.height);
       ripple.style.width = `${size}px`;
       ripple.style.height = `${size}px`;

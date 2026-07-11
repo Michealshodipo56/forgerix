@@ -56,7 +56,7 @@ export function PerformanceMonitor({ onMetric, showUI = false }: PerformanceMoni
 
     // Monitor navigation timing
     const monitorNavigation = () => {
-      const navigation = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming;
+      const navigation = performance.getEntriesByType('navigation')[0];
       
       if (navigation) {
         const metrics = [
@@ -64,7 +64,7 @@ export function PerformanceMonitor({ onMetric, showUI = false }: PerformanceMoni
           { name: 'TCP Connect', value: navigation.connectEnd - navigation.connectStart },
           { name: 'Server Response', value: navigation.responseEnd - navigation.requestStart },
           { name: 'DOM Processing', value: navigation.domContentLoadedEventEnd - navigation.responseEnd },
-          { name: 'Total Load', value: navigation.loadEventEnd - navigation.navigationStart }
+          { name: 'Total Load', value: navigation.loadEventEnd - navigation.fetchStart }
         ];
 
         metrics.forEach(metric => {
@@ -82,7 +82,7 @@ export function PerformanceMonitor({ onMetric, showUI = false }: PerformanceMoni
 
     // Monitor resource timing
     const monitorResources = () => {
-      const resources = performance.getEntriesByType('resource') as PerformanceResourceTiming[];
+      const resources = performance.getEntriesByType('resource');
       
       let totalSize = 0;
       let slowResources = 0;

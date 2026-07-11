@@ -57,8 +57,8 @@ export function extractToc(content: string): TocItem[] {
 
     const match = line.match(/^(#{1,4})\s+(.+)$/);
     if (match) {
-      const level = match[1]!.length;
-      const text = match[2]!.replace(/\*\*|\*/g, "").replace(/`/g, "").trim();
+      const level = match[1].length;
+      const text = match[2].replace(/\*\*|\*/g, "").replace(/`/g, "").trim();
       const id = uniqueId(slugify(text), used);
       toc.push({ id, level, text });
     }
@@ -116,8 +116,8 @@ export function renderMarkdown(
     const headingMatch = line.match(/^(#{1,4})\s+(.+)$/);
     if (headingMatch) {
       closeList();
-      const level = headingMatch[1]!.length;
-      const rawText = headingMatch[2]!;
+      const level = headingMatch[1].length;
+      const rawText = headingMatch[2];
       const item = tocByIndex[tocIndex];
       tocIndex += 1;
       const id = item?.id ?? uniqueId(slugify(rawText), new Map());
@@ -133,7 +133,7 @@ export function renderMarkdown(
         htmlParts.push("<ul>");
         listOpen = true;
       }
-      let formatted = applyInlineFormatting(bulletMatch[1]!);
+      let formatted = applyInlineFormatting(bulletMatch[1]);
       if (searchQuery) formatted = highlightSearch(formatted, searchQuery);
       htmlParts.push(`<li>${formatted}</li>`);
       continue;
@@ -145,7 +145,7 @@ export function renderMarkdown(
         htmlParts.push("<ul>");
         listOpen = true;
       }
-      let formatted = applyInlineFormatting(orderedMatch[1]!);
+      let formatted = applyInlineFormatting(orderedMatch[1]);
       if (searchQuery) formatted = highlightSearch(formatted, searchQuery);
       htmlParts.push(`<li>${formatted}</li>`);
       continue;

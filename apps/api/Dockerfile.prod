@@ -5,6 +5,7 @@ WORKDIR /app
 
 # Production dependencies only (runtime image)
 FROM base AS deps
+ENV PUPPETEER_SKIP_DOWNLOAD=true
 COPY package*.json ./
 COPY apps/api/package*.json ./apps/api/
 COPY apps/web/package*.json ./apps/web/
@@ -15,6 +16,7 @@ RUN npm ci --omit=dev && npm cache clean --force
 
 # Full install + compile
 FROM base AS builder
+ENV PUPPETEER_SKIP_DOWNLOAD=true
 COPY package*.json ./
 COPY apps/api/package*.json ./apps/api/
 COPY apps/web/package*.json ./apps/web/

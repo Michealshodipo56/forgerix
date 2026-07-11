@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext, useEffect, ReactNode } from 'react';
+import { createContext, useContext, useEffect, Suspense, type ReactNode } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { initGA, trackPageView, trackWebVitals } from '@/lib/analytics';
 
@@ -20,25 +20,19 @@ interface AnalyticsProviderProps {
   children: ReactNode;
 }
 
-export function AnalyticsProvider({ children }: AnalyticsProviderProps) {
+function AnalyticsProviderInner({ children }: AnalyticsProviderProps) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
   useEffect(() => {
-    // Initialize Google Analytics (client-side only)
     if (typeof window !== 'undefined') {
       initGA();
-      
-      // Initialize Web Vitals tracking
       trackWebVitals();
-      
-      // Track initial page view
       trackPageView(window.location.href, document.title);
     }
   }, []);
 
   useEffect(() => {
-    // Track page views on navigation (client-side only)
     if (typeof window !== 'undefined') {
       const url = pathname + (searchParams ? `?${searchParams.toString()}` : '');
       trackPageView(url, document.title);
@@ -49,5 +43,13 @@ export function AnalyticsProvider({ children }: AnalyticsProviderProps) {
     <AnalyticsContext.Provider value={{ initialized: true }}>
       {children}
     </AnalyticsContext.Provider>
+  );
+}
+
+export function AnalyticsProvider({ children }: AnalyticsProviderProps) {
+  return (
+    <Suspense fallback={children}>
+      <AnalyticsProviderInner>{children}</AnalyticsProviderInner>
+    </Suspense>
   );
 }

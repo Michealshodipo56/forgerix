@@ -5,20 +5,13 @@ import {
   CreditCard,
   Zap,
   Check,
-  X,
-  Calendar,
   TrendingUp,
   Settings,
-  Download,
   AlertTriangle,
   Crown,
-  Users,
   Cpu,
   FileText,
-  Mail,
   Shield,
-  Plus,
-  Trash2,
   ExternalLink
 } from "lucide-react";
 
@@ -27,7 +20,7 @@ import { Button } from "@/components/foundation/Button";
 import { Badge } from "@/components/foundation/Badge";
 import { useToast } from "@/components/feedback/Toast";
 import { billingApi, formatPrice, formatUsage, calculateYearlySavings } from "@/lib/api/billing";
-import type { SubscriptionPlan, UserSubscription, UserUsage, PlanLimits } from "@/lib/api/billing";
+import type { SubscriptionPlan, UserSubscription, PlanLimits } from "@/lib/api/billing";
 
 import styles from "./page.module.css";
 

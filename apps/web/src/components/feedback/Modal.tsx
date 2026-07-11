@@ -13,6 +13,7 @@ interface ModalProps {
   children: React.ReactNode;
   footer?: React.ReactNode;
   className?: string;
+  size?: "sm" | "md" | "lg";
 }
 export function Modal({
   isOpen,
@@ -22,6 +23,7 @@ export function Modal({
   children,
   footer,
   className,
+  size: _size,
 }: ModalProps) {
   useEffect(() => {
     const handleEscape = (e: KeyboardEvent) => {

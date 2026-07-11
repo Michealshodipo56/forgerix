@@ -191,9 +191,7 @@ export const initRUM = () => {
   if (typeof window === "undefined") return;
 
   window.addEventListener("load", () => {
-    const perfData = performance.getEntriesByType(
-      "navigation",
-    )[0] as PerformanceNavigationTiming;
+    const perfData = performance.getEntriesByType("navigation")[0];
 
     if (!perfData) return;
 

@@ -70,8 +70,8 @@ export const focusManagement = {
   focusFirst: (container: HTMLElement) => {
     const focusable = container.querySelector(
       'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-    ) as HTMLElement;
-    if (focusable) focusable.focus();
+    );
+    if (focusable instanceof HTMLElement) focusable.focus();
   },
 };
 

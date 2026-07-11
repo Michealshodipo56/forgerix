@@ -137,8 +137,9 @@ export function DocumentViewer({
           .filter((e) => e.isIntersecting)
           .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
 
-        if (visible.length > 0 && visible[0]!.target.id) {
-          setActiveHeadingId(visible[0]!.target.id);
+        const first = visible[0];
+        if (first?.target.id) {
+          setActiveHeadingId(first.target.id);
         }
       },
       {

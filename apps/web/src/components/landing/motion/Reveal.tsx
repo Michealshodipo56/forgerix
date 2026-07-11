@@ -17,10 +17,10 @@ type RevealProps = {
 };
 
 const variantClass: Record<RevealVariant, string> = {
-  up: motion.reveal,
-  fade: `${motion.reveal} ${motion.revealFade}`,
-  left: `${motion.reveal} ${motion.revealLeft}`,
-  right: `${motion.reveal} ${motion.revealRight}`,
+  up: motion.reveal ?? "",
+  fade: `${motion.reveal ?? ""} ${motion.revealFade ?? ""}`,
+  left: `${motion.reveal ?? ""} ${motion.revealLeft ?? ""}`,
+  right: `${motion.reveal ?? ""} ${motion.revealRight ?? ""}`,
 };
 
 export function Reveal({

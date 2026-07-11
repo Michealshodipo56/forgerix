@@ -19,8 +19,8 @@ export const initGA = () => {
   if (!GA_TRACKING_ID) return;
 
   window.dataLayer = window.dataLayer || [];
-  window.gtag = function gtag() {
-    window.dataLayer.push(arguments);
+  window.gtag = function gtag(...args: unknown[]) {
+    window.dataLayer.push(args);
   };
 
   window.gtag('js', new Date());
@@ -104,8 +104,8 @@ export const analytics = {
 };
 
 // Performance monitoring
-export const measurePerformance = (name: string, fn: () => Promise<any>) => {
-  return async (...args: any[]) => {
+export const measurePerformance = (name: string, fn: (...args: unknown[]) => Promise<unknown>) => {
+  return async (...args: unknown[]) => {
     const start = performance.now();
     try {
       const result = await fn(...args);

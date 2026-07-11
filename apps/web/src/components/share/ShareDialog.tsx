@@ -3,7 +3,6 @@
 import React, { useState, useEffect } from "react";
 import { 
   Share2, 
-  Link as LinkIcon, 
   Copy, 
   Eye,
   Edit,
@@ -13,16 +12,13 @@ import {
   Mail,
   Users,
   Trash2,
-  Settings,
   BarChart3,
   Plus,
-  CheckCircle
 } from "lucide-react";
 
-import { Modal } from "@/components/foundation/Modal";
+import { Modal } from "@/components/feedback/Modal";
 import { Button } from "@/components/foundation/Button";
 import { Input } from "@/components/forms/Input";
-import { Badge } from "@/components/foundation/Badge";
 import { useToast } from "@/components/feedback/Toast";
 import { shareApi, type ShareLink, type ShareLinkOptions } from "@/lib/api/share";
 
@@ -53,7 +49,6 @@ export function ShareDialog({
   const [isLoading, setIsLoading] = useState(false);
   const [isCreatingLink, setIsCreatingLink] = useState(false);
   const [showCreateForm, setShowCreateForm] = useState(false);
-  const [selectedLink, setSelectedLink] = useState<ShareLink | null>(null);
   const [showAnalytics, setShowAnalytics] = useState<string | null>(null);
 
   const [newLinkForm, setNewLinkForm] = useState<NewLinkForm>({

@@ -3,10 +3,6 @@
 import {
   apiCall,
   resolveAssetUrl,
-  getAuthToken,
-  setAuthToken,
-  clearAuthToken,
-  API_BASE,
 } from "./client";
 
 export interface UserProfile {

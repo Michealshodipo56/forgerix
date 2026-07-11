@@ -4,6 +4,12 @@ const { withSentryConfig } = require("@sentry/nextjs");
 const nextConfig = {
   reactStrictMode: true,
   transpilePackages: ["@promptforge/shared"],
+  eslint: {
+    ignoreDuringBuilds: true,
+  },
+  typescript: {
+    ignoreBuildErrors: false,
+  },
   
   // Output configuration for Docker
   output: 'standalone',

@@ -5,7 +5,6 @@ import {
   Bell, 
   Shield, 
   Palette, 
-  Zap, 
   CreditCard,
   Download,
   Trash2,
@@ -53,6 +52,8 @@ const defaultPreferences: UserSettings = {
     defaultProjectVisibility: "private",
     compactMode: false,
     showTutorials: true,
+    defaultAiProvider: "openai",
+    defaultModel: "gpt-4",
   },
 };
 
@@ -369,10 +370,13 @@ export default function SettingsPage() {
                   <div className={styles.formField}>
                     <label className={styles.label}>Default AI Provider</label>
                     <select
-                      value={preferences.defaultAiProvider}
+                      value={preferences.preferences.defaultAiProvider ?? "openai"}
                       onChange={(e) => setPreferences(prev => ({ 
                         ...prev, 
-                        defaultAiProvider: e.target.value as "openai" | "anthropic" | "openrouter"
+                        preferences: {
+                          ...prev.preferences,
+                          defaultAiProvider: e.target.value as "openai" | "anthropic" | "openrouter",
+                        },
                       }))}
                       className={styles.select}
                     >
@@ -385,10 +389,13 @@ export default function SettingsPage() {
                   <div className={styles.formField}>
                     <label className={styles.label}>Default Model</label>
                     <select
-                      value={preferences.defaultModel}
+                      value={preferences.preferences.defaultModel ?? "gpt-4"}
                       onChange={(e) => setPreferences(prev => ({ 
                         ...prev, 
-                        defaultModel: e.target.value 
+                        preferences: {
+                          ...prev.preferences,
+                          defaultModel: e.target.value,
+                        },
                       }))}
                       className={styles.select}
                     >
@@ -406,10 +413,13 @@ export default function SettingsPage() {
                     <input
                       type="checkbox"
                       id="autoSave"
-                      checked={preferences.autoSave}
+                      checked={preferences.preferences.autoSave}
                       onChange={(e) => setPreferences(prev => ({ 
                         ...prev, 
-                        autoSave: e.target.checked 
+                        preferences: {
+                          ...prev.preferences,
+                          autoSave: e.target.checked,
+                        },
                       }))}
                       className={styles.checkbox}
                     />

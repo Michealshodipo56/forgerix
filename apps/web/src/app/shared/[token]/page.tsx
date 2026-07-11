@@ -23,11 +23,21 @@ import { shareApi, type SharedProjectInfo, type ShareAccessInfo } from "@/lib/ap
 
 import styles from "./page.module.css";
 
+interface SharedProjectDocument {
+  title: string;
+  type: string;
+  content: string;
+}
+
+interface SharedProjectData {
+  documents: SharedProjectDocument[];
+}
+
 interface SharedProjectPageState {
   step: "loading" | "info" | "access" | "project" | "error";
   projectInfo: SharedProjectInfo | null;
   accessInfo: ShareAccessInfo | null;
-  projectData: any | null;
+  projectData: SharedProjectData | null;
   error: string | null;
 }
 
@@ -312,7 +322,7 @@ export default function SharedProjectPage() {
               </div>
             ) : (
               <div className={styles.documentsList}>
-                {state.projectData.documents.map((document: any, index: number) => (
+                {state.projectData.documents.map((document, index) => (
                   <Card key={index} className={styles.documentCard}>
                     <CardHeader>
                       <CardTitle>

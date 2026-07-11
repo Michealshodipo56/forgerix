@@ -2,8 +2,8 @@
 
 import React, { Component, ReactNode } from 'react';
 import { trackErrorBoundary, analytics } from '@/lib/analytics';
-import { Button } from '@/components/ui/Button';
-import { Card, CardContent, CardHeader } from '@/components/ui/Card';
+import { Button } from '@/components/foundation/Button';
+import { Card, CardContent, CardHeader } from '@/components/data-display/Card';
 
 interface Props {
   children: ReactNode;

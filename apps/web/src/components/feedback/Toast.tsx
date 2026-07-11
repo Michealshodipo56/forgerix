@@ -19,6 +19,7 @@ interface ToastOptions {
 
 interface ToastContextType {
   toast: (options: ToastOptions) => void;
+  showToast: (title: string, variant?: ToastOptions["variant"]) => void;
 }
 
 const ToastContext = createContext<ToastContextType | undefined>(undefined);
@@ -35,7 +36,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <ToastContext.Provider value={{ toast: addToast }}>
+    <ToastContext.Provider
+      value={{
+        toast: addToast,
+        showToast: (title, variant = "default") => addToast({ title, variant }),
+      }}
+    >
       {children}
       <div className={styles.viewport}>
         {toasts.map((t) => (

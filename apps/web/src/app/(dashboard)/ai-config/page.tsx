@@ -20,7 +20,6 @@ import { Input } from "@/components/forms/Input";
 import { Badge } from "@/components/foundation/Badge";
 import { useToast } from "@/components/feedback/Toast";
 import { useLocalStorage } from "@/hooks/useLocalStorage";
-import { settingsApi, type AIProviderConfig, type ModelPreference } from "@/lib/api/settings";
 import styles from "./page.module.css";
 
 interface AIProvider {

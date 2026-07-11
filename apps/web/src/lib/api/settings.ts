@@ -22,6 +22,8 @@ export interface UserSettings {
     defaultProjectVisibility: "public" | "private";
     compactMode: boolean;
     showTutorials: boolean;
+    defaultAiProvider?: "openai" | "anthropic" | "openrouter";
+    defaultModel?: string;
   };
 }
 

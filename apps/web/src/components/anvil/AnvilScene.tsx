@@ -188,9 +188,13 @@ export default function AnvilScene() {
     const edges: THREE.Line[] = [];
     
     anvilEdges.forEach(([startIdx, endIdx]) => {
+      const start = anvilVertices[startIdx];
+      const end = anvilVertices[endIdx];
+      if (!start || !end) return;
+
       const points = [
-        new THREE.Vector3(...anvilVertices[startIdx]).add(new THREE.Vector3(0, 1, 0)),
-        new THREE.Vector3(...anvilVertices[endIdx]).add(new THREE.Vector3(0, 1, 0)),
+        new THREE.Vector3(...start).add(new THREE.Vector3(0, 1, 0)),
+        new THREE.Vector3(...end).add(new THREE.Vector3(0, 1, 0)),
       ];
       const geometry = new THREE.BufferGeometry().setFromPoints(points);
       const material = new THREE.LineBasicMaterial({
