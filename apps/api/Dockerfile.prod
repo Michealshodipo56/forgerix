@@ -1,56 +1,45 @@
 # Multi-stage production Dockerfile
-FROM node:18-alpine AS base
-
-# Install dependencies only when needed
-FROM base AS deps
+FROM node:20-alpine AS base
 RUN apk add --no-cache libc6-compat
 WORKDIR /app
 
-# Copy package files
+# Production dependencies only (runtime image)
+FROM base AS deps
 COPY package*.json ./
 COPY apps/api/package*.json ./apps/api/
+COPY apps/web/package*.json ./apps/web/
 COPY packages/shared/package*.json ./packages/shared/
+COPY packages/tsconfig/package*.json ./packages/tsconfig/
+COPY packages/eslint-config/package*.json ./packages/eslint-config/
+RUN npm ci --omit=dev && npm cache clean --force
 
-# Install dependencies
-RUN npm ci --only=production && npm cache clean --force
-
-# Rebuild the source code only when needed
+# Full install + compile
 FROM base AS builder
-WORKDIR /app
-
-# Copy dependencies
-COPY --from=deps /app/node_modules ./node_modules
-COPY --from=deps /app/apps/api/node_modules ./apps/api/node_modules
-
-# Copy source code
+COPY package*.json ./
+COPY apps/api/package*.json ./apps/api/
+COPY apps/web/package*.json ./apps/web/
+COPY packages/shared/package*.json ./packages/shared/
+COPY packages/tsconfig/package*.json ./packages/tsconfig/
+COPY packages/eslint-config/package*.json ./packages/eslint-config/
+RUN npm ci && npm cache clean --force
 COPY . .
-
-# Build the application
 RUN npm run build --workspace=@promptforge/api
 
 # Production image
 FROM base AS runner
-WORKDIR /app
+RUN addgroup --system --gid 1001 nodejs \
+  && adduser --system --uid 1001 apiuser
 
-# Create non-root user
-RUN addgroup --system --gid 1001 nodejs
-RUN adduser --system --uid 1001 apiuser
-
-# Copy built application
 COPY --from=builder /app/apps/api/dist ./dist
-COPY --from=builder /app/apps/api/package*.json ./
-COPY --from=deps /app/apps/api/node_modules ./node_modules
+COPY --from=builder /app/apps/api/package.json ./package.json
+COPY --from=deps /app/node_modules ./node_modules
 
-# Set ownership
 RUN chown -R apiuser:nodejs /app
 USER apiuser
 
-# Expose port
 EXPOSE 3001
 
-# Health check
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
   CMD node -e "require('http').get('http://127.0.0.1:3001/health', (r) => process.exit(r.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))"
 
-# Start the application
 CMD ["node", "dist/index.js"]
