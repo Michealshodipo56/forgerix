@@ -10,6 +10,8 @@ interface PerformanceMetric {
   timestamp: number;
 }
 
+export type { PerformanceMetric };
+
 interface PerformanceMonitorProps {
   onMetric?: (metric: PerformanceMetric) => void;
   showUI?: boolean;
@@ -146,22 +148,9 @@ export function PerformanceMonitor({ onMetric, showUI = false }: PerformanceMoni
 export function usePerformanceMonitor() {
   const [metrics, setMetrics] = useState<PerformanceMetric[]>([]);
 
-  const trackMetric = (name: string, value: number) => {
-    let rating: 'good' | 'needs-improvement' | 'poor' = 'good';
-    
-    // Simple thresholds - can be customized per metric
-    if (value > 3000) rating = 'poor';
-    else if (value > 1000) rating = 'needs-improvement';
-
-    const metric: PerformanceMetric = {
-      name,
-      value,
-      rating,
-      timestamp: Date.now()
-    };
-
+  const trackMetric = (metric: PerformanceMetric) => {
     setMetrics(prev => [...prev.slice(-9), metric]);
-    analytics.performanceMetric(name, Math.round(value));
+    analytics.performanceMetric(metric.name, Math.round(metric.value));
   };
 
   return { metrics, trackMetric };
