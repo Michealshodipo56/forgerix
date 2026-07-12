@@ -33,7 +33,12 @@
   margin: 0 auto;
 }
 
-/* Ambient background layer — static, paint-cheap */
+/*
+ * Ambient background layer — gently alive, but GPU-composited only
+ * (transform + opacity animations, no blur/background-position tricks) so
+ * scroll performance is untouched. Everything here sits behind .inner at
+ * z-index 0 with pointer-events: none.
+ */
 
 .ambient {
   position: absolute;
@@ -46,14 +51,25 @@
 
 .ambientMesh {
   position: absolute;
-  inset: 0;
+  inset: -6%;
   background:
     radial-gradient(circle at 28% 18%, rgba(91, 66, 243, 0.1), transparent 42%),
     radial-gradient(circle at 78% 55%, rgba(255, 255, 255, 0.28), transparent 38%);
+  animation: meshBreathe 42s ease-in-out infinite;
 }
 
+/* Faint blueprint grid — nods to "forging blueprints" without shouting */
 .ambientGrid {
-  display: none;
+  position: absolute;
+  inset: -64px;
+  background-image:
+    linear-gradient(rgba(91, 66, 243, 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(91, 66, 243, 0.07) 1px, transparent 1px);
+  background-size: 64px 64px;
+  -webkit-mask-image: radial-gradient(ellipse 65% 55% at 50% 25%, #000 0%, transparent 72%);
+  mask-image: radial-gradient(ellipse 65% 55% at 50% 25%, #000 0%, transparent 72%);
+  opacity: 0.6;
+  animation: gridDrift 60s linear infinite;
 }
 
 /* Soft orbs via gradient only — no filter:blur (that tanks scroll FPS) */
@@ -61,6 +77,7 @@
   position: absolute;
   border-radius: 50%;
   pointer-events: none;
+  will-change: transform;
 }
 
 .orbA {
@@ -69,6 +86,7 @@
   width: min(380px, 50vw);
   height: min(380px, 50vw);
   background: radial-gradient(circle, rgba(91, 66, 243, 0.16) 0%, transparent 68%);
+  animation: orbDriftA 26s ease-in-out infinite;
 }
 
 .orbB {
@@ -77,15 +95,47 @@
   width: min(320px, 42vw);
   height: min(320px, 42vw);
   background: radial-gradient(circle, rgba(255, 255, 255, 0.4) 0%, transparent 68%);
+  animation: orbDriftB 32s ease-in-out infinite;
 }
 
 .orbC {
-  display: none;
+  top: 78%;
+  left: 22%;
+  width: min(280px, 38vw);
+  height: min(280px, 38vw);
+  background: radial-gradient(circle, rgba(108, 92, 231, 0.14) 0%, transparent 70%);
+  animation: orbDriftC 38s ease-in-out infinite;
 }
 
-.spark,
-.sparkSm,
-.sparkMd,
+/* Very low-opacity film grain — adds texture without reading as "animated" */
+.ambientNoise {
+  position: absolute;
+  inset: -2%;
+  opacity: 0.025;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  animation: noiseShift 12s steps(8) infinite;
+}
+
+/* Tiny drifting sparks — same language as the hero's sparkles, far more sparse */
+.spark {
+  position: absolute;
+  font-size: 6px;
+  line-height: 1;
+  color: var(--purple);
+  opacity: 0.3;
+  pointer-events: none;
+  animation: sparkTwinkle 4s ease-in-out infinite alternate;
+}
+
+.sparkSm {
+  font-size: 5px;
+}
+
+.sparkMd {
+  font-size: 8px;
+  color: #fff;
+}
+
 .ambientScanline {
   display: none;
 }
@@ -262,6 +312,75 @@
   to {
     opacity: 1;
     transform: scale(1);
+  }
+}
+
+/* Ambient background motion — transform/opacity only, compositor-friendly */
+
+@keyframes meshBreathe {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(1.5%, -1%, 0) scale(1.03);
+  }
+}
+
+@keyframes gridDrift {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-64px, -64px, 0);
+  }
+}
+
+@keyframes orbDriftA {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(3%, 4%, 0) scale(1.08);
+  }
+}
+
+@keyframes orbDriftB {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-4%, -3%, 0) scale(1.05);
+  }
+}
+
+@keyframes orbDriftC {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.85;
+  }
+  50% {
+    transform: translate3d(2%, -4%, 0) scale(1.1);
+    opacity: 1;
+  }
+}
+
+@keyframes noiseShift {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-2%, -2%, 0);
+  }
+}
+
+@keyframes sparkTwinkle {
+  0% {
+    opacity: 0.12;
+    transform: scale(0.8);
+  }
+  100% {
+    opacity: 0.45;
+    transform: scale(1.2);
   }
 }
 
@@ -1810,6 +1929,8 @@
   }
 
   .ambientMesh,
+  .ambientGrid,
+  .ambientNoise,
   .ambientScanline,
   .orb,
   .spark,
