@@ -1,57 +1,54 @@
 "use client";
 
+import {
+  MessageSquareText,
+  ScanSearch,
+  Layers,
+  ShieldCheck,
+  Rocket,
+  Sparkles,
+} from "lucide-react";
+
 import styles from "./sections.module.css";
 
-const nodes = [
-  { cx: 48, cy: 52, active: false },
-  { cx: 148, cy: 118, active: false },
-  { cx: 248, cy: 68, active: true },
-  { cx: 348, cy: 138, active: false },
-  { cx: 392, cy: 58, active: false },
+const steps = [
+  { icon: MessageSquareText, label: "Describe" },
+  { icon: ScanSearch, label: "Analyze" },
+  { icon: Layers, label: "Generate", active: true },
+  { icon: ShieldCheck, label: "Validate" },
+  { icon: Rocket, label: "Ship" },
 ];
 
 export function WorkflowDiagram() {
   return (
-    <svg
-      className={styles.diagramSvg}
-      viewBox="0 0 440 200"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      aria-hidden
-    >
-      <path
-        d="M 48 52 L 148 118 L 248 68 L 348 138 L 392 58"
-        stroke="rgba(10,10,10,0.2)"
-        strokeWidth="1.5"
-        strokeDasharray="6 8"
-        strokeLinecap="round"
-        className={styles.workflowPath}
-      />
-      {nodes.map((node, i) => (
-        <g key={i}>
-          <circle
-            cx={node.cx}
-            cy={node.cy}
-            r={node.active ? 22 : 16}
-            fill={node.active ? "#0a0a0a" : "rgba(255,255,255,0.85)"}
-            stroke={node.active ? "#0a0a0a" : "rgba(10,10,10,0.12)"}
-            strokeWidth="1.5"
-          />
-          {node.active && (
-            <text
-              x={node.cx}
-              y={node.cy + 4}
-              textAnchor="middle"
-              fill="#fff"
-              fontSize="8"
-              fontFamily="var(--font-mono)"
-              letterSpacing="0.1em"
+    <div className={styles.workflowDiagram}>
+      <div className={styles.workflowRow}>
+        <span className={styles.workflowLine} aria-hidden />
+        {steps.map((step, i) => (
+          <div
+            key={step.label}
+            className={styles.workflowNode}
+            style={{ animationDelay: `${0.12 + i * 0.1}s` }}
+          >
+            <span
+              className={`${styles.workflowIcon} ${
+                step.active ? styles.workflowIconActive : ""
+              }`}
             >
-              AI
-            </text>
-          )}
-        </g>
-      ))}
-    </svg>
+              <step.icon size={18} strokeWidth={1.75} />
+              {step.active && (
+                <span className={styles.workflowPulse} aria-hidden />
+              )}
+            </span>
+            <span className={styles.workflowLabel}>{step.label}</span>
+          </div>
+        ))}
+      </div>
+
+      <span className={styles.workflowBadge}>
+        <Sparkles size={11} strokeWidth={2} />
+        AI-orchestrated
+      </span>
+    </div>
   );
 }

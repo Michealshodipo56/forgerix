@@ -8,11 +8,15 @@ export const landingTransition: Transition = {
   ease: landingEase,
 };
 
-/** Trigger slightly before section enters viewport to avoid blank flash */
+/**
+ * Trigger well before a section scrolls into view so content is already
+ * fully visible by the time the user reaches it — avoids the "blank while
+ * scrolling, then pop in block by block" feeling on fast scrolls.
+ */
 export const landingViewport = {
   once: true,
-  amount: 0.12,
-  margin: "0px 0px -40px 0px",
+  amount: 0,
+  margin: "0px 0px 240px 0px",
 } as const;
 
 export const revealVariants: Record<

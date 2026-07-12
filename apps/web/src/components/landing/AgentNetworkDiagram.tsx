@@ -1,88 +1,92 @@
 "use client";
 
+import {
+  Briefcase,
+  FileText,
+  Network,
+  Database,
+  LayoutPanelLeft,
+  Server,
+  Webhook,
+  ShieldCheck,
+  Gauge,
+  FlaskConical,
+  Workflow,
+} from "lucide-react";
+
 import styles from "./sections.module.css";
 
 const agents = [
-  { angle: 0 },
-  { angle: 33 },
-  { angle: 66 },
-  { angle: 99 },
-  { angle: 132 },
-  { angle: 165 },
-  { angle: 198 },
-  { angle: 231 },
-  { angle: 264 },
-  { angle: 297 },
-  { angle: 330 },
+  { icon: Briefcase, angle: 0 },
+  { icon: FileText, angle: 33 },
+  { icon: Network, angle: 66 },
+  { icon: Database, angle: 99 },
+  { icon: LayoutPanelLeft, angle: 132 },
+  { icon: Server, angle: 165 },
+  { icon: Webhook, angle: 198 },
+  { icon: ShieldCheck, angle: 231 },
+  { icon: Gauge, angle: 264 },
+  { icon: FlaskConical, angle: 297 },
+  { icon: Workflow, angle: 330 },
 ];
 
-const cx = 200;
-const cy = 200;
-const orbitR = 120;
+const orbitR = 42;
 
 function polar(angle: number, r: number) {
   const rad = (angle * Math.PI) / 180;
-  return { x: cx + r * Math.cos(rad - Math.PI / 2), y: cy + r * Math.sin(rad - Math.PI / 2) };
+  return {
+    x: 50 + r * Math.cos(rad - Math.PI / 2),
+    y: 50 + r * Math.sin(rad - Math.PI / 2),
+  };
 }
 
 export function AgentNetworkDiagram() {
   return (
-    <svg
-      className={styles.diagramSvg}
-      viewBox="0 0 400 400"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      aria-hidden
-    >
-      {agents.map((a, i) => {
-        const p = polar(a.angle, orbitR);
-        return (
-          <line
-            key={`line-${i}`}
-            x1={cx}
-            y1={cy}
-            x2={p.x}
-            y2={p.y}
-            stroke="rgba(10,10,10,0.1)"
-            strokeWidth="1"
-            strokeDasharray="4 6"
-          />
-        );
-      })}
-      <circle
-        cx={cx}
-        cy={cy}
-        r="44"
-        fill="#0a0a0a"
-        stroke="rgba(255,255,255,0.2)"
-        strokeWidth="1.5"
-      />
-      <text
-        x={cx}
-        y={cy + 5}
-        textAnchor="middle"
-        fill="#fff"
-        fontSize="11"
-        fontWeight="700"
-        fontFamily="var(--font-heading)"
-        letterSpacing="0.08em"
+    <div className={styles.networkDiagram}>
+      <svg
+        className={styles.networkLines}
+        viewBox="0 0 100 100"
+        preserveAspectRatio="none"
+        aria-hidden
       >
-        CORE
-      </text>
+        {agents.map((a, i) => {
+          const p = polar(a.angle, orbitR);
+          return (
+            <line
+              key={i}
+              x1={50}
+              y1={50}
+              x2={p.x}
+              y2={p.y}
+              className={styles.networkSpoke}
+              style={{ animationDelay: `${i * 0.05}s` }}
+            />
+          );
+        })}
+      </svg>
+
+      <div className={styles.networkHub}>
+        <span className={styles.networkHubPulse} aria-hidden />
+        <span className={styles.networkHubLabel}>CORE</span>
+        <span className={styles.networkHubSub}>11 agents</span>
+      </div>
+
       {agents.map((a, i) => {
         const p = polar(a.angle, orbitR);
         return (
-          <circle
-            key={`node-${i}`}
-            cx={p.x}
-            cy={p.y}
-            r="14"
-            fill="rgba(255,255,255,0.9)"
-            stroke="rgba(10,10,10,0.12)"
-            strokeWidth="1.5"
-          />
+          <div
+            key={i}
+            className={styles.networkNode}
+            style={{
+              left: `${p.x}%`,
+              top: `${p.y}%`,
+              animationDelay: `${0.1 + i * 0.05}s`,
+            }}
+          >
+            <a.icon size={15} strokeWidth={1.75} />
+          </div>
         );
       })}
-    </svg>
+    </div>
   );
 }
