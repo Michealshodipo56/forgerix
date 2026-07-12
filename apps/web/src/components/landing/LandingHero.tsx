@@ -76,24 +76,36 @@ export function LandingHero() {
     if (!container) return;
 
     const cards = container.querySelectorAll<HTMLElement>("[data-glass-card]");
+    const rafByCard = new WeakMap<HTMLElement, number>();
 
     const handlers = Array.from(cards).map((card) => {
       const onMove = (e: MouseEvent) => {
-        const rect = card.getBoundingClientRect();
-        const x = e.clientX - rect.left;
-        const y = e.clientY - rect.top;
-        const centerX = rect.width / 2;
-        const centerY = rect.height / 2;
-        const rotateX = ((y - centerY) / centerY) * -10;
-        const rotateY = ((x - centerX) / centerX) * 10;
-        card.style.transform = `perspective(600px) rotateX(${rotateX}deg) rotateY(${rotateY}deg)`;
+        const clientX = e.clientX;
+        const clientY = e.clientY;
+        const prev = rafByCard.get(card);
+        if (prev) cancelAnimationFrame(prev);
+        rafByCard.set(
+          card,
+          requestAnimationFrame(() => {
+            const rect = card.getBoundingClientRect();
+            const x = clientX - rect.left;
+            const y = clientY - rect.top;
+            const centerX = rect.width / 2;
+            const centerY = rect.height / 2;
+            const rotateX = ((y - centerY) / centerY) * -6;
+            const rotateY = ((x - centerX) / centerX) * 6;
+            card.style.transform = `perspective(600px) rotateX(${rotateX}deg) rotateY(${rotateY}deg)`;
+          }),
+        );
       };
 
       const onLeave = () => {
+        const prev = rafByCard.get(card);
+        if (prev) cancelAnimationFrame(prev);
         card.style.transform = "";
       };
 
-      card.addEventListener("mousemove", onMove);
+      card.addEventListener("mousemove", onMove, { passive: true });
       card.addEventListener("mouseleave", onLeave);
 
       return { card, onMove, onLeave };

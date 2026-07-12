@@ -3,8 +3,8 @@
 .shell {
   --s-bg: #d4ccf0;
   --s-bg-soft: #e2dcf5;
-  --s-surface: rgba(255, 255, 255, 0.38);
-  --s-surface-strong: rgba(255, 255, 255, 0.52);
+  --s-surface: rgba(255, 255, 255, 0.55);
+  --s-surface-strong: rgba(255, 255, 255, 0.72);
   --s-border: rgba(255, 255, 255, 0.58);
   --s-shadow: 0 24px 60px rgba(91, 66, 243, 0.12);
   --s-ease: cubic-bezier(0.22, 1, 0.36, 1);
@@ -23,14 +23,7 @@
 }
 
 .shell::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background-image: radial-gradient(rgba(255, 255, 255, 0.4) 1px, transparent 1px);
-  background-size: 32px 32px;
-  opacity: 0.22;
-  pointer-events: none;
-  mask-image: linear-gradient(180deg, transparent, #000 6%, #000 94%, transparent);
+  content: none;
 }
 
 .inner {
@@ -40,7 +33,7 @@
   margin: 0 auto;
 }
 
-/* Ambient background layer */
+/* Ambient background layer — static, paint-cheap */
 
 .ambient {
   position: absolute;
@@ -48,116 +41,53 @@
   overflow: hidden;
   pointer-events: none;
   z-index: 0;
+  contain: paint;
 }
 
 .ambientMesh {
   position: absolute;
-  inset: -30%;
+  inset: 0;
   background:
-    radial-gradient(circle at 30% 20%, rgba(91, 66, 243, 0.12), transparent 45%),
-    radial-gradient(circle at 70% 60%, rgba(255, 255, 255, 0.35), transparent 40%);
-  animation: meshDrift 28s ease-in-out infinite alternate;
+    radial-gradient(circle at 28% 18%, rgba(91, 66, 243, 0.1), transparent 42%),
+    radial-gradient(circle at 78% 55%, rgba(255, 255, 255, 0.28), transparent 38%);
 }
 
 .ambientGrid {
-  position: absolute;
-  inset: 0;
-  background-image:
-    linear-gradient(rgba(91, 66, 243, 0.04) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(91, 66, 243, 0.04) 1px, transparent 1px);
-  background-size: 64px 64px;
-  mask-image: linear-gradient(180deg, transparent, #000 15%, #000 85%, transparent);
-  opacity: 0.5;
+  display: none;
 }
 
-.ambientScanline {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    180deg,
-    transparent 0%,
-    rgba(255, 255, 255, 0.03) 48%,
-    transparent 52%
-  );
-  background-size: 100% 120px;
-  animation: scanDrift 12s linear infinite;
-  opacity: 0.35;
-}
-
+/* Soft orbs via gradient only — no filter:blur (that tanks scroll FPS) */
 .orb {
   position: absolute;
   border-radius: 50%;
-  filter: blur(60px);
-  will-change: transform;
+  pointer-events: none;
 }
 
 .orbA {
-  width: min(420px, 55vw);
-  height: min(420px, 55vw);
-  background: radial-gradient(circle, rgba(91, 66, 243, 0.2), transparent 70%);
-  animation: orbFloatA 22s ease-in-out infinite alternate;
+  top: 6%;
+  left: -6%;
+  width: min(380px, 50vw);
+  height: min(380px, 50vw);
+  background: radial-gradient(circle, rgba(91, 66, 243, 0.16) 0%, transparent 68%);
 }
 
 .orbB {
-  width: min(360px, 48vw);
-  height: min(360px, 48vw);
-  background: radial-gradient(circle, rgba(255, 255, 255, 0.45), transparent 70%);
-  animation: orbFloatB 26s ease-in-out infinite alternate;
+  top: 48%;
+  right: -8%;
+  width: min(320px, 42vw);
+  height: min(320px, 42vw);
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.4) 0%, transparent 68%);
 }
 
 .orbC {
-  width: min(280px, 40vw);
-  height: min(280px, 40vw);
-  background: radial-gradient(circle, rgba(108, 92, 231, 0.15), transparent 70%);
-  animation: orbFloatC 20s ease-in-out infinite alternate;
+  display: none;
 }
 
-.spark {
-  position: absolute;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.5);
-  box-shadow: 0 0 8px rgba(91, 66, 243, 0.25);
-  animation: sparkTwinkle 4s ease-in-out infinite;
-}
-
-.sparkSm {
-  width: 2px;
-  height: 2px;
-}
-
-.sparkMd {
-  width: 3px;
-  height: 3px;
-}
-
-@keyframes meshDrift {
-  0% { transform: translate3d(-2%, -1%, 0) scale(1); }
-  100% { transform: translate3d(3%, 2%, 0) scale(1.06); }
-}
-
-@keyframes scanDrift {
-  0% { background-position: 0 0; }
-  100% { background-position: 0 120px; }
-}
-
-@keyframes orbFloatA {
-  0% { transform: translate3d(0, 0, 0); }
-  100% { transform: translate3d(40px, 30px, 0); }
-}
-
-@keyframes orbFloatB {
-  0% { transform: translate3d(0, 0, 0); }
-  100% { transform: translate3d(-35px, -25px, 0); }
-}
-
-@keyframes orbFloatC {
-  0% { transform: translate3d(0, 0, 0); }
-  100% { transform: translate3d(20px, -40px, 0); }
-}
-
-@keyframes sparkTwinkle {
-  0%, 100% { opacity: 0.15; transform: scale(1); }
-  50% { opacity: 0.7; transform: scale(1.4); }
+.spark,
+.sparkSm,
+.sparkMd,
+.ambientScanline {
+  display: none;
 }
 
 .sectionIntro {
@@ -169,30 +99,27 @@
 
 .reveal {
   opacity: 0;
-  transform: translateY(28px);
-  filter: blur(6px);
+  transform: translateY(20px);
   transition:
-    opacity 0.9s var(--s-ease),
-    transform 0.9s var(--s-ease),
-    filter 0.9s var(--s-ease);
+    opacity 0.55s var(--s-ease),
+    transform 0.55s var(--s-ease);
 }
 
 .reveal[data-variant="left"] {
-  transform: translateX(-36px);
+  transform: translateX(-24px);
 }
 
 .reveal[data-variant="right"] {
-  transform: translateX(36px);
+  transform: translateX(24px);
 }
 
 .reveal[data-variant="scale"] {
-  transform: scale(0.96);
+  transform: scale(0.98);
 }
 
 .revealVisible {
   opacity: 1;
   transform: none !important;
-  filter: blur(0);
 }
 
 .revealGridChild {
@@ -205,6 +132,8 @@
   position: relative;
   padding: clamp(40px, 5vw, 72px) 0;
   scroll-margin-top: 32px;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 720px;
 }
 
 .section:not(:last-child)::after {
@@ -228,8 +157,7 @@
   width: min(480px, 60vw);
   height: min(480px, 50vh);
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(108, 92, 231, 0.18), transparent 70%);
-  filter: blur(40px);
+  background: radial-gradient(circle, rgba(108, 92, 231, 0.14) 0%, transparent 70%);
   pointer-events: none;
   z-index: 0;
 }
@@ -330,8 +258,6 @@
   padding: clamp(28px, 4vw, 48px);
   border-radius: 24px;
   background: var(--s-surface);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
   border: 1px solid var(--s-border);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.65),
@@ -407,8 +333,6 @@
   padding: 20px 18px 22px;
   border-radius: 16px;
   background: var(--s-surface);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
   border: 1px solid var(--s-border);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6);
   transition:
@@ -532,8 +456,6 @@
   min-height: 140px;
   border-radius: 16px;
   background: var(--s-surface);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
   border: 1px solid var(--s-border);
   transition:
     transform 0.45s var(--s-ease),
@@ -542,22 +464,11 @@
 }
 
 .agentCard::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    120deg,
-    transparent 30%,
-    rgba(255, 255, 255, 0.45) 50%,
-    transparent 70%
-  );
-  transform: translateX(-120%);
-  transition: transform 0.7s var(--s-ease);
-  pointer-events: none;
+  content: none;
 }
 
 .agentCard:hover::after {
-  transform: translateX(120%);
+  content: none;
 }
 
 .agentCardWide {
@@ -626,8 +537,6 @@
   padding: 32px 28px 36px;
   border-radius: 22px;
   background: var(--s-surface);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
   border: 1px solid var(--s-border);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65);
   transition: box-shadow 0.45s var(--s-ease), transform 0.45s var(--s-ease);
@@ -778,8 +687,6 @@
   padding: 28px 24px 32px;
   border-radius: 18px;
   background: var(--s-surface);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
   border: 1px solid var(--s-border);
   text-decoration: none;
   color: var(--black);
@@ -885,6 +792,8 @@
   display: flex;
   width: max-content;
   animation: marqueeScroll 38s linear infinite;
+  will-change: transform;
+  transform: translateZ(0);
 }
 
 .marquee:hover .marqueeTrack {
@@ -1073,20 +982,17 @@
   border-radius: 24px;
   overflow: hidden;
   background: var(--s-surface-strong);
-  backdrop-filter: blur(28px);
-  -webkit-backdrop-filter: blur(28px);
   border: 1px solid var(--s-border);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.7),
     0 32px 80px rgba(91, 66, 243, 0.14);
-  transition: transform 0.6s var(--s-ease), box-shadow 0.6s var(--s-ease);
+  transition: box-shadow 0.35s var(--s-ease);
 }
 
 .dashboardShell:hover {
-  transform: translateY(-4px);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.75),
-    0 40px 96px rgba(91, 66, 243, 0.18);
+    0 36px 88px rgba(91, 66, 243, 0.16);
 }
 
 .dashboardChrome {
@@ -1196,7 +1102,7 @@
   height: 100%;
   border-radius: inherit;
   background: linear-gradient(90deg, var(--purple), var(--purple-vibrant));
-  animation: usagePulse 3s ease-in-out infinite;
+  
 }
 
 @keyframes usagePulse {
@@ -1319,7 +1225,7 @@
   height: 120px;
   border-radius: 50%;
   border: 2px solid rgba(91, 66, 243, 0.25);
-  animation: genPulse 2s ease-out infinite;
+  display: none;
 }
 
 @keyframes genPulse {
@@ -1440,7 +1346,7 @@
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: #28c840;
-  animation: liveBlink 2s ease-in-out infinite;
+  
 }
 
 @keyframes liveBlink {
@@ -1469,7 +1375,7 @@
     transparent 60%
   );
   transform: translateX(-100%);
-  animation: previewShine 6s ease-in-out infinite;
+  display: none;
   pointer-events: none;
 }
 
@@ -1502,8 +1408,6 @@
 .faqItem {
   border-radius: 16px;
   background: var(--s-surface);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
   border: 1px solid var(--s-border);
   overflow: hidden;
   transition: border-color 0.35s ease, box-shadow 0.35s ease;

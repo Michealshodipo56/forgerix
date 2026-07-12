@@ -11,42 +11,49 @@ export function CustomCursor() {
     const cursor = cursorRef.current;
     if (!cursor) return;
 
+    // Skip custom cursor on touch / coarse pointers — saves work + avoids lag
+    if (window.matchMedia("(pointer: coarse)").matches) {
+      cursor.style.display = "none";
+      return;
+    }
+
+    let x = 0;
+    let y = 0;
+    let raf = 0;
+    let dirty = false;
+
+    const flush = () => {
+      cursor.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%)`;
+      raf = 0;
+      dirty = false;
+    };
+
     const onMove = (e: MouseEvent) => {
-      cursor.style.left = `${e.clientX}px`;
-      cursor.style.top = `${e.clientY}px`;
+      x = e.clientX;
+      y = e.clientY;
+      if (!dirty) {
+        dirty = true;
+        raf = requestAnimationFrame(flush);
+      }
     };
 
-    const interactiveSelector =
-      "a, button, [data-cursor-hover]";
+    const interactiveSelector = "a, button, [data-cursor-hover]";
 
-    const onEnter = () => {
-      cursor.style.width = "24px";
-      cursor.style.height = "24px";
-      cursor.style.background = "rgba(91, 66, 243, 0.08)";
-      cursor.style.borderColor = "#5B42F3";
-    };
+    const onEnter = () => cursor.classList.add(styles.cursorActive);
+    const onLeave = () => cursor.classList.remove(styles.cursorActive);
 
-    const onLeave = () => {
-      cursor.style.width = "10px";
-      cursor.style.height = "10px";
-      cursor.style.background = "transparent";
-      cursor.style.borderColor = "rgba(0,0,0,0.2)";
-    };
+    document.addEventListener("mousemove", onMove, { passive: true });
 
-    document.addEventListener("mousemove", onMove);
-
-    const bindInteractive = () => {
-      document.querySelectorAll(interactiveSelector).forEach((el) => {
-        el.addEventListener("mouseenter", onEnter);
-        el.addEventListener("mouseleave", onLeave);
-      });
-    };
-
-    bindInteractive();
+    const nodes = document.querySelectorAll(interactiveSelector);
+    nodes.forEach((el) => {
+      el.addEventListener("mouseenter", onEnter);
+      el.addEventListener("mouseleave", onLeave);
+    });
 
     return () => {
       document.removeEventListener("mousemove", onMove);
-      document.querySelectorAll(interactiveSelector).forEach((el) => {
+      cancelAnimationFrame(raf);
+      nodes.forEach((el) => {
         el.removeEventListener("mouseenter", onEnter);
         el.removeEventListener("mouseleave", onLeave);
       });
