@@ -15,7 +15,7 @@ export function HeroSpotlight() {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     if (window.matchMedia("(pointer: coarse)").matches) return;
 
-    const hero = el.closest(`.${styles.hero}`);
+    const hero = el.closest<HTMLElement>(`.${styles.hero}`);
     if (!hero) return;
 
     let raf = 0;

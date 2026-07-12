@@ -44,95 +44,96 @@ export function LandingDashboard() {
       <Reveal delay={80} variant="scale">
         <CardHover>
           <div className={styles.dashboardShell} data-cursor-hover>
-          <div className={styles.dashboardChrome}>
+            <div className={styles.dashboardChrome}>
             <div className={styles.dashboardDots}>
               <span /><span /><span />
             </div>
-            <span className={styles.dashboardUrl}>app.promptforge.io / projects</span>
-            <Link href="/register" className={styles.dashboardLaunch}>
-              Open app <ArrowUpRight size={14} />
-            </Link>
-          </div>
+              <span className={styles.dashboardUrl}>app.promptforge.io / projects</span>
+              <Link href="/register" className={styles.dashboardLaunch}>
+                Open app <ArrowUpRight size={14} />
+              </Link>
+            </div>
 
-          <div className={styles.dashboardBody}>
-            <aside className={styles.dashboardAside}>
-              <div className={styles.dashboardLogo}>
-                <Sparkles size={16} />
-                PromptForge
-              </div>
-              {[
-                { icon: LayoutDashboard, label: "Dashboard", active: true },
-                { icon: FolderKanban, label: "Projects" },
-                { icon: FileText, label: "Documents" },
-              ].map(({ icon: Icon, label, active }) => (
-                <div
-                  key={label}
-                  className={`${styles.dashboardNavItem} ${active ? styles.dashboardNavActive : ""}`}
-                >
-                  <Icon size={15} />
-                  {label}
+            <div className={styles.dashboardBody}>
+              <aside className={styles.dashboardAside}>
+                <div className={styles.dashboardLogo}>
+                  <Sparkles size={16} />
+                  PromptForge
                 </div>
-              ))}
-              <div className={styles.dashboardUsage}>
-                <span>Generation quota</span>
-                <div className={styles.dashboardUsageBar}>
-                  <div className={styles.dashboardUsageFill} />
-                </div>
-              </div>
-            </aside>
-
-            <div className={styles.dashboardMain}>
-              <div className={styles.dashboardTabs}>
-                {tabs.map((tab) => (
-                  <button
-                    key={tab}
-                    type="button"
-                    className={`${styles.dashboardTab} ${activeTab === tab ? styles.dashboardTabActive : ""}`}
-                    onClick={() => setActiveTab(tab)}
+                {[
+                  { icon: LayoutDashboard, label: "Dashboard", active: true },
+                  { icon: FolderKanban, label: "Projects" },
+                  { icon: FileText, label: "Documents" },
+                ].map(({ icon: Icon, label, active }) => (
+                  <div
+                    key={label}
+                    className={`${styles.dashboardNavItem} ${active ? styles.dashboardNavActive : ""}`}
                   >
-                    {tab}
-                  </button>
+                    <Icon size={15} />
+                    {label}
+                  </div>
                 ))}
-              </div>
+                <div className={styles.dashboardUsage}>
+                  <span>Generation quota</span>
+                  <div className={styles.dashboardUsageBar}>
+                    <div className={styles.dashboardUsageFill} />
+                  </div>
+                </div>
+              </aside>
 
-              {activeTab === "Overview" && (
-                <div className={styles.dashboardGrid}>
-                  {[
-                    { label: "Active projects", value: "12" },
-                    { label: "Documents", value: "84" },
-                    { label: "Agents run", value: "11" },
-                    { label: "Avg. time", value: "4.2m" },
-                  ].map((stat) => (
-                    <div key={stat.label} className={styles.dashboardStat}>
-                      <div className={styles.dashboardStatValue}>{stat.value}</div>
-                      <div className={styles.dashboardStatLabel}>{stat.label}</div>
-                    </div>
+              <div className={styles.dashboardMain}>
+                <div className={styles.dashboardTabs}>
+                  {tabs.map((tab) => (
+                    <button
+                      key={tab}
+                      type="button"
+                      className={`${styles.dashboardTab} ${activeTab === tab ? styles.dashboardTabActive : ""}`}
+                      onClick={() => setActiveTab(tab)}
+                    >
+                      {tab}
+                    </button>
                   ))}
                 </div>
-              )}
 
-              {activeTab === "Documents" && (
-                <div className={styles.dashboardTable}>
-                  {docRows.map((row) => (
-                    <div key={row.name} className={styles.dashboardRow}>
-                      <span>{row.name}</span>
-                      <span className={styles.dashboardRowStatus}>{row.status}</span>
-                      <div className={styles.dashboardRowBar}>
-                        <div style={{ width: `${row.progress}%` }} />
+                {activeTab === "Overview" && (
+                  <div className={styles.dashboardGrid}>
+                    {[
+                      { label: "Active projects", value: "12" },
+                      { label: "Documents", value: "84" },
+                      { label: "Agents run", value: "11" },
+                      { label: "Avg. time", value: "4.2m" },
+                    ].map((stat) => (
+                      <div key={stat.label} className={styles.dashboardStat}>
+                        <div className={styles.dashboardStatValue}>{stat.value}</div>
+                        <div className={styles.dashboardStatLabel}>{stat.label}</div>
                       </div>
-                    </div>
-                  ))}
-                </div>
-              )}
+                    ))}
+                  </div>
+                )}
 
-              {activeTab === "Generate" && (
-                <div className={styles.dashboardGenerate}>
-                  <div className={styles.dashboardGeneratePulse} />
-                  <CheckCircle2 size={28} className={styles.dashboardGenerateIcon} />
-                  <p>11 agents orchestrating your blueprint…</p>
-                  <span>PRD → Architecture → API → Cursor prompts</span>
-                </div>
-              )}
+                {activeTab === "Documents" && (
+                  <div className={styles.dashboardTable}>
+                    {docRows.map((row) => (
+                      <div key={row.name} className={styles.dashboardRow}>
+                        <span>{row.name}</span>
+                        <span className={styles.dashboardRowStatus}>{row.status}</span>
+                        <div className={styles.dashboardRowBar}>
+                          <div style={{ width: `${row.progress}%` }} />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {activeTab === "Generate" && (
+                  <div className={styles.dashboardGenerate}>
+                    <div className={styles.dashboardGeneratePulse} />
+                    <CheckCircle2 size={28} className={styles.dashboardGenerateIcon} />
+                    <p>11 agents orchestrating your blueprint…</p>
+                    <span>PRD → Architecture → API → Cursor prompts</span>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         </CardHover>

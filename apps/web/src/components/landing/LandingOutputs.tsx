@@ -97,13 +97,13 @@ export function LandingOutputs() {
         <Reveal variant="right" delay={100} className={styles.visual}>
           <CardHover max={2.5}>
             <div className={styles.previewPanel} data-cursor-hover>
-            <div className={styles.previewHeader}>
-              <current.icon size={18} />
-              <span>{current.title}</span>
-              <span className={styles.previewLive}>Live preview</span>
-            </div>
-            <pre className={styles.previewCode}>{current.preview}</pre>
-            <div className={styles.previewShine} />
+              <div className={styles.previewHeader}>
+                <current.icon size={18} />
+                <span>{current.title}</span>
+                <span className={styles.previewLive}>Live preview</span>
+              </div>
+              <pre className={styles.previewCode}>{current.preview}</pre>
+              <div className={styles.previewShine} />
             </div>
           </CardHover>
         </Reveal>

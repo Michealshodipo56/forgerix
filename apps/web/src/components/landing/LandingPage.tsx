@@ -52,34 +52,35 @@ export function LandingPage() {
         data-landing
         className={`${styles.page} ${inter.variable} ${spaceMono.variable} ${unbounded.variable}`}
       >
-      <CustomCursor />
-      <GlassRail />
-      <LandingLoader />
-      <ScrollProgress />
+        <CustomCursor />
+        <GlassRail />
+        <LandingLoader />
+        <ScrollProgress />
 
-      <div className={styles.frame}>
-        <LandingNavbar />
+        <div className={styles.frame}>
+          <LandingNavbar />
 
-        <main id="main-content">
-          <LandingHero />
-        </main>
+          <main id="main-content">
+            <LandingHero />
+          </main>
 
-        <LandingStats />
-      </div>
+          <LandingStats />
+        </div>
 
-      <div className={sectionStyles.shell}>
-        <SectionBackground />
-        <div className={sectionStyles.inner}>
-          <LandingMarquee />
-          <LandingDashboard />
-          <LandingProduct />
-          <LandingOutputs />
-          <LandingFeatures />
-          <LandingPricing />
-          <LandingFAQ />
-          <LandingDocs />
-          <LandingCTA />
-          <LandingFooter />
+        <div className={sectionStyles.shell}>
+          <SectionBackground />
+          <div className={sectionStyles.inner}>
+            <LandingMarquee />
+            <LandingDashboard />
+            <LandingProduct />
+            <LandingOutputs />
+            <LandingFeatures />
+            <LandingPricing />
+            <LandingFAQ />
+            <LandingDocs />
+            <LandingCTA />
+            <LandingFooter />
+          </div>
         </div>
       </div>
     </LazyMotion>
