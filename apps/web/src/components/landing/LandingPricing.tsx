@@ -3,7 +3,9 @@
 import { Check, Sparkles } from "lucide-react";
 import Link from "next/link";
 
+import { CardHover } from "./CardHover";
 import { Reveal } from "./Reveal";
+import { RevealItem, RevealStagger } from "./RevealStagger";
 import styles from "./sections.module.css";
 
 const plans = [
@@ -71,9 +73,9 @@ export function LandingPricing() {
         </p>
       </Reveal>
 
-      <div className={styles.pricingGrid}>
-        {plans.map((plan, i) => (
-          <Reveal key={plan.name} delay={i * 100} gridChild>
+      <RevealStagger className={styles.pricingGrid} stagger={0.08}>
+        {plans.map((plan) => {
+          const card = (
             <article
               className={`${styles.priceCard} ${
                 plan.featured ? styles.priceFeatured : ""
@@ -110,9 +112,15 @@ export function LandingPricing() {
                 {plan.cta}
               </Link>
             </article>
-          </Reveal>
-        ))}
-      </div>
+          );
+
+          return (
+            <RevealItem key={plan.name}>
+              {plan.featured ? <CardHover max={2.5}>{card}</CardHover> : card}
+            </RevealItem>
+          );
+        })}
+      </RevealStagger>
     </section>
   );
 }

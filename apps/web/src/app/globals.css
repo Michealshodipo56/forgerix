@@ -31,6 +31,16 @@ body {
   min-height: 100vh;
 }
 
+/* Landing page keeps its own lavender palette — not app dark theme */
+html:has([data-landing]) {
+  color-scheme: light;
+}
+
+html:has([data-landing]),
+html:has([data-landing]) body {
+  background-color: #d4ccf0;
+}
+
 /* =====================================================================
    BASE ELEMENT STYLES
    ===================================================================== */

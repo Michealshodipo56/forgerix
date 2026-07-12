@@ -4,6 +4,7 @@ import { useState } from "react";
 import { ChevronDown } from "lucide-react";
 
 import { Reveal } from "./Reveal";
+import { RevealItem, RevealStagger } from "./RevealStagger";
 import styles from "./sections.module.css";
 
 const faqs = [
@@ -42,9 +43,9 @@ export function LandingFAQ() {
         </h2>
       </Reveal>
 
-      <div className={styles.faqList}>
+      <RevealStagger className={styles.faqList} stagger={0.07}>
         {faqs.map((item, i) => (
-          <Reveal key={item.q} delay={i * 50} gridChild>
+          <RevealItem key={item.q}>
             <div
               className={`${styles.faqItem} ${open === i ? styles.faqItemOpen : ""}`}
               data-cursor-hover
@@ -62,9 +63,9 @@ export function LandingFAQ() {
                 <p>{item.a}</p>
               </div>
             </div>
-          </Reveal>
+          </RevealItem>
         ))}
-      </div>
+      </RevealStagger>
     </section>
   );
 }

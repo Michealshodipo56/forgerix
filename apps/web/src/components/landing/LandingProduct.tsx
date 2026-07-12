@@ -11,6 +11,7 @@ import {
 import Link from "next/link";
 
 import { Reveal } from "./Reveal";
+import { RevealItem, RevealStagger } from "./RevealStagger";
 import { WorkflowDiagram } from "./WorkflowDiagram";
 import styles from "./sections.module.css";
 
@@ -78,9 +79,9 @@ export function LandingProduct() {
         </Reveal>
       </div>
 
-      <div className={styles.stepsRow}>
-        {steps.map((step, i) => (
-          <Reveal key={step.n} delay={i * 70} gridChild>
+      <RevealStagger className={styles.stepsRow} stagger={0.07}>
+        {steps.map((step) => (
+          <RevealItem key={step.n}>
             <article className={styles.stepCard} data-cursor-hover>
               <span className={styles.stepNum}>{step.n}</span>
               <span className={styles.stepIcon}>
@@ -89,9 +90,9 @@ export function LandingProduct() {
               <h3 className={styles.stepTitle}>{step.title}</h3>
               <p className={styles.stepDesc}>{step.desc}</p>
             </article>
-          </Reveal>
+          </RevealItem>
         ))}
-      </div>
+      </RevealStagger>
 
       <Reveal delay={120}>
         <div className={styles.metrics}>

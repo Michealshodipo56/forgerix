@@ -10,6 +10,7 @@ import {
   FileDown,
 } from "lucide-react";
 
+import { CardHover } from "./CardHover";
 import { Reveal } from "./Reveal";
 import styles from "./sections.module.css";
 
@@ -94,7 +95,8 @@ export function LandingOutputs() {
         </Reveal>
 
         <Reveal variant="right" delay={100} className={styles.visual}>
-          <div className={styles.previewPanel} data-cursor-hover>
+          <CardHover max={2.5}>
+            <div className={styles.previewPanel} data-cursor-hover>
             <div className={styles.previewHeader}>
               <current.icon size={18} />
               <span>{current.title}</span>
@@ -102,7 +104,8 @@ export function LandingOutputs() {
             </div>
             <pre className={styles.previewCode}>{current.preview}</pre>
             <div className={styles.previewShine} />
-          </div>
+            </div>
+          </CardHover>
         </Reveal>
       </div>
     </section>

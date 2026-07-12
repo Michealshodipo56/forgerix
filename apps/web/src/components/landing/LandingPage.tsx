@@ -1,6 +1,7 @@
 "use client";
 
 import { Inter, Space_Mono, Unbounded } from "next/font/google";
+import { LazyMotion, domAnimation } from "framer-motion";
 
 import { CustomCursor } from "./CustomCursor";
 import { GlassRail } from "./GlassRail";
@@ -46,9 +47,11 @@ const unbounded = Unbounded({
 
 export function LandingPage() {
   return (
-    <div
-      className={`${styles.page} ${inter.variable} ${spaceMono.variable} ${unbounded.variable}`}
-    >
+    <LazyMotion features={domAnimation} strict>
+      <div
+        data-landing
+        className={`${styles.page} ${inter.variable} ${spaceMono.variable} ${unbounded.variable}`}
+      >
       <CustomCursor />
       <GlassRail />
       <LandingLoader />
@@ -79,6 +82,6 @@ export function LandingPage() {
           <LandingFooter />
         </div>
       </div>
-    </div>
+    </LazyMotion>
   );
 }

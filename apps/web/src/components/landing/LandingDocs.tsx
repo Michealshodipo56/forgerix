@@ -12,6 +12,7 @@ import {
 import Link from "next/link";
 
 import { Reveal } from "./Reveal";
+import { RevealItem, RevealStagger } from "./RevealStagger";
 import styles from "./sections.module.css";
 
 const resources = [
@@ -70,9 +71,9 @@ export function LandingDocs() {
         </p>
       </Reveal>
 
-      <div className={styles.docsGrid}>
-        {resources.map((res, i) => (
-          <Reveal key={res.title} delay={(i % 3) * 80} gridChild>
+      <RevealStagger className={styles.docsGrid} stagger={0.07}>
+        {resources.map((res) => (
+          <RevealItem key={res.title}>
             <Link href="/register" className={styles.docCard} data-cursor-hover>
               <div className={styles.docTop}>
                 <span className={styles.docIcon}>
@@ -86,9 +87,9 @@ export function LandingDocs() {
                 <ArrowUpRight size={16} />
               </span>
             </Link>
-          </Reveal>
+          </RevealItem>
         ))}
-      </div>
+      </RevealStagger>
     </section>
   );
 }

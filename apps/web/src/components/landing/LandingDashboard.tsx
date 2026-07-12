@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 
+import { CardHover } from "./CardHover";
 import { Reveal } from "./Reveal";
 import styles from "./sections.module.css";
 
@@ -41,7 +42,8 @@ export function LandingDashboard() {
       </Reveal>
 
       <Reveal delay={80} variant="scale">
-        <div className={styles.dashboardShell} data-cursor-hover>
+        <CardHover>
+          <div className={styles.dashboardShell} data-cursor-hover>
           <div className={styles.dashboardChrome}>
             <div className={styles.dashboardDots}>
               <span /><span /><span />
@@ -133,7 +135,7 @@ export function LandingDashboard() {
               )}
             </div>
           </div>
-        </div>
+        </CardHover>
       </Reveal>
     </section>
   );

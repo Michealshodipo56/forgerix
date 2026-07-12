@@ -16,6 +16,7 @@ import {
 
 import { AgentNetworkDiagram } from "./AgentNetworkDiagram";
 import { Reveal } from "./Reveal";
+import { RevealItem, RevealStagger } from "./RevealStagger";
 import styles from "./sections.module.css";
 
 const agents = [
@@ -99,11 +100,14 @@ export function LandingFeatures() {
         </Reveal>
       </div>
 
-      <div className={styles.agentGrid}>
-        {agents.map((agent, i) => (
-          <Reveal key={agent.title} delay={(i % 4) * 60} gridChild>
+      <RevealStagger className={styles.agentGrid} stagger={0.06}>
+        {agents.map((agent) => (
+          <RevealItem
+            key={agent.title}
+            className={agent.wide ? styles.agentCardWide : undefined}
+          >
             <article
-              className={`${styles.agentCard} ${agent.wide ? styles.agentCardWide : ""}`}
+              className={styles.agentCard}
               data-cursor-hover
             >
               <span className={styles.agentIcon}>
@@ -112,9 +116,9 @@ export function LandingFeatures() {
               <h3 className={styles.agentTitle}>{agent.title}</h3>
               <p className={styles.agentDesc}>{agent.desc}</p>
             </article>
-          </Reveal>
+          </RevealItem>
         ))}
-      </div>
+      </RevealStagger>
     </section>
   );
 }

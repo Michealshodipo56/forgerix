@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import styles from "./landing.module.css";
+import { HeroSpotlight } from "./HeroSpotlight";
 
 const floatingCards = [
   {
@@ -165,6 +166,7 @@ export function LandingHero() {
       </div>
 
       <div className={styles.heroRight} ref={rightRef}>
+        <HeroSpotlight />
         <div className={styles.techCoords}>
           <div>✦ 11 AGENTS</div>
           <div>✦ 10+ DOCS</div>

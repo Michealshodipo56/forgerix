@@ -1,18 +1,21 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { m, useReducedMotion, type HTMLMotionProps } from "framer-motion";
+import type { ReactNode } from "react";
 
-import styles from "./sections.module.css";
+import {
+  landingTransition,
+  landingViewport,
+  revealVariants,
+} from "./motion/landingMotion";
 
-type RevealVariant = "up" | "left" | "right" | "scale" | "fade";
+type RevealVariant = keyof typeof revealVariants;
 
-interface RevealProps {
+interface RevealProps extends Omit<HTMLMotionProps<"div">, "children"> {
   children: ReactNode;
   delay?: number;
   variant?: RevealVariant;
   className?: string;
-  /** Keeps parent CSS grid intact when wrapping grid children */
-  gridChild?: boolean;
 }
 
 export function Reveal({
@@ -20,37 +23,25 @@ export function Reveal({
   delay = 0,
   variant = "up",
   className = "",
-  gridChild = false,
+  ...rest
 }: RevealProps) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [visible, setVisible] = useState(false);
+  const reduced = useReducedMotion();
 
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry?.isIntersecting) {
-          setVisible(true);
-          observer.disconnect();
-        }
-      },
-      { threshold: 0.12, rootMargin: "0px 0px -5% 0px" },
-    );
-
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
+  if (reduced) {
+    return <div className={className}>{children}</div>;
+  }
 
   return (
-    <div
-      ref={ref}
-      data-variant={variant}
-      className={`${styles.reveal} ${visible ? styles.revealVisible : ""} ${gridChild ? styles.revealGridChild : ""} ${className}`}
-      style={{ transitionDelay: `${delay}ms` }}
+    <m.div
+      className={className}
+      initial="hidden"
+      whileInView="visible"
+      viewport={landingViewport}
+      variants={revealVariants[variant]}
+      transition={{ ...landingTransition, delay: delay / 1000 }}
+      {...rest}
     >
       {children}
-    </div>
+    </m.div>
   );
 }
