@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 
 import styles from "./sections.module.css";
+import { useInViewReady } from "./useInViewReady";
 
 const agents = [
   { icon: Briefcase, angle: 0 },
@@ -41,8 +42,13 @@ function polar(angle: number, r: number) {
 }
 
 export function AgentNetworkDiagram() {
+  const { ref, ready } = useInViewReady<HTMLDivElement>();
+
   return (
-    <div className={styles.networkDiagram}>
+    <div
+      ref={ref}
+      className={`${styles.networkDiagram} ${ready ? styles.diagramReady : ""}`}
+    >
       <svg
         className={styles.networkLines}
         viewBox="0 0 100 100"

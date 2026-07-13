@@ -160,7 +160,7 @@ export function LandingHero() {
             <span className={styles.btnStar}>✦</span> START FREE
           </Link>
           <Link href="/login" className={styles.btnSecondary}>
-            SIGN IN <span className={styles.btnSecondaryArrow}>&nearr;</span>
+            SIGN IN <span className={styles.btnSecondaryArrow}>↗</span>
           </Link>
         </div>
       </div>

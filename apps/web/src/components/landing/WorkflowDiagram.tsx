@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 
 import styles from "./sections.module.css";
+import { useInViewReady } from "./useInViewReady";
 
 const steps = [
   { icon: MessageSquareText, label: "Describe" },
@@ -20,8 +21,13 @@ const steps = [
 ];
 
 export function WorkflowDiagram() {
+  const { ref, ready } = useInViewReady<HTMLDivElement>();
+
   return (
-    <div className={styles.workflowDiagram}>
+    <div
+      ref={ref}
+      className={`${styles.workflowDiagram} ${ready ? styles.diagramReady : ""}`}
+    >
       <div className={styles.workflowRow}>
         <span className={styles.workflowLine} aria-hidden />
         {steps.map((step, i) => (

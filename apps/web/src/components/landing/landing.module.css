@@ -401,6 +401,111 @@
   height: 1.5px;
   background: var(--black);
   border-radius: 1px;
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+}
+
+.hamburgerActive span:nth-child(1) {
+  transform: translateY(5px) rotate(45deg);
+}
+
+.hamburgerActive span:nth-child(2) {
+  opacity: 0;
+}
+
+.hamburgerActive span:nth-child(3) {
+  transform: translateY(-5px) rotate(-45deg);
+}
+
+.mobileMenu {
+  position: absolute;
+  top: calc(100% + 12px);
+  right: 0;
+  width: min(320px, calc(100vw - 8vw));
+  z-index: 95;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 24px 24px 26px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.7);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid var(--glass-border);
+  box-shadow: 0 24px 60px rgba(16, 16, 24, 0.16);
+  opacity: 0;
+  transform: translateY(-8px) scale(0.98);
+  transform-origin: top right;
+  pointer-events: none;
+  transition: opacity 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.mobileMenuOpen {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+}
+
+.mobileMenuLinks {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  list-style: none;
+}
+
+.mobileMenuLinks a {
+  display: block;
+  padding: 10px 4px;
+  font-family: var(--font-body);
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--black);
+  text-decoration: none;
+  border-bottom: 1px solid rgba(10, 10, 10, 0.06);
+  transition: color 0.15s ease;
+}
+
+.mobileMenuLinks li:last-child a {
+  border-bottom: none;
+}
+
+.mobileMenuLinks a:hover {
+  color: var(--purple);
+}
+
+.mobileMenuActions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mobileMenuActions .btnPill {
+  justify-content: center;
+  width: 100%;
+}
+
+.mobileMenuSignIn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.7rem 1.8rem;
+  border-radius: 9999px;
+  background: transparent;
+  border: 1px solid rgba(10, 10, 10, 0.16);
+  color: var(--black);
+  font-family: var(--font-body);
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  text-decoration: none;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.mobileMenuSignIn:hover {
+  border-color: var(--purple);
+  color: var(--purple);
 }
 
 .hero {

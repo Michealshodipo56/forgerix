@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import {
   LayoutDashboard,
   FolderKanban,
@@ -10,8 +9,10 @@ import {
   ArrowUpRight,
 } from "lucide-react";
 import Link from "next/link";
+import { useState } from "react";
 
 import { CardHover } from "./CardHover";
+import { Counter } from "./Counter";
 import { Reveal } from "./Reveal";
 import styles from "./sections.module.css";
 
@@ -104,7 +105,9 @@ export function LandingDashboard() {
                       { label: "Avg. time", value: "4.2m" },
                     ].map((stat) => (
                       <div key={stat.label} className={styles.dashboardStat}>
-                        <div className={styles.dashboardStatValue}>{stat.value}</div>
+                        <div className={styles.dashboardStatValue}>
+                          <Counter value={stat.value} />
+                        </div>
                         <div className={styles.dashboardStatLabel}>{stat.label}</div>
                       </div>
                     ))}

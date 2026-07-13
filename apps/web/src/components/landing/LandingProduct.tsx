@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 
+import { Counter } from "./Counter";
 import { Reveal } from "./Reveal";
 import { RevealItem, RevealStagger } from "./RevealStagger";
 import { WorkflowDiagram } from "./WorkflowDiagram";
@@ -98,7 +99,9 @@ export function LandingProduct() {
         <div className={styles.metrics}>
           {metrics.map((m) => (
             <div key={m.label}>
-              <div className={styles.metricValue}>{m.value}</div>
+              <div className={styles.metricValue}>
+                <Counter value={m.value} />
+              </div>
               <div className={styles.metricLabel}>{m.label}</div>
             </div>
           ))}

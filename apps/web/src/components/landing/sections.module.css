@@ -72,6 +72,16 @@
   animation: gridDrift 60s linear infinite;
 }
 
+/* Scroll-linked parallax wrapper — orb keeps its own local drift keyframe,
+   this outer layer gets an independent scroll-driven offset so the two
+   transforms don't fight over the same element. */
+.orbParallax {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+
 /* Soft orbs via gradient only — no filter:blur (that tanks scroll FPS) */
 .orb {
   position: absolute;
@@ -138,6 +148,27 @@
 
 .ambientScanline {
   display: none;
+}
+
+/* Viewport-sized particle field — kept to viewport height (not page height)
+   so the canvas backing store stays small; a scroll-driven transform keeps
+   it visually pinned within the shell as the user scrolls, similar to
+   position: sticky but immune to ancestor overflow/contain quirks. */
+.particleLayer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100vh;
+  z-index: 1;
+  pointer-events: none;
+  contain: layout paint;
+}
+
+.particleCanvas {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 .sectionIntro {
@@ -431,6 +462,11 @@
   align-items: center;
   gap: 10px;
   animation: nodePop 0.55s var(--s-ease) backwards;
+  animation-play-state: paused;
+}
+
+.diagramReady .workflowNode {
+  animation-play-state: running;
 }
 
 .workflowIcon {
@@ -487,6 +523,11 @@
   white-space: nowrap;
   animation: nodePop 0.5s var(--s-ease) backwards;
   animation-delay: 0.7s;
+  animation-play-state: paused;
+}
+
+.diagramReady .workflowBadge {
+  animation-play-state: running;
 }
 
 /* Agent network diagram (features section) */
@@ -513,6 +554,11 @@
   stroke-dasharray: 3 5;
   opacity: 0;
   animation: spokeFade 0.5s var(--s-ease) forwards;
+  animation-play-state: paused;
+}
+
+.diagramReady .networkSpoke {
+  animation-play-state: running;
 }
 
 @keyframes spokeFade {
@@ -578,7 +624,12 @@
   color: var(--purple);
   z-index: 1;
   animation: nodePop 0.5s var(--s-ease) backwards;
+  animation-play-state: paused;
   box-shadow: 0 6px 16px rgba(91, 66, 243, 0.1);
+}
+
+.diagramReady .networkNode {
+  animation-play-state: running;
 }
 
 /* Workflow steps row */
@@ -1940,5 +1991,13 @@
   .previewLive,
   .agentCard::after {
     animation: none !important;
+  }
+
+  .orbParallax {
+    transform: none !important;
+  }
+
+  .particleLayer {
+    display: none;
   }
 }
