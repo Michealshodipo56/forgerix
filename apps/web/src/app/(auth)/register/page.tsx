@@ -3,17 +3,12 @@
 import Link from "next/link";
 import React, { useState } from "react";
 
-import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-  CardContent,
-} from "@/components/data-display/Card";
 import { Input } from "@/components/forms/Input";
 import { Button } from "@/components/foundation/Button";
 import { useAuth } from "@/lib/auth";
 
+import { AuthPasswordInput } from "../AuthPasswordInput";
+import { AuthSocialButtons } from "../AuthSocialButtons";
 import styles from "../login/page.module.css";
 
 export default function RegisterPage() {
@@ -27,7 +22,7 @@ export default function RegisterPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     clearError();
-    
+
     if (formData.password.length < 8) {
       return; // Let browser validation handle this
     }
@@ -40,7 +35,7 @@ export default function RegisterPage() {
   };
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setFormData(prev => ({
+    setFormData((prev) => ({
       ...prev,
       [e.target.name]: e.target.value,
     }));
@@ -49,71 +44,64 @@ export default function RegisterPage() {
   return (
     <>
       <Link href="/" className={styles.logo}>
+        <img src="/landing/logo.png" alt="" className={styles.logoMark} />
         PromptForge
       </Link>
-      <Card>
-        <CardHeader>
-          <CardTitle>Create an account</CardTitle>
-          <CardDescription>
-            Get started with the AI project generator
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form className={styles.form} onSubmit={handleSubmit}>
-            {error && (
-              <div className={styles.error}>
-                {error}
-              </div>
-            )}
 
-            <Input
-              label="Full name"
-              type="text"
-              name="name"
-              placeholder="John Doe"
-              value={formData.name}
-              onChange={handleChange}
-              required
-            />
-            <Input
-              label="Email address"
-              type="email"
-              name="email"
-              placeholder="name@example.com"
-              value={formData.email}
-              onChange={handleChange}
-              required
-            />
-            <Input
-              label="Password"
-              type="password"
-              name="password"
-              placeholder="Create a strong password"
-              value={formData.password}
-              onChange={handleChange}
-              minLength={8}
-              required
-              helperText="Must be at least 8 characters."
-            />
+      <div className={styles.body}>
+        <h1 className={styles.heading}>Create an account</h1>
+        <p className={styles.subheading}>
+          Get started with the AI project generator, free.
+        </p>
 
-            <Button
-              type="submit"
-              size="lg"
-              disabled={loading}
-              style={{ marginTop: "var(--spacing-2)" }}
-            >
+        <form className={styles.form} onSubmit={handleSubmit}>
+          {error && <div className={styles.error}>{error}</div>}
+
+          <Input
+            label="Full name"
+            type="text"
+            name="name"
+            placeholder="Full name"
+            value={formData.name}
+            onChange={handleChange}
+            required
+          />
+          <Input
+            label="Email address"
+            type="email"
+            name="email"
+            placeholder="Email"
+            value={formData.email}
+            onChange={handleChange}
+            required
+          />
+          <AuthPasswordInput
+            label="Password"
+            name="password"
+            placeholder="Password"
+            value={formData.password}
+            onChange={handleChange}
+            minLength={8}
+            required
+            helperText="Must be at least 8 characters."
+          />
+
+          <div className={styles.submitRow}>
+            <Button type="submit" className={styles.primaryBtn} disabled={loading}>
               {loading ? "Creating account..." : "Create account"}
             </Button>
-          </form>
-
-          <div className={styles.footer}>
-            Already have an account?{" "}
-            <Link href="/login" className={styles.link}>
-              Sign in
-            </Link>
           </div>
-        </CardContent>
-      </Card>
+        </form>
+
+        <AuthSocialButtons />
+
+        <div className={styles.footer}>
+          Already have an account?{" "}
+          <Link href="/login" className={styles.link}>
+            Sign in
+          </Link>
+        </div>
+      </div>
     </>
   );
 }

@@ -1,16 +1,53 @@
+"use client";
+
+import { usePathname } from "next/navigation";
 import React from "react";
 
 import styles from "./layout.module.css";
+
+const CAPTIONS: Record<string, string> = {
+  "/login": "Welcome back — your blueprints are exactly where you left them.",
+  "/register": "Turn your next idea into a shipped product blueprint.",
+  "/forgot-password": "Security first. We'll get you back in safely.",
+  "/reset-password": "Almost there. Choose a new password to finish up.",
+};
+
+const DEFAULT_CAPTION = "Plan, design, and ship — powered by AI agents.";
 
 export default function AuthLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const pathname = usePathname();
+  const caption = CAPTIONS[pathname ?? ""] ?? DEFAULT_CAPTION;
+
   return (
-    <div className={styles.container}>
-      <div className={styles.decorativeBlob} />
-      <div className={styles.cardWrapper}>{children}</div>
+    <div className={styles.shell}>
+      <div className={styles.card}>
+        <div className={styles.left}>{children}</div>
+
+        <aside className={styles.right} aria-hidden="true">
+          <div className={styles.illustration}>
+            <span className={styles.illustrationBadge}>✦ AI-powered planning</span>
+
+            <div className={styles.illustrationCaption}>
+              <p>{caption}</p>
+              <div className={styles.illustrationControls}>
+                <div className={styles.dots}>
+                  <span className={styles.dot} />
+                  <span className={`${styles.dot} ${styles.dotActive}`} />
+                  <span className={styles.dot} />
+                </div>
+                <div className={styles.arrows}>
+                  <span className={styles.arrowBtn}>←</span>
+                  <span className={styles.arrowBtn}>→</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </aside>
+      </div>
     </div>
   );
 }

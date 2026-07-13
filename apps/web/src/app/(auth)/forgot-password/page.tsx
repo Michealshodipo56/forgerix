@@ -3,13 +3,6 @@
 import Link from "next/link";
 import React, { useState } from "react";
 
-import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-  CardContent,
-} from "@/components/data-display/Card";
 import { Input } from "@/components/forms/Input";
 import { Button } from "@/components/foundation/Button";
 
@@ -21,60 +14,58 @@ export default function ForgotPasswordPage() {
   return (
     <>
       <Link href="/" className={styles.logo}>
+        <img src="/landing/logo.png" alt="" className={styles.logoMark} />
         PromptForge
       </Link>
-      <Card>
-        <CardHeader>
-          <CardTitle>Reset your password</CardTitle>
-          <CardDescription>
-            {submitted
-              ? "Check your email for a reset link."
-              : "Enter your email address and we'll send you a link to reset your password."}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {!submitted ? (
-            <form
-              className={styles.form}
-              onSubmit={(e) => {
-                e.preventDefault();
-                setSubmitted(true);
-              }}
-            >
-              <Input
-                label="Email address"
-                type="email"
-                placeholder="name@example.com"
-                required
-              />
 
-              <Button
-                type="submit"
-                size="lg"
-                style={{ marginTop: "var(--spacing-2)" }}
-              >
+      <div className={styles.body}>
+        <h1 className={styles.heading}>Reset your password</h1>
+        <p className={styles.subheading}>
+          {submitted
+            ? "Check your email for a reset link."
+            : "Enter your email address and we'll send you a link to reset your password."}
+        </p>
+
+        {!submitted ? (
+          <form
+            className={styles.form}
+            onSubmit={(e) => {
+              e.preventDefault();
+              setSubmitted(true);
+            }}
+          >
+            <Input
+              label="Email address"
+              type="email"
+              placeholder="Email"
+              required
+            />
+
+            <div className={styles.submitRow}>
+              <Button type="submit" className={styles.primaryBtn}>
                 Send reset link
               </Button>
-            </form>
-          ) : (
+            </div>
+          </form>
+        ) : (
+          <div className={styles.submitRow}>
             <Button
+              type="button"
               variant="outline"
-              size="lg"
-              className="w-full mt-4"
               onClick={() => setSubmitted(false)}
             >
               Try another email
             </Button>
-          )}
-
-          <div className={styles.footer}>
-            Remember your password?{" "}
-            <Link href="/login" className={styles.link}>
-              Back to sign in
-            </Link>
           </div>
-        </CardContent>
-      </Card>
+        )}
+
+        <div className={styles.footer}>
+          Remember your password?{" "}
+          <Link href="/login" className={styles.link}>
+            Back to sign in
+          </Link>
+        </div>
+      </div>
     </>
   );
 }

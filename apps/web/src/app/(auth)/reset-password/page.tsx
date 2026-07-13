@@ -3,56 +3,44 @@
 import Link from "next/link";
 import React from "react";
 
-import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-  CardContent,
-} from "@/components/data-display/Card";
-import { Input } from "@/components/forms/Input";
 import { Button } from "@/components/foundation/Button";
 
+import { AuthPasswordInput } from "../AuthPasswordInput";
 import styles from "../login/page.module.css";
 
 export default function ResetPasswordPage() {
   return (
     <>
       <Link href="/" className={styles.logo}>
+        <img src="/landing/logo.png" alt="" className={styles.logoMark} />
         PromptForge
       </Link>
-      <Card>
-        <CardHeader>
-          <CardTitle>Set new password</CardTitle>
-          <CardDescription>
-            Please enter your new password below
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form className={styles.form} onSubmit={(e) => e.preventDefault()}>
-            <Input
-              label="New Password"
-              type="password"
-              placeholder="Enter new password"
-              required
-            />
-            <Input
-              label="Confirm Password"
-              type="password"
-              placeholder="Confirm new password"
-              required
-            />
 
-            <Button
-              type="submit"
-              size="lg"
-              style={{ marginTop: "var(--spacing-2)" }}
-            >
+      <div className={styles.body}>
+        <h1 className={styles.heading}>Set a new password</h1>
+        <p className={styles.subheading}>
+          Please enter your new password below.
+        </p>
+
+        <form className={styles.form} onSubmit={(e) => e.preventDefault()}>
+          <AuthPasswordInput
+            label="New password"
+            placeholder="New password"
+            required
+          />
+          <AuthPasswordInput
+            label="Confirm password"
+            placeholder="Confirm password"
+            required
+          />
+
+          <div className={styles.submitRow}>
+            <Button type="submit" className={styles.primaryBtn}>
               Update password
             </Button>
-          </form>
-        </CardContent>
-      </Card>
+          </div>
+        </form>
+      </div>
     </>
   );
 }
