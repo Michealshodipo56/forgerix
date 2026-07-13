@@ -1,13 +1,30 @@
 .shell {
+  /* Landing design-system palette (see components/landing/landing.module.css)
+     kept fixed here — like the landing page, auth is a light lavender/glass
+     surface regardless of the app's dark-mode setting. */
+  --auth-black: #0a0a0a;
+  --auth-white: #ffffff;
+  --auth-purple: #5b42f3;
+  --auth-purple-vibrant: #6c5ce7;
+  --auth-lavender: #e5e0ff;
+  --auth-muted: #8e8e93;
+  --auth-glass-border: rgba(255, 255, 255, 0.55);
+  --auth-glass-border-soft: rgba(10, 10, 10, 0.1);
+  --auth-font-heading: var(--auth-unbounded), sans-serif;
+  --auth-font-body: var(--auth-inter), sans-serif;
+  --auth-font-mono: var(--auth-space-mono), monospace;
+
   min-height: 100vh;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: var(--spacing-6);
+  font-family: var(--auth-font-body);
+  color: var(--auth-black);
   background:
-    radial-gradient(ellipse 55% 45% at 12% 15%, hsla(224, 76%, 55%, 0.1), transparent 60%),
-    radial-gradient(ellipse 55% 45% at 88% 85%, hsla(262, 70%, 65%, 0.12), transparent 60%),
-    var(--bg-base);
+    radial-gradient(ellipse 60% 45% at 12% 12%, rgba(91, 66, 243, 0.18), transparent 60%),
+    radial-gradient(ellipse 55% 45% at 88% 88%, rgba(108, 92, 231, 0.18), transparent 60%),
+    linear-gradient(180deg, #d4ccf0 0%, #ddd6f2 45%, #e5e0ff 100%);
 }
 
 .card {
@@ -17,10 +34,12 @@
   min-height: 680px;
   display: grid;
   grid-template-columns: 1fr 1fr;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
+  background: rgba(255, 255, 255, 0.62);
+  backdrop-filter: blur(30px);
+  -webkit-backdrop-filter: blur(30px);
+  border: 1px solid var(--auth-glass-border);
   border-radius: 28px;
-  box-shadow: var(--shadow-xl);
+  box-shadow: 0 32px 80px rgba(91, 66, 243, 0.2);
   overflow: hidden;
 }
 
@@ -44,13 +63,13 @@
   background-image:
     linear-gradient(
       180deg,
-      hsla(255, 45%, 12%, 0) 40%,
-      hsla(255, 45%, 10%, 0.82) 100%
+      hsla(252, 60%, 14%, 0) 40%,
+      hsla(252, 55%, 11%, 0.84) 100%
     ),
     url("/landing/realbackground.png");
   background-size: cover;
   background-position: 76% 18%;
-  background-color: #cfc6ef;
+  background-color: var(--auth-lavender);
 }
 
 .illustrationBadge {
@@ -61,15 +80,17 @@
   align-items: center;
   gap: 6px;
   padding: 8px 14px;
-  border-radius: var(--radius-full);
+  border-radius: 9999px;
   background: hsla(0, 0%, 100%, 0.16);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   border: 1px solid hsla(0, 0%, 100%, 0.28);
   color: #fff;
-  font-size: var(--text-xs);
-  font-weight: 600;
-  letter-spacing: 0.02em;
+  font-family: var(--auth-font-body);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
 }
 
 .illustrationCaption {
@@ -81,9 +102,9 @@
 }
 
 .illustrationCaption p {
-  font-family: var(--font-display);
+  font-family: var(--auth-font-heading);
   font-size: var(--text-xl);
-  font-weight: 600;
+  font-weight: 700;
   line-height: var(--leading-snug);
   letter-spacing: -0.01em;
   margin-bottom: var(--spacing-5);
