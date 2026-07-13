@@ -7,7 +7,7 @@
   font-weight: 700;
   color: var(--auth-black);
   text-decoration: none;
-  margin-bottom: clamp(2rem, 8vh, 3.5rem);
+  margin-bottom: clamp(1.25rem, 3vh, 2rem);
 }
 
 .logoMark {
@@ -39,13 +39,13 @@
 .subheading {
   color: var(--auth-muted);
   font-size: var(--text-sm);
-  margin-bottom: var(--spacing-8);
+  margin-bottom: var(--spacing-5);
 }
 
 .form {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-4);
+  gap: var(--spacing-3);
 }
 
 /* Element-selector overrides beat the shared Input/.label & .input single-class
@@ -64,7 +64,7 @@
 }
 
 .form input {
-  height: 48px;
+  height: 44px;
   padding: 0 var(--spacing-4);
   border-radius: var(--radius-xl);
   border: 1px solid var(--auth-glass-border-soft);
@@ -97,7 +97,7 @@
   position: absolute;
   top: 0;
   right: var(--spacing-1);
-  height: 48px;
+  height: 44px;
   width: 40px;
   display: inline-flex;
   align-items: center;
@@ -137,7 +137,7 @@
 }
 
 .submitRow {
-  margin-top: var(--spacing-2);
+  margin-top: var(--spacing-1);
 }
 
 /* Baseline covers the outline-variant "try again" buttons too — these two
@@ -146,7 +146,7 @@
    without needing !important. */
 .submitRow > button {
   width: 100%;
-  height: 50px;
+  height: 46px;
   border-radius: 9999px;
   font-family: var(--auth-font-body);
   font-weight: 600;
@@ -186,7 +186,7 @@
   display: flex;
   align-items: center;
   gap: var(--spacing-3);
-  margin: var(--spacing-6) 0;
+  margin: var(--spacing-4) 0;
   color: var(--auth-muted);
   font-size: var(--text-xs);
 }
@@ -206,7 +206,7 @@
 
 .socialBtn {
   flex: 1;
-  height: 46px;
+  height: 42px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -227,7 +227,7 @@
   text-align: center;
   color: var(--auth-muted);
   font-size: var(--text-sm);
-  margin-top: var(--spacing-8);
+  margin-top: var(--spacing-4);
 }
 
 .link {

@@ -48,6 +48,7 @@ export default function AuthLayout({
 
   return (
     <div
+      data-auth
       className={`${styles.shell} ${inter.variable} ${spaceMono.variable} ${unbounded.variable}`}
     >
       <div className={styles.card}>
