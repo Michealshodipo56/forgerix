@@ -1,6 +1,22 @@
 /** @type {import('next').NextConfig} */
 const { withSentryConfig } = require("@sentry/nextjs");
 
+/** Allow browser fetch/WebSocket calls to the Fastify API (separate origin). */
+function getApiConnectOrigins() {
+  const origins = new Set(["http://localhost:3001"]);
+
+  const apiUrl = process.env.NEXT_PUBLIC_API_URL;
+  if (apiUrl) {
+    try {
+      origins.add(new URL(apiUrl).origin);
+    } catch {
+      // ignore malformed env
+    }
+  }
+
+  return [...origins].join(" ");
+}
+
 const nextConfig = {
   reactStrictMode: true,
   transpilePackages: ["@promptforge/shared"],
@@ -102,7 +118,7 @@ const nextConfig = {
               "style-src 'self' 'unsafe-inline'",
               "img-src 'self' data: blob: https:",
               "font-src 'self'",
-              "connect-src 'self' https://api.stripe.com https://*.ingest.sentry.io https://www.google-analytics.com https://www.googletagmanager.com",
+              `connect-src 'self' ${getApiConnectOrigins()} https://api.stripe.com https://*.ingest.sentry.io https://www.google-analytics.com https://www.googletagmanager.com`,
               "frame-src https://js.stripe.com https://hooks.stripe.com",
               "object-src 'none'",
               "base-uri 'self'",

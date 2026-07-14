@@ -12,7 +12,7 @@ import { AuthSocialButtons } from "../AuthSocialButtons";
 import styles from "../login/page.module.css";
 
 export default function RegisterPage() {
-  const { register, loading, error, clearError } = useAuth();
+  const { register, submitting, error, clearError } = useAuth();
   const [formData, setFormData] = useState({
     name: "",
     email: "",
@@ -87,8 +87,8 @@ export default function RegisterPage() {
           />
 
           <div className={styles.submitRow}>
-            <Button type="submit" className={styles.primaryBtn} disabled={loading}>
-              {loading ? "Creating account..." : "Create account"}
+            <Button type="submit" className={styles.primaryBtn} disabled={submitting}>
+              {submitting ? "Creating account..." : "Create account"}
             </Button>
           </div>
         </form>

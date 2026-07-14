@@ -27,17 +27,24 @@ export async function apiCall<T>(
 ): Promise<T> {
   const token = getAuthToken();
 
-  const response = await fetch(`${API_BASE}${endpoint}`, {
-    ...options,
-    credentials: "include",
-    headers: {
-      ...(options.body instanceof FormData
-        ? {}
-        : { "Content-Type": "application/json" }),
-      ...(token && { Authorization: `Bearer ${token}` }),
-      ...options.headers,
-    },
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE}${endpoint}`, {
+      ...options,
+      credentials: "include",
+      headers: {
+        ...(options.body instanceof FormData
+          ? {}
+          : { "Content-Type": "application/json" }),
+        ...(token && { Authorization: `Bearer ${token}` }),
+        ...options.headers,
+      },
+    });
+  } catch {
+    throw new Error(
+      "Could not reach the API server. Make sure the backend is running and NEXT_PUBLIC_API_URL is set correctly.",
+    );
+  }
 
   if (!response.ok) {
     const error = (await response.json().catch(() => ({}))) as {

@@ -98,7 +98,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const contextValue = {
     ...authState,
     user,
-    loading: authState.loading || loading,
+    submitting: loading,
+    loading: authState.loading,
     error: error || authState.error,
     login,
     register,

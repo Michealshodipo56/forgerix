@@ -22,6 +22,8 @@ export interface AuthState {
 }
 
 export interface AuthContextType extends AuthState {
+  /** True while a login/register/logout action is in flight. */
+  submitting: boolean;
   login: (email: string, password: string) => Promise<void>;
   register: (email: string, password: string, name: string) => Promise<void>;
   logout: () => Promise<void>;
