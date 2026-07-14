@@ -29,7 +29,7 @@ interface HealthCheck {
 
 const healthRoutes: FastifyPluginAsync = async (fastify) => {
   // Basic health check
-  fastify.get('/health', async (_request, reply) => {
+  await fastify.get('/health', async (_request, reply) => {
     const healthCheck: HealthCheck = {
       status: 'healthy',
       timestamp: new Date().toISOString(),
@@ -95,7 +95,7 @@ const healthRoutes: FastifyPluginAsync = async (fastify) => {
   });
 
   // Detailed metrics endpoint
-  fastify.get('/metrics', async (_request, reply) => {
+  await fastify.get('/metrics', async (_request, reply) => {
     const metrics = {
       timestamp: new Date().toISOString(),
       system: {
@@ -117,7 +117,7 @@ const healthRoutes: FastifyPluginAsync = async (fastify) => {
   });
 
   // Ready check for container orchestration
-  fastify.get('/ready', async (_request, reply) => {
+  await fastify.get('/ready', async (_request, reply) => {
     try {
       // Check critical dependencies
       await db.execute(sql`SELECT 1`);
@@ -137,7 +137,7 @@ const healthRoutes: FastifyPluginAsync = async (fastify) => {
   });
 
   // Liveness check for container orchestration
-  fastify.get('/alive', async (_request, reply) => {
+  await fastify.get('/alive', async (_request, reply) => {
     return reply.status(200).send({ 
       status: 'alive',
       timestamp: new Date().toISOString(),

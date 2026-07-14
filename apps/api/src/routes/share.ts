@@ -37,7 +37,7 @@ export default async function shareRoutes(server: FastifyInstance) {
    * Create share link (authenticated)
    * POST /api/v1/projects/:projectId/share
    */
-  server.post(
+  await server.post(
     "/projects/:projectId/share",
     {
       preValidation: [authenticate],
@@ -83,7 +83,7 @@ export default async function shareRoutes(server: FastifyInstance) {
    * Get project share links (authenticated, owner only)
    * GET /api/v1/projects/:projectId/share
    */
-  server.get(
+  await server.get(
     "/projects/:projectId/share",
     {
       preValidation: [authenticate],
@@ -113,7 +113,7 @@ export default async function shareRoutes(server: FastifyInstance) {
    * Update share link (authenticated, owner only)
    * PATCH /api/v1/share/:linkId
    */
-  server.patch(
+  await server.patch(
     "/share/:linkId",
     {
       preValidation: [authenticate],
@@ -156,7 +156,7 @@ export default async function shareRoutes(server: FastifyInstance) {
    * Delete share link (authenticated, owner only)
    * DELETE /api/v1/share/:linkId
    */
-  server.delete(
+  await server.delete(
     "/share/:linkId",
     {
       preValidation: [authenticate],
@@ -186,7 +186,7 @@ export default async function shareRoutes(server: FastifyInstance) {
    * Get share link analytics (authenticated, owner only)
    * GET /api/v1/share/:linkId/analytics
    */
-  server.get(
+  await server.get(
     "/share/:linkId/analytics",
     {
       preValidation: [authenticate],
@@ -218,7 +218,7 @@ export default async function shareRoutes(server: FastifyInstance) {
    * Get public share link info (no auth required)
    * GET /api/v1/public/share/:shareToken/info
    */
-  server.get(
+  await server.get(
     "/public/share/:shareToken/info",
     async (request: FastifyRequest, reply: FastifyReply) => {
       try {
@@ -244,7 +244,7 @@ export default async function shareRoutes(server: FastifyInstance) {
    * Access shared project (no auth required)
    * POST /api/v1/public/share/:shareToken/access
    */
-  server.post(
+  await server.post(
     "/public/share/:shareToken/access",
     async (request: FastifyRequest, reply: FastifyReply) => {
       try {
@@ -290,7 +290,7 @@ export default async function shareRoutes(server: FastifyInstance) {
    * Get shared project data (no auth required, but needs valid access)
    * GET /api/v1/public/share/:shareToken/project
    */
-  server.get(
+  await server.get(
     "/public/share/:shareToken/project",
     async (request: FastifyRequest, reply: FastifyReply) => {
       try {

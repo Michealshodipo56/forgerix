@@ -37,7 +37,7 @@ async function getCurrentSessionId(
 }
 
 export default async function profileRoutes(server: FastifyInstance) {
-  server.get("/avatars/:filename", async (request, reply) => {
+  await server.get("/avatars/:filename", async (request, reply) => {
     const { filename } = request.params as { filename: string };
     const filePath = profileService.getAvatarPath(filename);
 
@@ -60,7 +60,7 @@ export default async function profileRoutes(server: FastifyInstance) {
     }
   });
 
-  server.get("/auth/profile", async (request, reply) => {
+  await server.get("/auth/profile", async (request, reply) => {
     try {
       const userId = await requireAuth(request);
       const profile = await profileService.getProfile(userId);
@@ -71,7 +71,7 @@ export default async function profileRoutes(server: FastifyInstance) {
     }
   });
 
-  server.patch("/auth/profile", async (request, reply) => {
+  await server.patch("/auth/profile", async (request, reply) => {
     try {
       const userId = await requireAuth(request);
       const data = updateProfileSchema.parse(request.body);
@@ -84,7 +84,7 @@ export default async function profileRoutes(server: FastifyInstance) {
     }
   });
 
-  server.post("/auth/change-password", async (request, reply) => {
+  await server.post("/auth/change-password", async (request, reply) => {
     try {
       const userId = await requireAuth(request);
       const { currentPassword, newPassword } = changePasswordSchema.parse(
@@ -99,7 +99,7 @@ export default async function profileRoutes(server: FastifyInstance) {
     }
   });
 
-  server.post("/auth/avatar", async (request, reply) => {
+  await server.post("/auth/avatar", async (request, reply) => {
     try {
       const userId = await requireAuth(request);
       const file = await request.file();
@@ -123,7 +123,7 @@ export default async function profileRoutes(server: FastifyInstance) {
     }
   });
 
-  server.delete("/auth/avatar", async (request, reply) => {
+  await server.delete("/auth/avatar", async (request, reply) => {
     try {
       const userId = await requireAuth(request);
       const profile = await profileService.deleteAvatar(userId);
@@ -135,7 +135,7 @@ export default async function profileRoutes(server: FastifyInstance) {
     }
   });
 
-  server.get("/auth/sessions", async (request, reply) => {
+  await server.get("/auth/sessions", async (request, reply) => {
     try {
       const userId = await requireAuth(request);
       const currentSessionId = await getCurrentSessionId(request, userId);
@@ -156,7 +156,7 @@ export default async function profileRoutes(server: FastifyInstance) {
     }
   });
 
-  server.delete("/auth/sessions/:sessionId", async (request, reply) => {
+  await server.delete("/auth/sessions/:sessionId", async (request, reply) => {
     try {
       const userId = await requireAuth(request);
       const { sessionId } = request.params as { sessionId: string };
@@ -179,7 +179,7 @@ export default async function profileRoutes(server: FastifyInstance) {
     }
   });
 
-  server.delete("/auth/sessions", async (request, reply) => {
+  await server.delete("/auth/sessions", async (request, reply) => {
     try {
       const userId = await requireAuth(request);
       const currentSessionId = await getCurrentSessionId(request, userId);

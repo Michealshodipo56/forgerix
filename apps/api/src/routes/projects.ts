@@ -18,7 +18,7 @@ const createProjectSchema = z.object({
 
 const updateProjectSchema = createProjectSchema.partial();
 
-export default function projectRoutes(server: FastifyInstance) {
+export default async function projectRoutes(server: FastifyInstance) {
   // Add authentication hook for all project routes
   server.addHook("preValidation", async (request, reply) => {
     try {
@@ -28,7 +28,7 @@ export default function projectRoutes(server: FastifyInstance) {
     }
   });
 
-  server.get("/projects", async (request, reply) => {
+  await server.get("/projects", async (request, reply) => {
     try {
       const user = request.user as { sub: string };
 
@@ -45,7 +45,7 @@ export default function projectRoutes(server: FastifyInstance) {
     }
   });
 
-  server.post("/projects", async (request, reply) => {
+  await server.post("/projects", async (request, reply) => {
     try {
       const user = request.user as { sub: string };
       const data = createProjectSchema.parse(request.body);
@@ -69,7 +69,7 @@ export default function projectRoutes(server: FastifyInstance) {
     }
   });
 
-  server.get("/projects/:id", async (request, reply) => {
+  await server.get("/projects/:id", async (request, reply) => {
     try {
       const user = request.user as { sub: string };
       const { id } = request.params as { id: string };
@@ -95,7 +95,7 @@ export default function projectRoutes(server: FastifyInstance) {
     }
   });
 
-  server.patch("/projects/:id", async (request, reply) => {
+  await server.patch("/projects/:id", async (request, reply) => {
     try {
       const user = request.user as { sub: string };
       const { id } = request.params as { id: string };
@@ -131,7 +131,7 @@ export default function projectRoutes(server: FastifyInstance) {
     }
   });
 
-  server.delete("/projects/:id", async (request, reply) => {
+  await server.delete("/projects/:id", async (request, reply) => {
     try {
       const user = request.user as { sub: string };
       const { id } = request.params as { id: string };

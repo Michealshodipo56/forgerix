@@ -6,7 +6,7 @@ export default async function documentRoutes(server: FastifyInstance) {
    * Get all documents for a project
    * GET /api/v1/projects/:projectId/documents
    */
-  server.get(
+  await server.get(
     "/projects/:projectId/documents",
     async (request: FastifyRequest, reply: FastifyReply) => {
       try {
@@ -32,7 +32,7 @@ export default async function documentRoutes(server: FastifyInstance) {
    * Get a specific document
    * GET /api/v1/documents/:documentId
    */
-  server.get(
+  await server.get(
     "/documents/:documentId",
     async (request: FastifyRequest, reply: FastifyReply) => {
       try {
@@ -65,7 +65,7 @@ export default async function documentRoutes(server: FastifyInstance) {
    * Get latest document of a specific type for a project
    * GET /api/v1/projects/:projectId/documents/:documentType/latest
    */
-  server.get(
+  await server.get(
     "/projects/:projectId/documents/:documentType/latest",
     async (request: FastifyRequest, reply: FastifyReply) => {
       try {
@@ -101,7 +101,7 @@ export default async function documentRoutes(server: FastifyInstance) {
    * Update a document's content (user edit)
    * PATCH /api/v1/documents/:documentId
    */
-  server.patch(
+  await server.patch(
     "/documents/:documentId",
     async (request: FastifyRequest, reply: FastifyReply) => {
       try {
@@ -148,7 +148,7 @@ export default async function documentRoutes(server: FastifyInstance) {
    * Get version history for a document type
    * GET /api/v1/projects/:projectId/documents/:documentType/history
    */
-  server.get(
+  await server.get(
     "/projects/:projectId/documents/:documentType/history",
     async (request: FastifyRequest, reply: FastifyReply) => {
       try {
@@ -177,7 +177,7 @@ export default async function documentRoutes(server: FastifyInstance) {
    * Restore a specific document version
    * POST /api/v1/documents/:documentId/restore
    */
-  server.post(
+  await server.post(
     "/documents/:documentId/restore",
     async (request: FastifyRequest, reply: FastifyReply) => {
       try {

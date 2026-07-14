@@ -82,7 +82,7 @@ export default async function settingsRoutes(server: FastifyInstance) {
    * Get user settings
    * GET /api/v1/settings
    */
-  server.get(
+  await server.get(
     "/settings",
     async (request: FastifyRequest, reply: FastifyReply) => {
       try {
@@ -107,7 +107,7 @@ export default async function settingsRoutes(server: FastifyInstance) {
    * Update user settings
    * PATCH /api/v1/settings
    */
-  server.patch(
+  await server.patch(
     "/settings",
     async (request: FastifyRequest, reply: FastifyReply) => {
       try {
@@ -142,7 +142,7 @@ export default async function settingsRoutes(server: FastifyInstance) {
    * Reset user settings to defaults
    * POST /api/v1/settings/reset
    */
-  server.post(
+  await server.post(
     "/settings/reset",
     async (request: FastifyRequest, reply: FastifyReply) => {
       try {
@@ -167,7 +167,7 @@ export default async function settingsRoutes(server: FastifyInstance) {
    * Export user settings
    * GET /api/v1/settings/export
    */
-  server.get(
+  await server.get(
     "/settings/export",
     async (request: FastifyRequest, reply: FastifyReply) => {
       try {
@@ -193,7 +193,7 @@ export default async function settingsRoutes(server: FastifyInstance) {
    * Import user settings
    * POST /api/v1/settings/import
    */
-  server.post(
+  await server.post(
     "/settings/import",
     async (request: FastifyRequest, reply: FastifyReply) => {
       try {
@@ -222,7 +222,7 @@ export default async function settingsRoutes(server: FastifyInstance) {
    * Get user AI providers
    * GET /api/v1/settings/ai-providers
    */
-  server.get(
+  await server.get(
     "/settings/ai-providers",
     async (request: FastifyRequest, reply: FastifyReply) => {
       try {
@@ -247,7 +247,7 @@ export default async function settingsRoutes(server: FastifyInstance) {
    * Create AI provider
    * POST /api/v1/settings/ai-providers
    */
-  server.post(
+  await server.post(
     "/settings/ai-providers",
     async (request: FastifyRequest, reply: FastifyReply) => {
       try {
@@ -282,7 +282,7 @@ export default async function settingsRoutes(server: FastifyInstance) {
    * Update AI provider
    * PATCH /api/v1/settings/ai-providers/:providerId
    */
-  server.patch(
+  await server.patch(
     "/settings/ai-providers/:providerId",
     async (request: FastifyRequest, reply: FastifyReply) => {
       try {
@@ -318,7 +318,7 @@ export default async function settingsRoutes(server: FastifyInstance) {
    * Delete AI provider
    * DELETE /api/v1/settings/ai-providers/:providerId
    */
-  server.delete(
+  await server.delete(
     "/settings/ai-providers/:providerId",
     async (request: FastifyRequest, reply: FastifyReply) => {
       try {
@@ -345,7 +345,7 @@ export default async function settingsRoutes(server: FastifyInstance) {
    * Test AI provider connection
    * POST /api/v1/settings/ai-providers/:providerId/test
    */
-  server.post(
+  await server.post(
     "/settings/ai-providers/:providerId/test",
     async (request: FastifyRequest, reply: FastifyReply) => {
       try {
@@ -374,7 +374,7 @@ export default async function settingsRoutes(server: FastifyInstance) {
    * Get model preferences
    * GET /api/v1/settings/model-preferences
    */
-  server.get(
+  await server.get(
     "/settings/model-preferences",
     async (request: FastifyRequest, reply: FastifyReply) => {
       try {
@@ -399,7 +399,7 @@ export default async function settingsRoutes(server: FastifyInstance) {
    * Update model preference for agent type
    * PATCH /api/v1/settings/model-preferences/:agentType
    */
-  server.patch(
+  await server.patch(
     "/settings/model-preferences/:agentType",
     async (request: FastifyRequest, reply: FastifyReply) => {
       try {
@@ -439,7 +439,7 @@ export default async function settingsRoutes(server: FastifyInstance) {
    * Reset model preferences
    * POST /api/v1/settings/model-preferences/reset
    */
-  server.post(
+  await server.post(
     "/settings/model-preferences/reset",
     async (request: FastifyRequest, reply: FastifyReply) => {
       try {

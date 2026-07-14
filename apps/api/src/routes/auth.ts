@@ -33,8 +33,8 @@ function clientIp(request: { ip: string; headers: Record<string, unknown> }) {
   return request.ip;
 }
 
-export default function authRoutes(server: FastifyInstance) {
-  server.post("/auth/register", async (request, reply) => {
+export default async function authRoutes(server: FastifyInstance) {
+  await server.post("/auth/register", async (request, reply) => {
     try {
       const data = registerSchema.parse(request.body);
 
@@ -65,7 +65,7 @@ export default function authRoutes(server: FastifyInstance) {
     }
   });
 
-  server.post("/auth/login", async (request, reply) => {
+  await server.post("/auth/login", async (request, reply) => {
     try {
       const { email, password } = loginSchema.parse(request.body);
 
@@ -132,7 +132,7 @@ export default function authRoutes(server: FastifyInstance) {
     }
   });
 
-  server.post("/auth/refresh", async (request, reply) => {
+  await server.post("/auth/refresh", async (request, reply) => {
     try {
       const originRefreshToken = request.cookies.refreshToken;
       if (!originRefreshToken) {
@@ -187,7 +187,7 @@ export default function authRoutes(server: FastifyInstance) {
     }
   });
 
-  server.post("/auth/logout", async (request, reply) => {
+  await server.post("/auth/logout", async (request, reply) => {
     const refreshToken = request.cookies.refreshToken;
     if (refreshToken) {
       try {
@@ -209,7 +209,7 @@ export default function authRoutes(server: FastifyInstance) {
     return reply.send({ success: true });
   });
 
-  server.get("/auth/me", async (request, reply) => {
+  await server.get("/auth/me", async (request, reply) => {
     try {
       await request.jwtVerify();
       const decoded = request.user as { sub: string };

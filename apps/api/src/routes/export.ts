@@ -33,7 +33,7 @@ export default async function exportRoutes(server: FastifyInstance) {
    * Create export job
    * POST /api/v1/projects/:projectId/export
    */
-  server.post(
+  await server.post(
     "/projects/:projectId/export",
     async (request: FastifyRequest, reply: FastifyReply) => {
       try {
@@ -78,7 +78,7 @@ export default async function exportRoutes(server: FastifyInstance) {
    * Get export job status
    * GET /api/v1/exports/:jobId
    */
-  server.get(
+  await server.get(
     "/exports/:jobId",
     async (request: FastifyRequest, reply: FastifyReply) => {
       try {
@@ -105,7 +105,7 @@ export default async function exportRoutes(server: FastifyInstance) {
    * Download exported file
    * GET /api/v1/exports/:jobId/download
    */
-  server.get(
+  await server.get(
     "/exports/:jobId/download",
     async (request: FastifyRequest, reply: FastifyReply) => {
       try {
@@ -157,7 +157,7 @@ export default async function exportRoutes(server: FastifyInstance) {
    * Get user's export history
    * GET /api/v1/exports
    */
-  server.get(
+  await server.get(
     "/exports",
     async (request: FastifyRequest, reply: FastifyReply) => {
       try {

@@ -22,7 +22,7 @@ export default async function generationRoutes(server: FastifyInstance) {
    * Start a new generation pipeline
    * POST /api/v1/generation/start
    */
-  server.post("/generation/start", async (request: FastifyRequest, reply: FastifyReply) => {
+  await server.post("/generation/start", async (request: FastifyRequest, reply: FastifyReply) => {
     try {
       // TODO: Add authentication
       // const userId = request.user.id;
@@ -68,7 +68,7 @@ export default async function generationRoutes(server: FastifyInstance) {
    * Get generation job status
    * GET /api/v1/generation/:jobId/status
    */
-  server.get("/generation/:jobId/status", async (request: FastifyRequest, reply: FastifyReply) => {
+  await server.get("/generation/:jobId/status", async (request: FastifyRequest, reply: FastifyReply) => {
     try {
       const { jobId } = request.params as { jobId: string };
 
@@ -98,7 +98,7 @@ export default async function generationRoutes(server: FastifyInstance) {
    * Stream generation progress via Server-Sent Events (SSE)
    * GET /api/v1/generation/:jobId/progress
    */
-  server.get("/generation/:jobId/progress", async (request: FastifyRequest, reply: FastifyReply) => {
+  await server.get("/generation/:jobId/progress", async (request: FastifyRequest, reply: FastifyReply) => {
     try {
       const { jobId } = request.params as { jobId: string };
 
@@ -153,7 +153,7 @@ export default async function generationRoutes(server: FastifyInstance) {
    * Cancel a generation job
    * POST /api/v1/generation/:jobId/cancel
    */
-  server.post("/generation/:jobId/cancel", async (request: FastifyRequest, reply: FastifyReply) => {
+  await server.post("/generation/:jobId/cancel", async (request: FastifyRequest, reply: FastifyReply) => {
     try {
       const { jobId } = request.params as { jobId: string };
 
@@ -176,7 +176,7 @@ export default async function generationRoutes(server: FastifyInstance) {
    * Get execution logs for a job
    * GET /api/v1/generation/:jobId/logs
    */
-  server.get("/generation/:jobId/logs", async (request: FastifyRequest, reply: FastifyReply) => {
+  await server.get("/generation/:jobId/logs", async (request: FastifyRequest, reply: FastifyReply) => {
     try {
       const { jobId } = request.params as { jobId: string };
 
@@ -221,7 +221,7 @@ export default async function generationRoutes(server: FastifyInstance) {
    * Get all agents and their status for a job
    * GET /api/v1/generation/:jobId/agents
    */
-  server.get("/generation/:jobId/agents", async (request: FastifyRequest, reply: FastifyReply) => {
+  await server.get("/generation/:jobId/agents", async (request: FastifyRequest, reply: FastifyReply) => {
     try {
       const { jobId } = request.params as { jobId: string };
 

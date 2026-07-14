@@ -27,7 +27,7 @@ export default async function billingRoutes(server: FastifyInstance) {
    * Get subscription plans
    * GET /api/v1/billing/plans
    */
-  server.get(
+  await server.get(
     "/billing/plans",
     async (request: FastifyRequest, reply: FastifyReply) => {
       try {
@@ -51,7 +51,7 @@ export default async function billingRoutes(server: FastifyInstance) {
    * Get current subscription
    * GET /api/v1/billing/subscription
    */
-  server.get(
+  await server.get(
     "/billing/subscription",
     async (request: FastifyRequest, reply: FastifyReply) => {
       try {
@@ -76,7 +76,7 @@ export default async function billingRoutes(server: FastifyInstance) {
    * Create subscription
    * POST /api/v1/billing/subscription
    */
-  server.post(
+  await server.post(
     "/billing/subscription",
     async (request: FastifyRequest, reply: FastifyReply) => {
       try {
@@ -116,7 +116,7 @@ export default async function billingRoutes(server: FastifyInstance) {
    * Cancel subscription
    * DELETE /api/v1/billing/subscription
    */
-  server.delete(
+  await server.delete(
     "/billing/subscription",
     async (request: FastifyRequest, reply: FastifyReply) => {
       try {
@@ -146,7 +146,7 @@ export default async function billingRoutes(server: FastifyInstance) {
    * Get payment methods
    * GET /api/v1/billing/payment-methods
    */
-  server.get(
+  await server.get(
     "/billing/payment-methods",
     async (request: FastifyRequest, reply: FastifyReply) => {
       try {
@@ -171,7 +171,7 @@ export default async function billingRoutes(server: FastifyInstance) {
    * Add payment method
    * POST /api/v1/billing/payment-methods
    */
-  server.post(
+  await server.post(
     "/billing/payment-methods",
     async (request: FastifyRequest, reply: FastifyReply) => {
       try {
@@ -209,7 +209,7 @@ export default async function billingRoutes(server: FastifyInstance) {
    * Remove payment method
    * DELETE /api/v1/billing/payment-methods/:paymentMethodId
    */
-  server.delete(
+  await server.delete(
     "/billing/payment-methods/:paymentMethodId",
     async (request: FastifyRequest, reply: FastifyReply) => {
       try {
@@ -236,7 +236,7 @@ export default async function billingRoutes(server: FastifyInstance) {
    * Get usage information
    * GET /api/v1/billing/usage
    */
-  server.get(
+  await server.get(
     "/billing/usage",
     async (request: FastifyRequest, reply: FastifyReply) => {
       try {
@@ -267,7 +267,7 @@ export default async function billingRoutes(server: FastifyInstance) {
    * Create customer portal session
    * POST /api/v1/billing/portal
    */
-  server.post(
+  await server.post(
     "/billing/portal",
     async (request: FastifyRequest, reply: FastifyReply) => {
       try {
@@ -293,7 +293,7 @@ export default async function billingRoutes(server: FastifyInstance) {
    * Stripe webhooks
    * POST /api/v1/billing/webhook
    */
-  server.post(
+  await server.post(
     "/billing/webhook",
     {
       config: {
