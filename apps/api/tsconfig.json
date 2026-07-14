@@ -1,6 +1,8 @@
 {
   "extends": "@promptforge/tsconfig/node.json",
   "compilerOptions": {
+    "module": "CommonJS",
+    "moduleResolution": "node",
     "outDir": "./dist",
     "rootDir": "./src",
     "strict": false,
