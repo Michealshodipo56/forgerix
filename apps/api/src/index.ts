@@ -27,6 +27,7 @@ initSentry();
 
 const server = Fastify({
   logger: true,
+  pluginTimeout: 60000,
 });
 
 // Global error handler - catches all unhandled errors

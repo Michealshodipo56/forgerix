@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import {
   pgTable,
   uuid,
@@ -174,7 +175,7 @@ export const userUsage = pgTable("user_usage", {
   id: uuid("id").primaryKey().defaultRandom(),
   userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
   billingPeriod: varchar("billing_period", { length: 7 }).notNull(), // YYYY-MM
-  tokensUsed: bigint("tokens_used", { mode: "bigint" }).default(BigInt(0)),
+  tokensUsed: bigint("tokens_used", { mode: "bigint" }).default(sql`0`),
   generationsCount: integer("generations_count").default(0),
   projectsCount: integer("projects_count").default(0),
   apiCallsCount: integer("api_calls_count").default(0),
@@ -357,7 +358,7 @@ export const documents = pgTable("documents", {
 });
 
 // Sharing functionality tables
-export const shareAccessEnum = pgEnum("share_access", [
+export const shareAccessEnum = pgEnum("share_access_level", [
   "view",
   "comment",
   "edit"
