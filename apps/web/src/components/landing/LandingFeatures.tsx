@@ -12,6 +12,7 @@ import {
   Gauge,
   FlaskConical,
   Workflow,
+  ArrowUpRight,
 } from "lucide-react";
 
 import { AgentNetworkDiagram } from "./AgentNetworkDiagram";
@@ -24,7 +25,6 @@ const agents = [
     icon: Briefcase,
     title: "Business Analysis",
     desc: "Market insights, goals, and risk mapping before a line is written.",
-    wide: true,
   },
   { icon: FileText, title: "PRD", desc: "Feature scope and success metrics." },
   {
@@ -56,7 +56,6 @@ const agents = [
     icon: ShieldCheck,
     title: "Security Review",
     desc: "Threats, controls, and hardening across every surface.",
-    wide: true,
   },
   {
     icon: Gauge,
@@ -100,16 +99,22 @@ export function LandingFeatures() {
         </Reveal>
       </div>
 
+      <Reveal variant="up" className={styles.agentGridHead}>
+        <span className={styles.agentGridEyebrow}>
+          Specialized by design
+        </span>
+        <h2 className={styles.agentGridTitle}>
+          Eleven agents. <span className={styles.titleAccent}>One blueprint.</span>
+        </h2>
+      </Reveal>
+
       <RevealStagger className={styles.agentGrid} stagger={0.06}>
         {agents.map((agent) => (
-          <RevealItem
-            key={agent.title}
-            className={agent.wide ? styles.agentCardWide : undefined}
-          >
-            <article
-              className={styles.agentCard}
-              data-cursor-hover
-            >
+          <RevealItem key={agent.title}>
+            <article className={styles.agentCard} data-cursor-hover>
+              <span className={styles.agentCardArrow} aria-hidden>
+                <ArrowUpRight size={14} strokeWidth={2} />
+              </span>
               <span className={styles.agentIcon}>
                 <agent.icon size={20} strokeWidth={1.6} />
               </span>
