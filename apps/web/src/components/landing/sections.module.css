@@ -309,7 +309,7 @@
 
 .diagramPanel {
   position: relative;
-  padding: clamp(28px, 4vw, 48px);
+  padding: 0;
   border-radius: 24px;
   background: var(--s-surface);
   border: 1px solid var(--s-border);
@@ -318,21 +318,352 @@
     var(--s-shadow);
   min-height: 320px;
   display: flex;
-  align-items: center;
-  justify-content: center;
+  align-items: stretch;
+  justify-content: stretch;
   overflow: hidden;
 }
 
 .diagramPanel::before {
-  content: "";
+  content: none;
+}
+
+/* Diagram screen mock (workflow + agent panels) */
+
+.diagramScreen {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 360px;
+  border-radius: inherit;
+  overflow: hidden;
+  background: rgba(10, 10, 10, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.diagramChrome {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+  background: rgba(255, 255, 255, 0.04);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.diagramDots {
+  display: flex;
+  gap: 6px;
+}
+
+.diagramDots span {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.diagramDots span:first-child {
+  background: #ff5f57;
+}
+
+.diagramDots span:nth-child(2) {
+  background: #febc2e;
+}
+
+.diagramDots span:nth-child(3) {
+  background: #28c840;
+}
+
+.diagramChromeTitle {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.diagramChromeStatus {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #28c840;
+}
+
+.diagramScreenBody {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 20px;
+}
+
+/* Workflow pipeline visual */
+
+.pipelineInput {
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.pipelineInputLabel {
+  display: block;
+  margin-bottom: 8px;
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(108, 92, 231, 0.95);
+}
+
+.pipelineInput p {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.55;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.pipelineTrack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pipelineStep {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  animation: nodePop 0.55s var(--s-ease) backwards;
+  animation-play-state: paused;
+}
+
+.diagramReady .pipelineStep {
+  animation-play-state: running;
+}
+
+.pipelineStepDone {
+  border-color: rgba(40, 200, 64, 0.2);
+}
+
+.pipelineStepActive {
+  border-color: rgba(108, 92, 231, 0.45);
+  background: rgba(108, 92, 231, 0.12);
+  box-shadow: 0 0 0 1px rgba(108, 92, 231, 0.15);
+}
+
+.pipelineStepPending {
+  opacity: 0.55;
+}
+
+.pipelineStepIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.85);
+  flex-shrink: 0;
+}
+
+.pipelineStepDone .pipelineStepIcon {
+  color: #28c840;
+}
+
+.pipelineStepActive .pipelineStepIcon {
+  color: #b8a9ff;
+}
+
+.pipelineSpinner {
+  animation: spin 1.2s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.pipelineStepText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.pipelineStepLabel {
+  font-family: var(--font-heading);
+  font-size: 11px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.pipelineStepDetail {
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.06em;
+  color: rgba(255, 255, 255, 0.45);
+}
+
+.pipelineOutputs {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: auto;
+}
+
+.pipelineOutputsLabel {
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.4);
+}
+
+.pipelineOutputChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pipelineOutputChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.06em;
+  color: rgba(255, 255, 255, 0.5);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.pipelineOutputChipDone {
+  color: rgba(255, 255, 255, 0.82);
+  border-color: rgba(40, 200, 64, 0.25);
+  background: rgba(40, 200, 64, 0.1);
+}
+
+/* Agent orchestration visual */
+
+.agentOrchestrator {
+  display: flex;
+  justify-content: center;
+}
+
+.agentOrchestratorCore {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 14px 24px;
+  border-radius: 14px;
+  background: linear-gradient(140deg, rgba(108, 92, 231, 0.35), rgba(91, 66, 243, 0.15));
+  border: 1px solid rgba(108, 92, 231, 0.4);
+  box-shadow: 0 12px 32px rgba(91, 66, 243, 0.2);
+  text-align: center;
+}
+
+.agentOrchestratorLabel {
+  font-family: var(--font-heading);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: rgba(255, 255, 255, 0.95);
+}
+
+.agentOrchestratorSub {
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.06em;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.agentCardGrid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.agentOrchestratorCard {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 6px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  animation: nodePop 0.5s var(--s-ease) backwards;
+  animation-play-state: paused;
+}
+
+.diagramReady .agentOrchestratorCard {
+  animation-play-state: running;
+}
+
+.agentOrchestratorCardDone {
+  border-color: rgba(40, 200, 64, 0.25);
+}
+
+.agentOrchestratorCardActive {
+  border-color: rgba(108, 92, 231, 0.45);
+  background: rgba(108, 92, 231, 0.14);
+}
+
+.agentOrchestratorCardIdle {
+  opacity: 0.65;
+}
+
+.agentOrchestratorIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #b8a9ff;
+}
+
+.agentOrchestratorCardDone .agentOrchestratorIcon {
+  color: #28c840;
+}
+
+.agentOrchestratorName {
+  font-family: var(--font-mono);
+  font-size: 7px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.72);
+  text-align: center;
+}
+
+.agentOrchestratorDot {
   position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    135deg,
-    rgba(255, 255, 255, 0.4) 0%,
-    transparent 50%
-  );
-  pointer-events: none;
+  top: 6px;
+  right: 6px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.agentOrchestratorCardDone .agentOrchestratorDot {
+  background: #28c840;
+}
+
+.agentOrchestratorCardActive .agentOrchestratorDot {
+  background: #6c5ce7;
+  box-shadow: 0 0 8px rgba(108, 92, 231, 0.8);
 }
 
 @keyframes nodePop {
@@ -2190,6 +2521,10 @@
     grid-column: span 2;
   }
 
+  .agentCardGrid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
   .pricingGrid {
     grid-template-columns: 1fr;
     max-width: 360px;
@@ -2272,6 +2607,10 @@
     margin: 12px 0 2px;
   }
 
+  .agentCardGrid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
   .pricePeriod {
     margin-bottom: 14px;
   }
@@ -2350,7 +2689,10 @@
   .workflowBadge,
   .networkSpoke,
   .networkHubPulse,
-  .networkNode {
+  .networkNode,
+  .pipelineStep,
+  .pipelineSpinner,
+  .agentOrchestratorCard {
     animation: none;
   }
 

@@ -18,28 +18,18 @@ import styles from "./sections.module.css";
 import { useInViewReady } from "./useInViewReady";
 
 const agents = [
-  { icon: Briefcase, angle: 0 },
-  { icon: FileText, angle: 33 },
-  { icon: Network, angle: 66 },
-  { icon: Database, angle: 99 },
-  { icon: LayoutPanelLeft, angle: 132 },
-  { icon: Server, angle: 165 },
-  { icon: Webhook, angle: 198 },
-  { icon: ShieldCheck, angle: 231 },
-  { icon: Gauge, angle: 264 },
-  { icon: FlaskConical, angle: 297 },
-  { icon: Workflow, angle: 330 },
+  { icon: Briefcase, name: "Business", status: "idle" as const },
+  { icon: FileText, name: "PRD", status: "done" as const },
+  { icon: Network, name: "Architecture", status: "done" as const },
+  { icon: Database, name: "Database", status: "active" as const },
+  { icon: LayoutPanelLeft, name: "Frontend", status: "idle" as const },
+  { icon: Server, name: "Backend", status: "idle" as const },
+  { icon: Webhook, name: "API", status: "idle" as const },
+  { icon: ShieldCheck, name: "Security", status: "idle" as const },
+  { icon: Gauge, name: "Scale", status: "idle" as const },
+  { icon: FlaskConical, name: "Testing", status: "idle" as const },
+  { icon: Workflow, name: "DevOps", status: "idle" as const },
 ];
-
-const orbitR = 42;
-
-function polar(angle: number, r: number) {
-  const rad = (angle * Math.PI) / 180;
-  return {
-    x: 50 + r * Math.cos(rad - Math.PI / 2),
-    y: 50 + r * Math.sin(rad - Math.PI / 2),
-  };
-}
 
 export function AgentNetworkDiagram() {
   const { ref, ready } = useInViewReady<HTMLDivElement>();
@@ -47,52 +37,51 @@ export function AgentNetworkDiagram() {
   return (
     <div
       ref={ref}
-      className={`${styles.networkDiagram} ${ready ? styles.diagramReady : ""}`}
+      className={`${styles.diagramScreen} ${ready ? styles.diagramReady : ""}`}
     >
-      <svg
-        className={styles.networkLines}
-        viewBox="0 0 100 100"
-        preserveAspectRatio="none"
-        aria-hidden
-      >
-        {agents.map((a, i) => {
-          const p = polar(a.angle, orbitR);
-          return (
-            <line
-              key={i}
-              x1={50}
-              y1={50}
-              x2={p.x}
-              y2={p.y}
-              className={styles.networkSpoke}
-              style={{ animationDelay: `${i * 0.05}s` }}
-            />
-          );
-        })}
-      </svg>
-
-      <div className={styles.networkHub}>
-        <span className={styles.networkHubPulse} aria-hidden />
-        <span className={styles.networkHubLabel}>CORE</span>
-        <span className={styles.networkHubSub}>11 agents</span>
+      <div className={styles.diagramChrome}>
+        <div className={styles.diagramDots}>
+          <span />
+          <span />
+          <span />
+        </div>
+        <span className={styles.diagramChromeTitle}>Agent orchestration</span>
+        <span className={styles.diagramChromeStatus}>11 active</span>
       </div>
 
-      {agents.map((a, i) => {
-        const p = polar(a.angle, orbitR);
-        return (
-          <div
-            key={i}
-            className={styles.networkNode}
-            style={{
-              left: `${p.x}%`,
-              top: `${p.y}%`,
-              animationDelay: `${0.1 + i * 0.05}s`,
-            }}
-          >
-            <a.icon size={15} strokeWidth={1.75} />
+      <div className={styles.diagramScreenBody}>
+        <div className={styles.agentOrchestrator}>
+          <div className={styles.agentOrchestratorCore}>
+            <span className={styles.agentOrchestratorLabel}>Forge Core</span>
+            <span className={styles.agentOrchestratorSub}>
+              Routing tasks · validating handoffs
+            </span>
           </div>
-        );
-      })}
+        </div>
+
+        <div className={styles.agentCardGrid}>
+          {agents.map((agent, i) => (
+            <div
+              key={agent.name}
+              className={[
+                styles.agentOrchestratorCard,
+                agent.status === "done" && styles.agentOrchestratorCardDone,
+                agent.status === "active" && styles.agentOrchestratorCardActive,
+                agent.status === "idle" && styles.agentOrchestratorCardIdle,
+              ]
+                .filter(Boolean)
+                .join(" ")}
+              style={{ animationDelay: `${0.06 + i * 0.04}s` }}
+            >
+              <span className={styles.agentOrchestratorIcon}>
+                <agent.icon size={14} strokeWidth={1.75} />
+              </span>
+              <span className={styles.agentOrchestratorName}>{agent.name}</span>
+              <span className={styles.agentOrchestratorDot} aria-hidden />
+            </div>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }
