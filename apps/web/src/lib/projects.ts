@@ -32,8 +32,11 @@ export interface ProjectDocument {
   updatedAt: string;
 }
 
+import { getAuthToken } from "@/lib/api/client";
+import { getApiBaseUrl } from "@/lib/api/base-url";
+
 // API base URL
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
+const API_BASE_URL = getApiBaseUrl();
 
 class ProjectsAPI {
   private async request<T = unknown>(endpoint: string, options: RequestInit = {}): Promise<T> {

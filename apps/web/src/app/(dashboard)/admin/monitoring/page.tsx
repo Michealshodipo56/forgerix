@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { PerformanceMonitor, usePerformanceMonitor } from '@/components/performance-monitor';
 import { auditPageAccessibility } from '@/lib/accessibility';
+import { getApiOrigin } from '@/lib/api/base-url';
 
 interface SystemMetrics {
   health: 'healthy' | 'degraded' | 'unhealthy';
@@ -33,7 +34,7 @@ export default function MonitoringPage() {
   useEffect(() => {
     const fetchSystemMetrics = async () => {
       try {
-        const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/health`);
+        const response = await fetch(`${getApiOrigin()}/health`);
         const data = await response.json();
         setSystemMetrics({
           health: data.status,

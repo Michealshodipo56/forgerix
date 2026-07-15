@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 
+import { getApiOrigin } from "@/lib/api/base-url";
+
 import styles from "./GenerationProgress.module.css";
 
 export type AgentType =
@@ -99,7 +101,7 @@ export default function GenerationProgress({
     setAgents(initialAgents);
 
     // Connect to SSE endpoint
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
+    const apiUrl = getApiOrigin();
     const eventSource = new EventSource(`${apiUrl}/api/v1/generation/${jobId}/progress`);
 
     eventSource.onopen = () => {

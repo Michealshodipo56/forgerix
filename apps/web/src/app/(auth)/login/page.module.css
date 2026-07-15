@@ -215,7 +215,14 @@
   background: rgba(255, 255, 255, 0.55);
   color: var(--auth-black);
   transition: var(--transition-all);
-  cursor: not-allowed;
+  cursor: pointer;
+}
+
+.socialNote {
+  margin-top: var(--spacing-2);
+  text-align: center;
+  color: var(--auth-muted);
+  font-size: var(--text-xs);
 }
 
 .socialBtn:hover {

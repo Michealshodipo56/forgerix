@@ -102,29 +102,10 @@ export interface SettingsExportData {
   version: string;
 }
 
-import { getAuthToken } from "./client";
+import { apiCall, getAuthToken } from "./client";
+import { getApiBaseUrl } from "./base-url";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api/v1";
-
-async function apiCall(endpoint: string, options: RequestInit = {}) {
-  const token = getAuthToken();
-  
-  const response = await fetch(`${API_BASE}${endpoint}`, {
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...(token && { Authorization: `Bearer ${token}` }),
-      ...options.headers,
-    },
-  });
-
-  if (!response.ok) {
-    const errorData = await response.json().catch(() => ({}));
-    throw new Error(errorData.error || `HTTP ${response.status}`);
-  }
-
-  return response.json();
-}
+const API_BASE = getApiBaseUrl();
 
 export const settingsApi = {
   // User Settings

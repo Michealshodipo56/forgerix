@@ -1,3 +1,7 @@
+"use client";
+
+import { getApiOrigin } from "@/lib/api/base-url";
+
 import styles from "./login/page.module.css";
 
 function GoogleIcon() {
@@ -23,17 +27,6 @@ function GoogleIcon() {
   );
 }
 
-function AppleIcon() {
-  return (
-    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path
-        fill="currentColor"
-        d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.673-.546 9.16 1.519 12.148 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.06 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.946 1.637-.026 2.717-1.483 3.73-2.938 1.174-1.688 1.658-3.325 1.686-3.415-.037-.017-3.225-1.257-3.25-4.99-.026-3.113 2.542-4.61 2.657-4.679-1.453-2.132-3.71-2.372-4.5-2.406-1.708-.132-3.13.972-3.938.972zm2.94-3.973c.833-1.005 1.394-2.403 1.24-3.813-1.2.05-2.65.802-3.51 1.81-.771.9-1.45 2.35-1.27 3.734 1.36.106 2.75-.688 3.54-1.731z"
-      />
-    </svg>
-  );
-}
-
 function GithubIcon() {
   return (
     <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
@@ -45,7 +38,14 @@ function GithubIcon() {
   );
 }
 
-/** Decorative — no OAuth providers are wired up yet. */
+type OAuthProvider = "google" | "github";
+
+function startOAuth(provider: OAuthProvider) {
+  const returnTo = "/dashboard";
+  const url = `${getApiOrigin()}/api/v1/auth/oauth/${provider}?returnTo=${encodeURIComponent(returnTo)}`;
+  window.location.href = url;
+}
+
 export function AuthSocialButtons() {
   return (
     <>
@@ -56,24 +56,16 @@ export function AuthSocialButtons() {
         <button
           type="button"
           className={styles.socialBtn}
-          title="Coming soon"
-          aria-label="Continue with Google (coming soon)"
+          aria-label="Continue with Google"
+          onClick={() => startOAuth("google")}
         >
           <GoogleIcon />
         </button>
         <button
           type="button"
           className={styles.socialBtn}
-          title="Coming soon"
-          aria-label="Continue with Apple (coming soon)"
-        >
-          <AppleIcon />
-        </button>
-        <button
-          type="button"
-          className={styles.socialBtn}
-          title="Coming soon"
-          aria-label="Continue with GitHub (coming soon)"
+          aria-label="Continue with GitHub"
+          onClick={() => startOAuth("github")}
         >
           <GithubIcon />
         </button>

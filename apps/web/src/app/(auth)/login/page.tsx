@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import React, { useState } from "react";
+import { useSearchParams } from "next/navigation";
+import React, { Suspense, useEffect, useState } from "react";
 
 import { Input } from "@/components/forms/Input";
 import { Button } from "@/components/foundation/Button";
@@ -12,20 +13,30 @@ import { AuthSocialButtons } from "../AuthSocialButtons";
 
 import styles from "./page.module.css";
 
-export default function LoginPage() {
+function LoginForm() {
+  const searchParams = useSearchParams();
   const { login, submitting, error, clearError } = useAuth();
+  const [oauthError, setOauthError] = useState<string | null>(null);
   const [formData, setFormData] = useState({
     email: "",
     password: "",
   });
 
+  useEffect(() => {
+    const errorParam = searchParams.get("error");
+    if (errorParam) {
+      setOauthError(errorParam);
+    }
+  }, [searchParams]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     clearError();
+    setOauthError(null);
 
     try {
       await login(formData.email, formData.password);
-    } catch (err) {
+    } catch {
       // Error is handled by the AuthProvider
     }
   };
@@ -51,7 +62,9 @@ export default function LoginPage() {
         </p>
 
         <form className={styles.form} onSubmit={handleSubmit}>
-          {error && <div className={styles.error}>{error}</div>}
+          {(error || oauthError) && (
+            <div className={styles.error}>{error || oauthError}</div>
+          )}
 
           <Input
             label="Email address"
@@ -94,5 +107,13 @@ export default function LoginPage() {
         </div>
       </div>
     </>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={<div className={styles.body}>Loading...</div>}>
+      <LoginForm />
+    </Suspense>
   );
 }

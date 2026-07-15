@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import GenerationLogs from "@/components/GenerationLogs";
 import GenerationProgress from "@/components/GenerationProgress";
+import { getApiOrigin } from "@/lib/api/base-url";
 
 import styles from "./page.module.css";
 
@@ -23,7 +24,7 @@ export default function GeneratePage() {
       setIsGenerating(true);
       setError(null);
 
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
+      const apiUrl = getApiOrigin();
       const response = await fetch(`${apiUrl}/api/v1/generation/start`, {
         method: "POST",
         headers: {
@@ -66,7 +67,7 @@ export default function GeneratePage() {
     if (!jobId) return;
 
     try {
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
+      const apiUrl = getApiOrigin();
       await fetch(`${apiUrl}/api/v1/generation/${jobId}/cancel`, {
         method: "POST",
       });

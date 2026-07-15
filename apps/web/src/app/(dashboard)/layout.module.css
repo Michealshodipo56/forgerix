@@ -13,4 +13,5 @@
   width: 100%;
   max-width: var(--layout-max-width);
   margin: 0 auto;
+  overflow-x: clip;
 }

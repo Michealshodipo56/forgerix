@@ -2,6 +2,8 @@
 
 import { useEffect, useState, useCallback } from "react";
 
+import { getApiOrigin } from "@/lib/api/base-url";
+
 import styles from "./GenerationLogs.module.css";
 
 interface AgentLog {
@@ -47,7 +49,7 @@ export default function GenerationLogs({
 
   const fetchLogs = useCallback(async () => {
     try {
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
+      const apiUrl = getApiOrigin();
       const response = await fetch(`${apiUrl}/api/v1/generation/${jobId}/logs`);
       
       if (!response.ok) {

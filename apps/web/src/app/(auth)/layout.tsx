@@ -1,5 +1,6 @@
 "use client";
 
+import { AnimatePresence, LazyMotion, domAnimation, m } from "framer-motion";
 import { Inter, Space_Mono, Unbounded } from "next/font/google";
 import { usePathname } from "next/navigation";
 import React from "react";
@@ -59,7 +60,19 @@ export default function AuthLayout({
             <span className={styles.illustrationBadge}>✦ AI-powered planning</span>
 
             <div className={styles.illustrationCaption}>
-              <p>{caption}</p>
+              <LazyMotion features={domAnimation}>
+                <AnimatePresence mode="wait">
+                  <m.p
+                    key={pathname}
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -8 }}
+                    transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+                  >
+                    {caption}
+                  </m.p>
+                </AnimatePresence>
+              </LazyMotion>
               <div className={styles.illustrationControls}>
                 <div className={styles.dots}>
                   <span className={styles.dot} />

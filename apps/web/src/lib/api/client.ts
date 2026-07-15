@@ -1,5 +1,8 @@
-export const API_BASE =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api/v1";
+import { getApiBaseUrl, getApiOrigin } from "./base-url";
+
+export const API_BASE = getApiBaseUrl();
+
+export { getApiOrigin };
 
 export const AUTH_TOKEN_KEY = "auth_token";
 

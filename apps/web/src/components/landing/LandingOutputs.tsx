@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 
 import { CardHover } from "./CardHover";
+import { OutputPreviewVisual } from "./OutputPreviewVisual";
 import { Reveal } from "./Reveal";
 import styles from "./sections.module.css";
 
@@ -19,31 +20,26 @@ const outputs = [
     id: "prd",
     icon: FileText,
     title: "PRD & user stories",
-    preview: "## Goals\n- Launch MVP in 6 weeks\n- Support 10k concurrent users\n\n## Core features\n1. Project workspace\n2. Multi-agent generation\n3. Export to Cursor",
   },
   {
     id: "arch",
     icon: Network,
     title: "System architecture",
-    preview: "┌─────────┐     ┌─────────┐\n│  Web    │────▶│   API   │\n│ Next.js │     │ Fastify │\n└─────────┘     └────┬────┘\n                   │\n              ┌────▼────┐\n              │ Postgres│",
   },
   {
     id: "db",
     icon: Database,
     title: "Database schema",
-    preview: "users (id, email, name)\nprojects (id, user_id, title)\ndocuments (id, project_id, type)\ngenerations (id, status, agent)",
   },
   {
     id: "api",
     icon: Webhook,
     title: "API specification",
-    preview: "POST /api/v1/projects\nGET  /api/v1/projects/:id\nPOST /api/v1/generation/start\nGET  /api/v1/documents/:id",
   },
   {
     id: "cursor",
     icon: Terminal,
     title: "Cursor-ready prompts",
-    preview: "Implement the Fastify auth module\nfrom the architecture doc. Use JWT +\nhttpOnly cookies. Match existing\nconventions in apps/api.",
   },
 ] as const;
 
@@ -102,7 +98,7 @@ export function LandingOutputs() {
                 <span>{current.title}</span>
                 <span className={styles.previewLive}>Live preview</span>
               </div>
-              <pre className={styles.previewCode}>{current.preview}</pre>
+              <OutputPreviewVisual id={current.id} />
               <div className={styles.previewShine} />
             </div>
           </CardHover>

@@ -6,6 +6,7 @@ import { config } from "dotenv";
 import Fastify from "fastify";
 
 import authRoutes from "./routes/auth";
+import oauthRoutes from "./routes/oauth";
 import profileRoutes from "./routes/profile";
 import projectRoutes from "./routes/projects";
 import generationRoutes from "./routes/generation";
@@ -103,6 +104,7 @@ const start = async () => {
 
     // Register routes
     await server.register(authRoutes, { prefix: "/api/v1" });
+    await server.register(oauthRoutes, { prefix: "/api/v1" });
     await server.register(profileRoutes, { prefix: "/api/v1" });
     await server.register(projectRoutes, { prefix: "/api/v1" });
     await server.register(generationRoutes, { prefix: "/api/v1" });
