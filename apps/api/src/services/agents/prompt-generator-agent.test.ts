@@ -2,6 +2,39 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { PromptGeneratorAgent } from "./prompt-generator-agent";
 import type { AIProvider } from "../ai/types";
 
+const SAMPLE_BLUEPRINT = `# Blueprint: PromptForge MVP
+
+## Objective
+Ship a paste-ready Cursor handoff for an AI documentation platform.
+
+## Context
+Next.js + Node + PostgreSQL. Honor stack constraints from analysis.
+
+## Constraints
+TypeScript strict. No secrets in client. Prefer reversible architecture choices.
+
+## Acceptance Criteria
+- [ ] Cursor can implement auth without clarifying questions
+- [ ] Plan steps are ≤ 2 hours each
+- [ ] Verification includes runnable commands
+
+## Files & Interfaces
+- apps/web/src/app/(auth)/login/page.tsx — login UI
+- apps/api/src/routes/auth.ts — auth endpoints
+
+## Plan
+1. Scaffold auth routes and session middleware
+2. Wire login UI to API
+3. Add tests for session expiry
+
+## Verification
+- Run \`npm test --workspace=apps/api\`
+- Manually sign in and confirm session cookie
+
+## Handoff
+Execute this blueprint in Cursor; ask before deviating from constraints.
+`;
+
 describe("PromptGeneratorAgent", () => {
   let agent: PromptGeneratorAgent;
   let mockAIProvider: AIProvider;
@@ -12,78 +45,76 @@ describe("PromptGeneratorAgent", () => {
   });
 
   describe("execute", () => {
-    it("should generate valid coding prompts", async () => {
+    it("should generate a Cursor blueprint handoff plus supporting prompts", async () => {
       const mockResponse = {
-        project_context_summary: "AI-powered documentation generator built with Next.js, Node.js, and PostgreSQL. Features include project analysis, document generation, and export capabilities.",
+        project_context_summary:
+          "AI-powered documentation generator built with Next.js, Node.js, and PostgreSQL.",
+        cursor_blueprint: SAMPLE_BLUEPRINT,
+        cursor_rules:
+          "- Use TypeScript strict\n- Prefer server components\n- Never commit secrets\n- Validate all API inputs",
         coding_prompts: [
           {
             tool: "Cursor IDE",
-            purpose: "Full-stack development with AI assistance",
-            prompt: "I'm building an AI documentation generator with Next.js frontend and Node.js backend. Help me implement features with best practices for scalability and maintainability.",
-            context_instructions: ["Always include TypeScript types", "Follow React hooks patterns", "Use Drizzle ORM for database", "Implement proper error handling"],
-            best_practices: ["Component composition over inheritance", "Server-side validation", "Responsive design patterns", "API-first development"]
+            purpose: "Full-stack implementation",
+            prompt: "Implement the auth flow from the blueprint.",
+            context_instructions: [
+              "TypeScript types",
+              "Error handling",
+              "Match existing patterns",
+            ],
+            best_practices: [
+              "Small PRs",
+              "Test critical paths",
+              "No secret leakage",
+            ],
           },
           {
             tool: "Claude/ChatGPT",
-            purpose: "Architecture decisions and code review",
-            prompt: "Review my code for an AI documentation platform. Check for security issues, performance optimizations, and architectural improvements.",
-            context_instructions: ["Mention tech stack", "Include security context", "Focus on scalability", "Consider AI integration patterns"],
-            best_practices: ["Security-first mindset", "Performance monitoring", "Code organization", "Testing strategies"]
+            purpose: "Architecture review",
+            prompt: "Review the auth architecture for trade-offs.",
+            context_instructions: ["Name trade-offs", "Security", "Reversibility"],
+            best_practices: ["ADR style", "Two options", "Evidence"],
           },
           {
             tool: "GitHub Copilot",
-            purpose: "Code completion and generation",
-            prompt: "Generate TypeScript code for document generation API endpoints with validation and error handling.",
-            context_instructions: ["Include type definitions", "Add input validation", "Handle edge cases", "Follow REST conventions"],
-            best_practices: ["Descriptive variable names", "Consistent error responses", "Proper HTTP status codes", "Input sanitization"]
-          },
-          {
-            tool: "VS Code Extensions",
-            purpose: "Code quality and formatting",
-            prompt: "Configure ESLint and Prettier for Next.js TypeScript project with strict rules for enterprise-grade code quality.",
-            context_instructions: ["Enable TypeScript strict mode", "Add React hooks rules", "Configure import sorting", "Set up pre-commit hooks"],
-            best_practices: ["Consistent code formatting", "Import organization", "Type safety", "Automated quality checks"]
-          },
-          {
-            tool: "Terminal/CLI",
-            purpose: "Development workflow automation",
-            prompt: "Create scripts for database migrations, testing, and deployment for a full-stack TypeScript application.",
-            context_instructions: ["Use package.json scripts", "Include environment validation", "Add error handling", "Support different environments"],
-            best_practices: ["Script composability", "Environment separation", "Fail-fast approach", "Clear output messages"]
+            purpose: "Boilerplate",
+            prompt: "Generate typed API handlers with validation.",
+            context_instructions: ["Zod schemas", "REST status codes", "Types"],
+            best_practices: ["Fail closed", "Clear errors", "No any"],
           },
           {
             tool: "Code Review",
-            purpose: "Peer review and quality assurance",
-            prompt: "Review this pull request for AI document generation feature. Check code quality, security, performance, and maintainability.",
-            context_instructions: ["Review business logic", "Check error handling", "Validate security measures", "Assess test coverage"],
-            best_practices: ["Constructive feedback", "Security awareness", "Performance implications", "Maintainability focus"]
-          }
+            purpose: "PR review",
+            prompt: "Review this PR against the blueprint acceptance criteria.",
+            context_instructions: ["Security", "Tests", "Scope creep"],
+            best_practices: ["Constructive", "Evidence", "Checklist"],
+          },
         ],
         general_instructions: [
-          "Always include TypeScript types for better code safety",
-          "Implement proper error handling and user feedback",
-          "Follow React and Node.js best practices",
-          "Write unit tests for critical functionality",
-          "Use semantic commit messages"
+          "TypeScript everywhere",
+          "Validate inputs",
+          "Write tests for auth",
+          "Semantic commits",
+          "Document trade-offs",
         ],
         code_style_guidelines: [
-          "Use camelCase for variables and functions",
-          "Use PascalCase for components and classes", 
-          "Prefer const over let, avoid var",
-          "Use async/await over Promise chains"
+          "camelCase vars",
+          "PascalCase components",
+          "const over let",
+          "async/await",
         ],
         debugging_prompts: [
-          "Help me debug this TypeScript error in my React component",
-          "Why is my API endpoint returning 500 errors?",
-          "How can I trace performance issues in my database queries?",
-          "What's causing this memory leak in my Node.js application?"
+          "Debug this TypeScript error",
+          "Why is auth returning 401?",
+          "Trace slow DB queries",
+          "Find the memory leak",
         ],
         optimization_prompts: [
-          "Optimize this React component for better performance",
-          "Improve database query performance for large datasets",
-          "Reduce bundle size for faster page loads",
-          "Implement caching strategy for API responses"
-        ]
+          "Optimize this React page",
+          "Speed up list queries",
+          "Reduce bundle size",
+          "Add API caching",
+        ],
       };
 
       vi.mocked(mockAIProvider.generate).mockResolvedValueOnce({
@@ -102,7 +133,9 @@ describe("PromptGeneratorAgent", () => {
         apiOutput: {},
       });
 
-      expect(result.coding_prompts).toHaveLength(6);
+      expect(result.cursor_blueprint).toContain("## Objective");
+      expect(result.cursor_rules.length).toBeGreaterThan(0);
+      expect(result.coding_prompts).toHaveLength(4);
       expect(result.general_instructions).toHaveLength(5);
       expect(result.debugging_prompts).toHaveLength(4);
     });
@@ -120,8 +153,8 @@ describe("PromptGeneratorAgent", () => {
         frontendOutput: {},
         apiOutput: {},
       });
-      expect(estimate.input).toBe(2500);
-      expect(estimate.output).toBe(2500);
+      expect(estimate.input).toBe(3200);
+      expect(estimate.output).toBe(3200);
     });
   });
 });
