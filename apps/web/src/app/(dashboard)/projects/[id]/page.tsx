@@ -23,6 +23,7 @@ import { Badge } from "@/components/foundation/Badge";
 import { Button } from "@/components/foundation/Button";
 import GenerationLogs from "@/components/GenerationLogs";
 import GenerationProgress from "@/components/GenerationProgress";
+import { ProjectMemoryPanel } from "@/components/projects/ProjectMemoryPanel";
 import { projectsAPI, type Project, type ProjectDocument } from "@/lib/projects";
 
 import styles from "./page.module.css";
@@ -58,14 +59,28 @@ export default function ProjectDetailPage() {
   const loadProject = useCallback(async () => {
     try {
       const data = await projectsAPI.getProject(params.id as string);
-      setProject(data);
+      // API may return { project } or a bare project depending on client mapping
+      const projectData =
+        data && typeof data === "object" && "project" in (data as object)
+          ? ((data as { project: Project }).project)
+          : data;
+      const normalized: Project = {
+        ...projectData,
+        name:
+          projectData.name ||
+          (projectData as Project & { title?: string }).title ||
+          "Untitled",
+        documentsCount: projectData.documentsCount ?? 0,
+        progress: projectData.progress ?? 0,
+      };
+      setProject(normalized);
       
       // Set initial generation status based on project status
       setGenerationStatus({
-        status: data.status === "generating" ? "running" : 
-                data.status === "completed" ? "completed" :
-                data.status === "failed" ? "failed" : "idle",
-        progress: data.progress,
+        status: normalized.status === "generating" ? "running" : 
+                normalized.status === "completed" ? "completed" :
+                normalized.status === "failed" ? "failed" : "idle",
+        progress: normalized.progress,
       });
     } catch (error) {
       showToast("Failed to load project", "error");
@@ -357,6 +372,13 @@ export default function ProjectDetailPage() {
                 </CardContent>
               </Card>
             </div>
+
+            <ProjectMemoryPanel
+              project={project}
+              onMemoryChange={(memory) =>
+                setProject((prev) => (prev ? { ...prev, memory } : prev))
+              }
+            />
           </div>
         )}
 
