@@ -133,7 +133,9 @@ export function enrichDescriptionWithMemory(
   description: string,
   memory?: ProjectMemory | null,
 ): string {
-  const block = formatMemoryBlock(memory, description);
+  // Always inject full memory for generation — do not filter by description
+  // keywords (recall is for UI/search; agents must see all constraints/facts).
+  const block = formatMemoryBlock(memory);
   if (!block) return description;
   return `${description}\n\n${block}`;
 }
