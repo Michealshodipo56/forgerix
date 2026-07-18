@@ -1,3 +1,5 @@
+import type { ProjectMemory } from "../memory/project-memory";
+
 export type AgentType =
   | "analyzer"
   | "business_analysis"
@@ -30,6 +32,8 @@ export interface ProjectContext {
   projectName: string;
   projectDescription: string;
   techPreferences: Record<string, any>;
+  /** Prior decisions injected into every agent prompt */
+  memory?: ProjectMemory;
   scaleTarget: string;
   aiProvider: string;
   aiModel?: string;
