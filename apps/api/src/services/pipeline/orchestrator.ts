@@ -29,6 +29,7 @@ export interface StartGenerationInput {
   projectName: string;
   projectDescription: string;
   techPreferences?: Record<string, any>;
+  memory?: import("../memory/project-memory").ProjectMemory | null;
   scaleTarget?: string;
   aiProvider: string;
   aiModel?: string;
@@ -741,6 +742,8 @@ export class PipelineOrchestrator {
               backendOutput,
               frontendOutput,
               apiOutput,
+              prdOutput: context.documents.prd,
+              securityOutput: context.documents.security,
             },
             context
           );
@@ -754,6 +757,8 @@ export class PipelineOrchestrator {
             backendOutput,
             frontendOutput,
             apiOutput,
+            prdOutput: context.documents.prd,
+            securityOutput: context.documents.security,
           });
           tokensUsed = estimate.input + estimate.output;
         } else if (agentType === "validation") {
