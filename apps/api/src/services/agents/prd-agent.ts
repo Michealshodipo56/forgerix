@@ -2,6 +2,7 @@ import type { AIProvider } from "../ai/types";
 import type { ProjectContext } from "../pipeline/types";
 import type { AnalyzerOutput } from "./analyzer-agent";
 import type { BusinessAnalysisOutput } from "./business-analysis-agent";
+import { PRD_CRAFT_RULES, SHARED_JSON_SYSTEM_RULE } from "./shared-agent-rules";
 
 export interface PRDInput {
   projectName: string;
@@ -60,6 +61,8 @@ ${business.success_criteria.map((c, i) => `${i + 1}. ${c}`).join("\n")}
 
 INSTRUCTIONS:
 Create a detailed Product Requirements Document. Return ONLY valid JSON with the exact structure below.
+
+${PRD_CRAFT_RULES}
 
 REQUIRED OUTPUT STRUCTURE:
 {
@@ -162,7 +165,7 @@ Begin creating the PRD:`;
       [
         {
           role: "system",
-          content: "You are an expert product manager specializing in writing clear, comprehensive Product Requirements Documents. You create structured PRDs in JSON format.",
+          content: `You are an expert product manager specializing in clear, comprehensive Product Requirements Documents. ${PRD_CRAFT_RULES} ${SHARED_JSON_SYSTEM_RULE}`,
         },
         {
           role: "user",
