@@ -1,0 +1,101 @@
+.card {
+  margin-top: var(--spacing-4);
+}
+
+.title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hint {
+  margin: 0 0 16px;
+  font-size: 13px;
+  color: var(--color-neutral-600);
+  line-height: 1.5;
+}
+
+.error {
+  color: var(--color-error, #c0392b);
+  font-size: 13px;
+  margin: 0 0 12px;
+}
+
+.label {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-neutral-500);
+  margin: 14px 0 6px;
+}
+
+.row {
+  display: flex;
+  gap: 8px;
+}
+
+.input,
+.textarea {
+  width: 100%;
+  border: 1px solid var(--color-neutral-200, #e5e5ea);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font: inherit;
+  font-size: 14px;
+  background: var(--color-neutral-0, #fff);
+  color: inherit;
+}
+
+.textarea {
+  resize: vertical;
+  min-height: 72px;
+}
+
+.factList {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.factItem {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--color-neutral-50, #f7f7f8);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.constraintTag {
+  flex-shrink: 0;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-primary, #5b42f3);
+  margin-right: 4px;
+}
+
+.iconBtn {
+  border: none;
+  background: transparent;
+  color: var(--color-neutral-500);
+  cursor: pointer;
+  padding: 2px;
+}
+
+.iconBtn:hover {
+  color: var(--color-error, #c0392b);
+}
+
+.actions {
+  margin-top: 14px;
+}
