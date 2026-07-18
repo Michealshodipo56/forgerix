@@ -1,6 +1,22 @@
+export interface MemoryFact {
+  id: string;
+  content: string;
+  tags: string[];
+  createdAt: number;
+}
+
+export interface ProjectMemory {
+  schema: 1;
+  facts: MemoryFact[];
+  constraints: string[];
+  stack: string[];
+  preferences: Record<string, string>;
+}
+
 export interface Project {
   id: string;
   name: string;
+  title?: string;
   description: string;
   status: 'draft' | 'generating' | 'completed' | 'failed';
   progress: number;
@@ -8,6 +24,7 @@ export interface Project {
   updatedAt: string;
   userId: string;
   techPreferences?: Record<string, unknown>;
+  memory?: ProjectMemory;
   scaleTarget?: string;
   documentsCount: number;
   lastGeneratedAt?: string;
@@ -97,6 +114,33 @@ class ProjectsAPI {
     return this.request<{ jobId: string }>(`/projects/${id}/generate`, {
       method: "POST",
       body: JSON.stringify(options || {}),
+    });
+  }
+
+  async addMemoryFact(
+    id: string,
+    content: string,
+    tags: string[] = [],
+  ): Promise<{ fact: MemoryFact; memory: ProjectMemory }> {
+    return this.request(`/projects/${id}/memory/facts`, {
+      method: "POST",
+      body: JSON.stringify({ content, tags }),
+    });
+  }
+
+  async deleteMemoryFact(id: string, factId: string): Promise<{ memory: ProjectMemory }> {
+    return this.request(`/projects/${id}/memory/facts/${factId}`, {
+      method: "DELETE",
+    });
+  }
+
+  async updateMemory(
+    id: string,
+    memory: Partial<ProjectMemory>,
+  ): Promise<{ memory: ProjectMemory }> {
+    return this.request(`/projects/${id}/memory`, {
+      method: "PUT",
+      body: JSON.stringify(memory),
     });
   }
 
