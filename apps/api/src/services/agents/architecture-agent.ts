@@ -4,6 +4,10 @@ import type { AnalyzerOutput } from "./analyzer-agent";
 import type { BusinessAnalysisOutput } from "./business-analysis-agent";
 import type { PRDOutput } from "./prd-agent";
 import type { UserStoriesOutput } from "./user-stories-agent";
+import {
+  ARCHITECTURE_CRAFT_RULES,
+  SHARED_JSON_SYSTEM_RULE,
+} from "./shared-agent-rules";
 
 export interface ArchitectureInput {
   projectName: string;
@@ -77,6 +81,8 @@ export class ArchitectureAgent {
     return `You are the ARCHITECTURE AGENT - a senior system architect specializing in scalable, production-ready architectures.
 
 Your task is to design a comprehensive system architecture based on the project requirements.
+
+${ARCHITECTURE_CRAFT_RULES}
 
 PROJECT CONTEXT:
 Name: ${input.projectName}
@@ -251,8 +257,7 @@ Begin designing the system architecture:`;
       [
         {
           role: "system",
-          content:
-            "You are a senior system architect with expertise in full-stack development, cloud infrastructure, and scalable system design. You create comprehensive, production-ready architectures in JSON format.",
+          content: `You are a senior system architect with expertise in full-stack development, cloud infrastructure, and scalable system design. ${ARCHITECTURE_CRAFT_RULES} ${SHARED_JSON_SYSTEM_RULE}`,
         },
         {
           role: "user",
