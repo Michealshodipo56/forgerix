@@ -1,51 +1,44 @@
 "use client";
 
-import {
-  ArrowRight,
-  MessageSquareText,
-  ScanSearch,
-  Layers,
-  ShieldCheck,
-  Rocket,
-} from "lucide-react";
+import { ArrowRight, Check, Loader2 } from "lucide-react";
 import Link from "next/link";
 
 import { Counter } from "./Counter";
 import { Reveal } from "./Reveal";
-import { RevealItem, RevealStagger } from "./RevealStagger";
 import { WorkflowDiagram } from "./WorkflowDiagram";
 import styles from "./sections.module.css";
 
-const steps = [
+type StageStatus = "done" | "active" | "pending";
+
+const stages: {
+  title: string;
+  status: StageStatus;
+  detail: string;
+}[] = [
   {
-    icon: MessageSquareText,
-    n: "01",
     title: "Describe",
-    desc: "Share your idea in plain language — scope, goals, and constraints.",
+    status: "done",
+    detail: "Idea captured",
   },
   {
-    icon: ScanSearch,
-    n: "02",
     title: "Analyze",
-    desc: "Eleven agents dissect feasibility, risks, and technical requirements.",
+    status: "done",
+    detail: "Feasibility mapped",
   },
   {
-    icon: Layers,
-    n: "03",
     title: "Generate",
-    desc: "PRDs, architecture, schemas, and API specs produced in parallel.",
+    status: "active",
+    detail: "7 docs in progress",
   },
   {
-    icon: ShieldCheck,
-    n: "04",
     title: "Validate",
-    desc: "Cross-layer consistency checks catch gaps before you write code.",
+    status: "pending",
+    detail: "Queued",
   },
   {
-    icon: Rocket,
-    n: "05",
     title: "Ship",
-    desc: "Export Cursor-ready prompts and start building in minutes.",
+    status: "pending",
+    detail: "Queued",
   },
 ];
 
@@ -54,6 +47,17 @@ const metrics = [
   { value: "10+", label: "Doc types" },
   { value: "~5", label: "Minutes" },
 ];
+
+function stageClass(status: StageStatus) {
+  if (status === "done") return styles.flowStageDone;
+  if (status === "active") return styles.flowStageActive;
+  return styles.flowStagePending;
+}
+
+function connectorClass(nextStatus: StageStatus) {
+  if (nextStatus === "pending") return styles.flowConnectorPending;
+  return styles.flowConnectorSolid;
+}
 
 export function LandingProduct() {
   return (
@@ -80,20 +84,42 @@ export function LandingProduct() {
         </Reveal>
       </div>
 
-      <RevealStagger className={styles.stepsRow} stagger={0.07}>
-        {steps.map((step) => (
-          <RevealItem key={step.n}>
-            <article className={styles.stepCard} data-cursor-hover>
-              <span className={styles.stepNum}>{step.n}</span>
-              <span className={styles.stepIcon}>
-                <step.icon size={18} strokeWidth={1.75} />
+      <Reveal delay={80}>
+        <ol className={styles.flowPipeline} aria-label="Generation pipeline">
+          {stages.map((stage, i) => (
+            <li
+              key={stage.title}
+              className={`${styles.flowStage} ${stageClass(stage.status)}`}
+            >
+              <span className={styles.flowNode} aria-hidden>
+                {stage.status === "done" && (
+                  <Check size={16} strokeWidth={2.5} />
+                )}
+                {stage.status === "active" && (
+                  <Loader2
+                    size={18}
+                    strokeWidth={2.25}
+                    className={styles.flowSpinner}
+                  />
+                )}
+                {stage.status === "pending" && (
+                  <span className={styles.flowPendingDot} />
+                )}
               </span>
-              <h3 className={styles.stepTitle}>{step.title}</h3>
-              <p className={styles.stepDesc}>{step.desc}</p>
-            </article>
-          </RevealItem>
-        ))}
-      </RevealStagger>
+              <span className={styles.flowLabel}>{stage.title}</span>
+              <span className={styles.flowDetail}>{stage.detail}</span>
+              {i < stages.length - 1 && (
+                <span
+                  className={`${styles.flowConnector} ${connectorClass(
+                    stages[i + 1].status,
+                  )}`}
+                  aria-hidden
+                />
+              )}
+            </li>
+          ))}
+        </ol>
+      </Reveal>
 
       <Reveal delay={120}>
         <div className={styles.metrics}>
