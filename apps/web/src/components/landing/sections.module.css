@@ -963,71 +963,192 @@
   animation-play-state: running;
 }
 
-/* Workflow steps row */
+/* Workflow pipeline — connected horizontal flow */
 
-.stepsRow {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 12px;
-  margin-top: clamp(28px, 4vw, 48px);
-}
+.flowPipeline {
+  --flow-success: #28c840;
+  --flow-success-soft: rgba(40, 200, 64, 0.16);
+  --flow-node: 44px;
+  --flow-node-active: 52px;
 
-.stepCard {
-  padding: 20px 18px 22px;
-  border-radius: 16px;
+  list-style: none;
+  margin: clamp(28px, 4vw, 48px) 0 0;
+  padding: clamp(22px, 3vw, 32px) clamp(16px, 2.5vw, 28px)
+    clamp(20px, 2.5vw, 28px);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 28px 0;
+  border-radius: 20px;
   background: var(--s-surface);
   border: 1px solid var(--s-border);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6);
-  transition:
-    transform 0.45s var(--s-ease),
-    box-shadow 0.45s var(--s-ease),
-    border-color 0.45s ease;
-}
-
-.stepCard:hover {
-  transform: translateY(-6px);
-  border-color: rgba(91, 66, 243, 0.35);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.75),
-    0 20px 48px rgba(91, 66, 243, 0.14);
+    inset 0 1px 0 rgba(255, 255, 255, 0.65),
+    var(--s-shadow);
 }
 
-.stepIcon {
+.flowStage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 100%;
+  z-index: 1;
+  padding: 0 6px;
+}
+
+.flowNode {
+  position: relative;
+  z-index: 2;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 38px;
-  height: 38px;
-  border-radius: 10px;
-  background: linear-gradient(145deg, #0a0a0a, #2d2640);
-  color: #fff;
-  margin-bottom: 14px;
+  width: var(--flow-node);
+  height: var(--flow-node);
+  border-radius: 50%;
+  flex-shrink: 0;
 }
 
-.stepNum {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.12em;
-  color: var(--purple);
-  opacity: 0.75;
-  float: right;
-  margin-top: 4px;
-}
-
-.stepTitle {
+.flowLabel {
+  display: block;
+  margin-top: 12px;
   font-family: var(--font-heading);
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.04em;
+  text-transform: uppercase;
   color: var(--black);
-  margin: 0 0 6px;
 }
 
-.stepDesc {
-  font-size: 12px;
-  line-height: 1.5;
+.flowDetail {
+  display: block;
+  margin-top: 4px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.04em;
   color: var(--muted-grey);
-  margin: 0;
+  line-height: 1.35;
+  max-width: 11em;
+}
+
+.flowConnector {
+  position: absolute;
+  top: calc(var(--flow-node) / 2);
+  left: calc(50% + var(--flow-node) / 2 + 4px);
+  width: calc(100% - var(--flow-node) - 8px);
+  height: 0;
+  border-top: 1.5px solid rgba(10, 10, 10, 0.22);
+  z-index: 0;
+  pointer-events: none;
+}
+
+.flowConnectorSolid {
+  border-top-style: solid;
+  border-top-color: rgba(40, 200, 64, 0.45);
+}
+
+.flowConnectorPending {
+  border-top-style: dashed;
+  border-top-color: rgba(142, 142, 147, 0.45);
+}
+
+/* Done — soft success fill + check */
+.flowStageDone .flowNode {
+  background: var(--flow-success);
+  color: #fff;
+  box-shadow: 0 6px 16px rgba(40, 200, 64, 0.28);
+}
+
+.flowStageDone .flowLabel {
+  color: var(--black);
+  opacity: 1;
+}
+
+.flowStageDone .flowDetail {
+  color: var(--flow-success);
+  opacity: 0.85;
+}
+
+/* Active — larger indigo node + pulse */
+.flowStageActive .flowNode {
+  width: var(--flow-node-active);
+  height: var(--flow-node-active);
+  background: var(--purple);
+  color: #fff;
+  box-shadow: 0 10px 28px rgba(91, 66, 243, 0.35);
+}
+
+.flowStageActive .flowNode::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(91, 66, 243, 0.4);
+  animation: flowPulse 2.2s var(--s-ease) infinite;
+}
+
+.flowStageActive .flowLabel {
+  color: var(--purple);
+}
+
+.flowStageActive .flowDetail {
+  color: var(--purple);
+  opacity: 0.9;
+}
+
+.flowStageActive .flowConnector {
+  top: calc(var(--flow-node-active) / 2);
+  left: calc(50% + var(--flow-node-active) / 2 + 4px);
+  width: calc(100% - var(--flow-node-active) - 8px);
+}
+
+.flowSpinner {
+  animation: flowSpin 0.9s linear infinite;
+}
+
+/* Pending — muted */
+.flowStagePending {
+  opacity: 0.55;
+}
+
+.flowStagePending .flowNode {
+  background: rgba(255, 255, 255, 0.55);
+  border: 1.5px solid rgba(10, 10, 10, 0.12);
+  color: var(--muted-grey);
+}
+
+.flowPendingDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--muted-grey);
+  opacity: 0.7;
+}
+
+.flowStagePending .flowLabel,
+.flowStagePending .flowDetail {
+  color: var(--muted-grey);
+}
+
+@keyframes flowPulse {
+  0% {
+    transform: scale(0.92);
+    opacity: 0.7;
+  }
+  100% {
+    transform: scale(1.35);
+    opacity: 0;
+  }
+}
+
+@keyframes flowSpin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 /* Metrics strip */
@@ -2564,8 +2685,33 @@
     direction: ltr;
   }
 
-  .stepsRow {
-    grid-template-columns: repeat(2, 1fr);
+  .flowPipeline {
+    justify-content: center;
+  }
+
+  .flowStage {
+    flex: 0 0 33.333%;
+    max-width: 33.333%;
+  }
+
+  /* Hide end-of-row connector; draw a short vertical link into row 2 */
+  .flowStage:nth-child(3) .flowConnector {
+    display: none;
+  }
+
+  .flowStage:nth-child(3)::after {
+    content: "";
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 50%;
+    width: 0;
+    height: 20px;
+    border-left: 1.5px dashed rgba(142, 142, 147, 0.45);
+    transform: translateX(-50%);
+  }
+
+  .flowStage:nth-child(4) {
+    margin-left: 16.666%;
   }
 
   .agentGrid {
@@ -2622,7 +2768,46 @@
     padding-right: 16px;
   }
 
-  .stepsRow,
+  .flowStage {
+    flex: 0 0 50%;
+    max-width: 50%;
+  }
+
+  .flowStage:nth-child(3)::after {
+    display: none;
+  }
+
+  .flowStage:nth-child(3) .flowConnector {
+    display: block;
+  }
+
+  .flowStage:nth-child(2) .flowConnector,
+  .flowStage:nth-child(4) .flowConnector {
+    display: none;
+  }
+
+  .flowStage:nth-child(2)::after,
+  .flowStage:nth-child(4)::after {
+    content: "";
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 50%;
+    width: 0;
+    height: 20px;
+    border-left: 1.5px dashed rgba(142, 142, 147, 0.45);
+    transform: translateX(-50%);
+  }
+
+  .flowStage:nth-child(4),
+  .flowStage:nth-child(5) {
+    margin-left: 0;
+  }
+
+  .flowStage:nth-child(5) {
+    margin-left: 25%;
+    margin-right: 25%;
+  }
+
   .agentGrid,
   .docsGrid {
     grid-template-columns: 1fr;
@@ -2739,7 +2924,9 @@
   .networkNode,
   .pipelineStep,
   .pipelineSpinner,
-  .agentOrchestratorCard {
+  .agentOrchestratorCard,
+  .flowStageActive .flowNode::after,
+  .flowSpinner {
     animation: none;
   }
 
