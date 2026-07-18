@@ -4,11 +4,40 @@ import { z } from "zod";
 
 import { db } from "../db";
 import { projects } from "../db/schema";
+import { orchestrator } from "../services/pipeline/orchestrator";
+import {
+  createFactId,
+  emptyProjectMemory,
+  normalizeProjectMemory,
+  type MemoryFact,
+  type ProjectMemory,
+} from "../services/memory/project-memory";
+
+const memorySchema = z
+  .object({
+    schema: z.literal(1).optional(),
+    facts: z
+      .array(
+        z.object({
+          id: z.string().optional(),
+          content: z.string().min(1),
+          tags: z.array(z.string()).optional().default([]),
+          createdAt: z.number().optional(),
+        }),
+      )
+      .optional()
+      .default([]),
+    constraints: z.array(z.string()).optional().default([]),
+    stack: z.array(z.string()).optional().default([]),
+    preferences: z.record(z.string()).optional().default({}),
+  })
+  .optional();
 
 const createProjectSchema = z.object({
   title: z.string().min(1).max(256),
   description: z.string().min(1),
   techPreferences: z.record(z.any()).optional().default({}),
+  memory: memorySchema,
   scaleTarget: z
     .enum(["small", "medium", "large", "enterprise"])
     .optional()
@@ -18,8 +47,32 @@ const createProjectSchema = z.object({
 
 const updateProjectSchema = createProjectSchema.partial();
 
+const addFactSchema = z.object({
+  content: z.string().min(1).max(2000),
+  tags: z.array(z.string()).optional().default([]),
+});
+
+const generateSchema = z.object({
+  aiProvider: z.string().optional().default("openai"),
+  aiModel: z.string().optional(),
+  generationOptions: z.record(z.any()).optional(),
+});
+
+async function getOwnedProject(id: string, userId: string) {
+  const [project] = await db
+    .select()
+    .from(projects)
+    .where(eq(projects.id, id))
+    .limit(1);
+
+  if (!project) return { ok: false as const, error: "not_found" as const };
+  if (project.userId !== userId && !project.isPublic) {
+    return { ok: false as const, error: "forbidden" as const };
+  }
+  return { ok: true as const, project };
+}
+
 export default async function projectRoutes(server: FastifyInstance) {
-  // Add authentication hook for all project routes
   server.addHook("preValidation", async (request, reply) => {
     try {
       await request.jwtVerify();
@@ -49,6 +102,7 @@ export default async function projectRoutes(server: FastifyInstance) {
     try {
       const user = request.user as { sub: string };
       const data = createProjectSchema.parse(request.body);
+      const memory = normalizeProjectMemory(data.memory ?? emptyProjectMemory());
 
       const [newProject] = await db
         .insert(projects)
@@ -57,6 +111,7 @@ export default async function projectRoutes(server: FastifyInstance) {
           title: data.title,
           description: data.description,
           techPreferences: data.techPreferences,
+          memory,
           scaleTarget: data.scaleTarget,
           isPublic: data.isPublic,
         })
@@ -73,22 +128,16 @@ export default async function projectRoutes(server: FastifyInstance) {
     try {
       const user = request.user as { sub: string };
       const { id } = request.params as { id: string };
+      const result = await getOwnedProject(id, user.sub);
 
-      const [project] = await db
-        .select()
-        .from(projects)
-        .where(eq(projects.id, id))
-        .limit(1);
-
-      if (!project) {
-        return reply.status(404).send({ error: "Project not found" });
-      }
-
-      if (project.userId !== user.sub && !project.isPublic) {
+      if (!result.ok) {
+        if (result.error === "not_found") {
+          return reply.status(404).send({ error: "Project not found" });
+        }
         return reply.status(403).send({ error: "Forbidden" });
       }
 
-      return reply.send({ project });
+      return reply.send({ project: result.project });
     } catch (error) {
       server.log.error(error);
       return reply.status(500).send({ error: "Internal server error" });
@@ -115,12 +164,17 @@ export default async function projectRoutes(server: FastifyInstance) {
         return reply.status(403).send({ error: "Forbidden" });
       }
 
+      const patch: Record<string, unknown> = {
+        ...data,
+        updatedAt: new Date(),
+      };
+      if (data.memory) {
+        patch.memory = normalizeProjectMemory(data.memory);
+      }
+
       const [updatedProject] = await db
         .update(projects)
-        .set({
-          ...data,
-          updatedAt: new Date(),
-        })
+        .set(patch)
         .where(eq(projects.id, id))
         .returning();
 
@@ -128,6 +182,194 @@ export default async function projectRoutes(server: FastifyInstance) {
     } catch (error) {
       server.log.error(error);
       return reply.status(400).send({ error: "Invalid project data" });
+    }
+  });
+
+  /**
+   * Add a memory fact (Ted-style "remember that…")
+   * POST /projects/:id/memory/facts
+   */
+  await server.post("/projects/:id/memory/facts", async (request, reply) => {
+    try {
+      const user = request.user as { sub: string };
+      const { id } = request.params as { id: string };
+      const body = addFactSchema.parse(request.body);
+
+      const [project] = await db
+        .select()
+        .from(projects)
+        .where(eq(projects.id, id))
+        .limit(1);
+
+      if (!project) {
+        return reply.status(404).send({ error: "Project not found" });
+      }
+      if (project.userId !== user.sub) {
+        return reply.status(403).send({ error: "Forbidden" });
+      }
+
+      const memory = normalizeProjectMemory(project.memory);
+      const fact: MemoryFact = {
+        id: createFactId(),
+        content: body.content.trim(),
+        tags: body.tags.map((t) => t.toLowerCase()),
+        createdAt: Date.now(),
+      };
+      memory.facts.unshift(fact);
+
+      const [updated] = await db
+        .update(projects)
+        .set({ memory, updatedAt: new Date() })
+        .where(eq(projects.id, id))
+        .returning();
+
+      return reply.status(201).send({ fact, memory: updated.memory });
+    } catch (error) {
+      server.log.error(error);
+      return reply.status(400).send({ error: "Invalid fact data" });
+    }
+  });
+
+  /**
+   * Delete a memory fact
+   * DELETE /projects/:id/memory/facts/:factId
+   */
+  await server.delete(
+    "/projects/:id/memory/facts/:factId",
+    async (request, reply) => {
+      try {
+        const user = request.user as { sub: string };
+        const { id, factId } = request.params as { id: string; factId: string };
+
+        const [project] = await db
+          .select()
+          .from(projects)
+          .where(eq(projects.id, id))
+          .limit(1);
+
+        if (!project) {
+          return reply.status(404).send({ error: "Project not found" });
+        }
+        if (project.userId !== user.sub) {
+          return reply.status(403).send({ error: "Forbidden" });
+        }
+
+        const memory = normalizeProjectMemory(project.memory);
+        memory.facts = memory.facts.filter((f) => f.id !== factId);
+
+        const [updated] = await db
+          .update(projects)
+          .set({ memory, updatedAt: new Date() })
+          .where(eq(projects.id, id))
+          .returning();
+
+        return reply.send({ memory: updated.memory });
+      } catch (error) {
+        server.log.error(error);
+        return reply.status(500).send({ error: "Internal server error" });
+      }
+    },
+  );
+
+  /**
+   * Replace constraints / stack / preferences on memory
+   * PUT /projects/:id/memory
+   */
+  await server.put("/projects/:id/memory", async (request, reply) => {
+    try {
+      const user = request.user as { sub: string };
+      const { id } = request.params as { id: string };
+      const body = memorySchema.parse(request.body) ?? emptyProjectMemory();
+
+      const [project] = await db
+        .select()
+        .from(projects)
+        .where(eq(projects.id, id))
+        .limit(1);
+
+      if (!project) {
+        return reply.status(404).send({ error: "Project not found" });
+      }
+      if (project.userId !== user.sub) {
+        return reply.status(403).send({ error: "Forbidden" });
+      }
+
+      const existing = normalizeProjectMemory(project.memory);
+      const incoming = normalizeProjectMemory(body);
+      const merged: ProjectMemory = {
+        schema: 1,
+        facts: incoming.facts.length ? incoming.facts : existing.facts,
+        constraints: incoming.constraints,
+        stack: incoming.stack,
+        preferences: incoming.preferences,
+      };
+
+      const [updated] = await db
+        .update(projects)
+        .set({ memory: merged, updatedAt: new Date() })
+        .where(eq(projects.id, id))
+        .returning();
+
+      return reply.send({ memory: updated.memory });
+    } catch (error) {
+      server.log.error(error);
+      return reply.status(400).send({ error: "Invalid memory data" });
+    }
+  });
+
+  /**
+   * Start generation from a project (loads memory from DB)
+   * POST /projects/:id/generate
+   */
+  await server.post("/projects/:id/generate", async (request, reply) => {
+    try {
+      const user = request.user as { sub: string };
+      const { id } = request.params as { id: string };
+      const body = generateSchema.parse(request.body ?? {});
+
+      const [project] = await db
+        .select()
+        .from(projects)
+        .where(eq(projects.id, id))
+        .limit(1);
+
+      if (!project) {
+        return reply.status(404).send({ error: "Project not found" });
+      }
+      if (project.userId !== user.sub) {
+        return reply.status(403).send({ error: "Forbidden" });
+      }
+
+      const memory = normalizeProjectMemory(project.memory);
+
+      const jobId = await orchestrator.startGeneration({
+        projectId: project.id,
+        userId: user.sub,
+        projectName: project.title,
+        projectDescription: project.description,
+        techPreferences: (project.techPreferences as Record<string, any>) || {},
+        memory,
+        scaleTarget: project.scaleTarget || "medium",
+        aiProvider: body.aiProvider,
+        aiModel: body.aiModel,
+        generationOptions: body.generationOptions,
+      });
+
+      await db
+        .update(projects)
+        .set({
+          status: "generating",
+          generationCount: (project.generationCount || 0) + 1,
+          updatedAt: new Date(),
+        })
+        .where(eq(projects.id, id));
+
+      return reply.status(201).send({ jobId, success: true });
+    } catch (error) {
+      server.log.error(error);
+      return reply.status(500).send({
+        error: error instanceof Error ? error.message : "Internal server error",
+      });
     }
   });
 
