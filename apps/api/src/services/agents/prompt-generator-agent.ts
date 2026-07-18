@@ -1,5 +1,10 @@
 import type { AIProvider } from "../ai/types";
 import type { ProjectContext } from "../pipeline/types";
+import {
+  CURSOR_BLUEPRINT_SECTIONS,
+  PLANNER_CRAFT_RULES,
+  SHARED_JSON_SYSTEM_RULE,
+} from "./shared-agent-rules";
 
 export interface PromptGeneratorInput {
   projectName: string;
@@ -10,6 +15,8 @@ export interface PromptGeneratorInput {
   backendOutput: any;
   frontendOutput: any;
   apiOutput: any;
+  prdOutput?: any;
+  securityOutput?: any;
 }
 
 export interface CodingPrompt {
@@ -20,8 +27,15 @@ export interface CodingPrompt {
   best_practices: string[];
 }
 
+/**
+ * Cursor-first handoff — Ted blueprint structure + supporting prompt catalog.
+ */
 export interface PromptGeneratorOutput {
   project_context_summary: string;
+  /** Paste-ready Cursor/Claude execution blueprint (markdown) */
+  cursor_blueprint: string;
+  /** Short system/rules block for .cursorrules or Cursor project rules */
+  cursor_rules: string;
   coding_prompts: CodingPrompt[];
   general_instructions: string[];
   code_style_guidelines: string[];
@@ -34,19 +48,62 @@ export class PromptGeneratorAgent {
     const analyzer = input.analyzerOutput || {};
     const architecture = input.architectureOutput || {};
     const database = input.databaseOutput || {};
+    const prd = input.prdOutput || {};
+    const security = input.securityOutput || {};
 
-    return `You are the AI CODING PROMPT GENERATOR AGENT.
+    const goals = Array.isArray(prd.goals) ? prd.goals.slice(0, 5) : [];
+    const outOfScope = Array.isArray(prd.out_of_scope)
+      ? prd.out_of_scope.slice(0, 5)
+      : [];
+    const threats = Array.isArray(security.threat_model)
+      ? security.threat_model.slice(0, 3)
+      : [];
 
-Generate optimized prompts for AI coding assistants for: ${input.projectName}
+    return `You are the CURSOR HANDOFF + PROMPT GENERATOR AGENT.
 
-Project Type: ${analyzer.project_type || "Unknown"}
+Your primary job: produce a paste-ready execution blueprint for Cursor (and similar coding agents), using the Ted/Entity handoff structure. Secondary: a small catalog of supporting prompts.
+
+PROJECT:
+Name: ${input.projectName}
+Description: ${input.projectDescription}
+
+ANALYSIS:
+Type: ${analyzer.project_type || "Unknown"}
+Complexity: ${analyzer.complexity || "Unknown"}
+
+STACK:
 Frontend: ${architecture.frontend?.framework || "Unknown"}
 Backend: ${architecture.backend?.framework || "Unknown"}
-Database: ${database.database_type || "Unknown"}
+Database: ${database.database_type || database.database?.primary || "Unknown"}
+Auth: ${architecture.auth?.strategy || "Unknown"}
+
+PRD GOALS:
+${goals.length ? goals.map((g: string, i: number) => `${i + 1}. ${g}`).join("\n") : "(none)"}
+
+NON-GOALS:
+${outOfScope.length ? outOfScope.map((g: string, i: number) => `${i + 1}. ${g}`).join("\n") : "(none)"}
+
+TOP SECURITY CONCERNS:
+${
+  threats.length
+    ? threats
+        .map(
+          (t: any, i: number) =>
+            `${i + 1}. [${t.severity || "?"}] ${t.threat || t} → ${t.mitigation || ""}`,
+        )
+        .join("\n")
+    : "(none)"
+}
+
+${PLANNER_CRAFT_RULES}
+
+${CURSOR_BLUEPRINT_SECTIONS}
 
 Return ONLY this JSON:
 {
   "project_context_summary": "",
+  "cursor_blueprint": "",
+  "cursor_rules": "",
   "coding_prompts": [{ "tool": "", "purpose": "", "prompt": "", "context_instructions": [], "best_practices": [] }],
   "general_instructions": [],
   "code_style_guidelines": [],
@@ -55,35 +112,39 @@ Return ONLY this JSON:
 }
 
 REQUIREMENTS:
-- project_context_summary: 2-3 sentences about project and tech stack
-- coding_prompts: 6-8 prompts for different tools (Cursor, Claude, GitHub Copilot, etc.)
-- Each prompt: specific purpose, optimized prompt text, 3-4 context instructions, 3-4 best practices
-- general_instructions: 5-7 general AI coding guidelines
-- code_style_guidelines: 4-6 style rules specific to the tech stack
-- debugging_prompts: 4-6 debugging-specific prompts
-- optimization_prompts: 4-6 performance optimization prompts
+- project_context_summary: 2-3 sentences (stack + what ships)
+- cursor_blueprint: FULL markdown string with ALL required sections above. No preamble outside the markdown. Terse. No production code dumps — interfaces/pseudocode OK. Plan steps atomic (≤ ~2h). Verification demands evidence.
+- cursor_rules: 8–20 short bullet rules (plain text, one rule per line) for Cursor project rules — stack, style, security, testing, do-nots
+- coding_prompts: exactly 4 items covering Cursor IDE, Claude/ChatGPT, GitHub Copilot, Code Review — each with 3 context_instructions and 3 best_practices
+- general_instructions: 5 items
+- code_style_guidelines: 4 items specific to this stack
+- debugging_prompts: 4 items
+- optimization_prompts: 4 items
 
-PROMPT TOOLS TO COVER:
-- Cursor IDE
-- Claude/ChatGPT
-- GitHub Copilot
-- VS Code extensions
-- Terminal/CLI assistants
-- Code review prompts
-
-Each prompt should be:
-- Specific to the project's tech stack
-- Actionable and clear
-- Include relevant context
-- Follow best practices for AI prompt engineering`;
+Handoff line in cursor_blueprint must target Cursor.`;
   }
 
-  async execute(aiProvider: AIProvider, input: PromptGeneratorInput, context?: ProjectContext): Promise<PromptGeneratorOutput> {
+  async execute(
+    aiProvider: AIProvider,
+    input: PromptGeneratorInput,
+    context?: ProjectContext,
+  ): Promise<PromptGeneratorOutput> {
     const prompt = this.generatePrompt(input);
-    const response = await aiProvider.generate([
-      { role: "system", content: "You are an AI prompt engineering specialist. Create optimized prompts for coding assistants. Return only JSON." },
-      { role: "user", content: prompt },
-    ], { model: context?.aiModel, temperature: 0.7, maxTokens: 4000, responseFormat: "json" });
+    const response = await aiProvider.generate(
+      [
+        {
+          role: "system",
+          content: `You are an AI prompt engineering specialist focused on Cursor-ready architectural handoffs. ${SHARED_JSON_SYSTEM_RULE}`,
+        },
+        { role: "user", content: prompt },
+      ],
+      {
+        model: context?.aiModel,
+        temperature: 0.55,
+        maxTokens: 5000,
+        responseFormat: "json",
+      },
+    );
 
     const output = this.parseOutput(response.content);
     this.validateOutput(output);
@@ -101,14 +162,28 @@ Each prompt should be:
 
       return {
         project_context_summary: parsed.project_context_summary || "",
-        coding_prompts: Array.isArray(parsed.coding_prompts) ? parsed.coding_prompts : [],
-        general_instructions: Array.isArray(parsed.general_instructions) ? parsed.general_instructions : [],
-        code_style_guidelines: Array.isArray(parsed.code_style_guidelines) ? parsed.code_style_guidelines : [],
-        debugging_prompts: Array.isArray(parsed.debugging_prompts) ? parsed.debugging_prompts : [],
-        optimization_prompts: Array.isArray(parsed.optimization_prompts) ? parsed.optimization_prompts : [],
+        cursor_blueprint: parsed.cursor_blueprint || "",
+        cursor_rules: parsed.cursor_rules || "",
+        coding_prompts: Array.isArray(parsed.coding_prompts)
+          ? parsed.coding_prompts
+          : [],
+        general_instructions: Array.isArray(parsed.general_instructions)
+          ? parsed.general_instructions
+          : [],
+        code_style_guidelines: Array.isArray(parsed.code_style_guidelines)
+          ? parsed.code_style_guidelines
+          : [],
+        debugging_prompts: Array.isArray(parsed.debugging_prompts)
+          ? parsed.debugging_prompts
+          : [],
+        optimization_prompts: Array.isArray(parsed.optimization_prompts)
+          ? parsed.optimization_prompts
+          : [],
       };
     } catch (error) {
-      throw new Error(`Failed to parse PromptGenerator output: ${error instanceof Error ? error.message : "Unknown error"}`);
+      throw new Error(
+        `Failed to parse PromptGenerator output: ${error instanceof Error ? error.message : "Unknown error"}`,
+      );
     }
   }
 
@@ -118,45 +193,82 @@ Each prompt should be:
     if (!output.project_context_summary) {
       errors.push("project_context_summary cannot be empty");
     }
+    if (!output.cursor_blueprint || output.cursor_blueprint.length < 80) {
+      errors.push("cursor_blueprint must be a substantial markdown handoff");
+    } else {
+      const required = [
+        "## Objective",
+        "## Context",
+        "## Constraints",
+        "## Acceptance Criteria",
+        "## Files & Interfaces",
+        "## Plan",
+        "## Verification",
+        "## Handoff",
+      ];
+      for (const section of required) {
+        if (!output.cursor_blueprint.includes(section)) {
+          errors.push(`cursor_blueprint missing section: ${section}`);
+        }
+      }
+    }
+    if (!output.cursor_rules) {
+      errors.push("cursor_rules cannot be empty");
+    }
 
-    // Validate coding prompts
-    if (output.coding_prompts.length < 6 || output.coding_prompts.length > 8) {
-      errors.push("coding_prompts must have 6-8 items");
+    if (output.coding_prompts.length < 4 || output.coding_prompts.length > 6) {
+      errors.push("coding_prompts must have 4-6 items");
     }
 
     output.coding_prompts.forEach((prompt, i) => {
       if (!prompt.tool) errors.push(`coding_prompts[${i}].tool cannot be empty`);
-      if (!prompt.purpose) errors.push(`coding_prompts[${i}].purpose cannot be empty`);
-      if (!prompt.prompt) errors.push(`coding_prompts[${i}].prompt cannot be empty`);
-      if (prompt.context_instructions.length < 3 || prompt.context_instructions.length > 4) {
-        errors.push(`coding_prompts[${i}].context_instructions must have 3-4 items`);
+      if (!prompt.purpose)
+        errors.push(`coding_prompts[${i}].purpose cannot be empty`);
+      if (!prompt.prompt)
+        errors.push(`coding_prompts[${i}].prompt cannot be empty`);
+      if (
+        !Array.isArray(prompt.context_instructions) ||
+        prompt.context_instructions.length < 3
+      ) {
+        errors.push(
+          `coding_prompts[${i}].context_instructions must have at least 3 items`,
+        );
       }
-      if (prompt.best_practices.length < 3 || prompt.best_practices.length > 4) {
-        errors.push(`coding_prompts[${i}].best_practices must have 3-4 items`);
+      if (
+        !Array.isArray(prompt.best_practices) ||
+        prompt.best_practices.length < 3
+      ) {
+        errors.push(
+          `coding_prompts[${i}].best_practices must have at least 3 items`,
+        );
       }
     });
 
-    // Validate arrays
-    if (output.general_instructions.length < 5 || output.general_instructions.length > 7) {
-      errors.push("general_instructions must have 5-7 items");
+    if (output.general_instructions.length < 4) {
+      errors.push("general_instructions must have at least 4 items");
     }
-    if (output.code_style_guidelines.length < 4 || output.code_style_guidelines.length > 6) {
-      errors.push("code_style_guidelines must have 4-6 items");
+    if (output.code_style_guidelines.length < 3) {
+      errors.push("code_style_guidelines must have at least 3 items");
     }
-    if (output.debugging_prompts.length < 4 || output.debugging_prompts.length > 6) {
-      errors.push("debugging_prompts must have 4-6 items");
+    if (output.debugging_prompts.length < 3) {
+      errors.push("debugging_prompts must have at least 3 items");
     }
-    if (output.optimization_prompts.length < 4 || output.optimization_prompts.length > 6) {
-      errors.push("optimization_prompts must have 4-6 items");
+    if (output.optimization_prompts.length < 3) {
+      errors.push("optimization_prompts must have at least 3 items");
     }
 
     if (errors.length > 0) {
-      throw new Error(`PromptGenerator output validation failed:\n${errors.join("\n")}`);
+      throw new Error(
+        `PromptGenerator output validation failed:\n${errors.join("\n")}`,
+      );
     }
   }
 
-  getTokenEstimate(_input: PromptGeneratorInput): { input: number; output: number } {
-    return { input: 2500, output: 2500 };
+  getTokenEstimate(_input: PromptGeneratorInput): {
+    input: number;
+    output: number;
+  } {
+    return { input: 3200, output: 3200 };
   }
 }
 
