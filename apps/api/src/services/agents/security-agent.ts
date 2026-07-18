@@ -1,5 +1,6 @@
 import type { AIProvider } from "../ai/types";
 import type { ProjectContext } from "../pipeline/types";
+import { SECURITY_CRAFT_RULES, SHARED_JSON_SYSTEM_RULE } from "./shared-agent-rules";
 
 export interface SecurityInput {
   projectName: string;
@@ -66,10 +67,13 @@ export class SecurityAgent {
 
     return `You are the SECURITY ARCHITECT AGENT.
 
+${SECURITY_CRAFT_RULES}
+
 Design comprehensive security architecture for: ${input.projectName}
 
 Project Type: ${analyzer.project_type || "Unknown"}
 Complexity: ${analyzer.complexity || "Unknown"}
+Description: ${input.projectDescription}
 Auth Strategy: ${architecture.auth?.strategy || "Unknown"}
 API Auth: ${api.authentication?.type || "Unknown"}
 
@@ -130,7 +134,7 @@ REQUIREMENTS:
   async execute(aiProvider: AIProvider, input: SecurityInput, context?: ProjectContext): Promise<SecurityOutput> {
     const prompt = this.generatePrompt(input);
     const response = await aiProvider.generate([
-      { role: "system", content: "You are a security architect. Return only JSON." },
+      { role: "system", content: `You are a security architect. ${SECURITY_CRAFT_RULES} ${SHARED_JSON_SYSTEM_RULE}` },
       { role: "user", content: prompt },
     ], { model: context?.aiModel, temperature: 0.7, maxTokens: 3000, responseFormat: "json" });
 
