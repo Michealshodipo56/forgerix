@@ -253,6 +253,14 @@ export const projects = pgTable("projects", {
   title: varchar("title", { length: 256 }).notNull(),
   description: text("description").notNull(),
   techPreferences: jsonb("tech_preferences").default({}),
+  /** Ted-style project memory: facts, constraints, stack, preferences */
+  memory: jsonb("memory").default({
+    schema: 1,
+    facts: [],
+    constraints: [],
+    stack: [],
+    preferences: {},
+  }),
   scaleTarget: scaleTargetEnum("scale_target").default("medium"),
   status: projectStatusEnum("status").default("draft"),
   generationCount: integer("generation_count").default(0),
