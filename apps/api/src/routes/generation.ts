@@ -11,6 +11,24 @@ const startGenerationSchema = z.object({
   projectName: z.string().min(1),
   projectDescription: z.string().min(10),
   techPreferences: z.record(z.any()).optional(),
+  memory: z
+    .object({
+      schema: z.literal(1).optional(),
+      facts: z
+        .array(
+          z.object({
+            id: z.string().optional(),
+            content: z.string(),
+            tags: z.array(z.string()).optional(),
+            createdAt: z.number().optional(),
+          }),
+        )
+        .optional(),
+      constraints: z.array(z.string()).optional(),
+      stack: z.array(z.string()).optional(),
+      preferences: z.record(z.string()).optional(),
+    })
+    .optional(),
   scaleTarget: z.enum(["small", "medium", "large", "enterprise"]).optional(),
   aiProvider: z.string(),
   aiModel: z.string().optional(),
@@ -34,6 +52,7 @@ export default async function generationRoutes(server: FastifyInstance) {
         projectName: body.projectName,
         projectDescription: body.projectDescription,
         techPreferences: body.techPreferences,
+        memory: body.memory as StartGenerationInput["memory"],
         scaleTarget: body.scaleTarget,
         aiProvider: body.aiProvider,
         aiModel: body.aiModel,
