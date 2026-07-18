@@ -1,4 +1,9 @@
 import type { ProjectContext, AgentType } from "./types";
+import {
+  enrichDescriptionWithMemory,
+  normalizeProjectMemory,
+  type ProjectMemory,
+} from "../memory/project-memory";
 
 export interface BuildContextInput {
   projectId: string;
@@ -6,6 +11,7 @@ export interface BuildContextInput {
   projectName: string;
   projectDescription: string;
   techPreferences?: Record<string, any>;
+  memory?: ProjectMemory | null;
   scaleTarget?: string;
   aiProvider: string;
   aiModel?: string;
@@ -21,12 +27,24 @@ export class ContextBuilder {
    * Build initial project context
    */
   buildInitialContext(input: BuildContextInput): ProjectContext {
+    const memory = normalizeProjectMemory(input.memory);
+    const hasMemory =
+      memory.facts.length > 0 ||
+      memory.constraints.length > 0 ||
+      memory.stack.length > 0 ||
+      Object.keys(memory.preferences).length > 0;
+
     return {
       projectId: input.projectId,
       userId: input.userId,
       projectName: input.projectName,
-      projectDescription: input.projectDescription,
+      // Enrich description so every agent inherits Ted-style memory without per-agent edits
+      projectDescription: enrichDescriptionWithMemory(
+        input.projectDescription,
+        hasMemory ? memory : null,
+      ),
       techPreferences: input.techPreferences || {},
+      memory: hasMemory ? memory : undefined,
       scaleTarget: input.scaleTarget || "medium",
       aiProvider: input.aiProvider,
       aiModel: input.aiModel,
@@ -35,6 +53,7 @@ export class ContextBuilder {
       metadata: {
         createdAt: new Date().toISOString(),
         version: 1,
+        hasProjectMemory: hasMemory,
       },
     };
   }
