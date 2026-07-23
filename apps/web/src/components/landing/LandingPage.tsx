@@ -5,8 +5,6 @@ import { LazyMotion, domAnimation } from "framer-motion";
 
 import { CustomCursor } from "./CustomCursor";
 import { GlassRail } from "./GlassRail";
-import { LandingCTA } from "./LandingCTA";
-import { LandingDashboard } from "./LandingDashboard";
 import { LandingDocs } from "./LandingDocs";
 import { LandingFAQ } from "./LandingFAQ";
 import { LandingFeatures } from "./LandingFeatures";
@@ -21,6 +19,8 @@ import { ScrollProgress } from "./ScrollProgress";
 import { LandingHero } from "./LandingHero";
 import { LandingLoader } from "./LandingLoader";
 import { LandingStats } from "./LandingStats";
+import { LandingWordmark } from "./LandingWordmark";
+import { LandingDashboard } from "./LandingDashboard";
 import sectionStyles from "./sections.module.css";
 import styles from "./landing.module.css";
 
@@ -78,8 +78,8 @@ export function LandingPage() {
             <LandingPricing />
             <LandingFAQ />
             <LandingDocs />
-            <LandingCTA />
             <LandingFooter />
+            <LandingWordmark />
           </div>
         </div>
       </div>

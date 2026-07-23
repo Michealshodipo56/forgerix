@@ -1,9 +1,7 @@
 "use client";
 
-import { ArrowRight, Check, Loader2 } from "lucide-react";
-import Link from "next/link";
+import { Check, Loader2 } from "lucide-react";
 
-import { Counter } from "./Counter";
 import { Reveal } from "./Reveal";
 import { WorkflowDiagram } from "./WorkflowDiagram";
 import styles from "./sections.module.css";
@@ -42,12 +40,6 @@ const stages: {
   },
 ];
 
-const metrics = [
-  { value: "11", label: "AI agents" },
-  { value: "10+", label: "Doc types" },
-  { value: "~5", label: "Minutes" },
-];
-
 function stageClass(status: StageStatus) {
   if (status === "done") return styles.flowStageDone;
   if (status === "active") return styles.flowStageActive;
@@ -72,8 +64,12 @@ export function LandingProduct() {
             Idea to <span className={styles.titleAccent}>production</span>
           </h2>
           <p className={styles.lead}>
-            One description in. A complete, validated blueprint out. Five
-            automated stages — ready before your coffee cools.
+            Open PromptForge, type your product idea in plain language, and the
+            system runs a five-stage pipeline: describe, analyze, generate,
+            validate, then ship. Eleven specialized agents work the brief in
+            parallel — business analysis, PRD, architecture, database, APIs,
+            security, and more — then stitch the outputs into one consistent
+            blueprint you can export and build from.
           </p>
         </Reveal>
 
@@ -119,22 +115,6 @@ export function LandingProduct() {
             </li>
           ))}
         </ol>
-      </Reveal>
-
-      <Reveal delay={120}>
-        <div className={styles.metrics}>
-          {metrics.map((m) => (
-            <div key={m.label}>
-              <div className={styles.metricValue}>
-                <Counter value={m.value} />
-              </div>
-              <div className={styles.metricLabel}>{m.label}</div>
-            </div>
-          ))}
-          <Link href="/register" className={styles.metricCta}>
-            Start free <ArrowRight size={14} />
-          </Link>
-        </div>
       </Reveal>
     </section>
   );
