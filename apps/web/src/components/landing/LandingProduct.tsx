@@ -12,31 +12,37 @@ const stages: {
   title: string;
   status: StageStatus;
   detail: string;
+  blurb: string;
 }[] = [
   {
     title: "Describe",
     status: "done",
     detail: "Idea captured",
+    blurb: "Paste your idea in plain language — goals, users, constraints.",
   },
   {
     title: "Analyze",
     status: "done",
     detail: "Feasibility mapped",
+    blurb: "Agents map risks, scope, and technical requirements.",
   },
   {
     title: "Generate",
     status: "active",
-    detail: "7 docs in progress",
+    detail: "Docs in progress",
+    blurb: "PRD, architecture, schemas, and APIs built in parallel.",
   },
   {
     title: "Validate",
     status: "pending",
     detail: "Queued",
+    blurb: "Cross-checks keep every layer consistent before you ship.",
   },
   {
     title: "Ship",
     status: "pending",
     detail: "Queued",
+    blurb: "Export blueprints and Cursor-ready prompts to start building.",
   },
 ];
 
@@ -53,69 +59,83 @@ function connectorClass(nextStatus: StageStatus) {
 
 export function LandingProduct() {
   return (
-    <section id="product" className={styles.section}>
-      <div className={`${styles.glow} ${styles.glowRight}`} aria-hidden />
-
-      <div className={styles.split}>
-        <Reveal variant="left" className={styles.copy}>
+    <section id="product" className={`${styles.section} ${styles.saasSection}`}>
+      <div className={styles.saasLayout}>
+        <Reveal variant="left" className={styles.saasCopy}>
           <span className={styles.index}>◇ 01 — Workflow</span>
           <span className={styles.eyebrow}>How it works</span>
-          <h2 className={styles.title}>
+          <h2 className={styles.saasTitle}>
             Idea to <span className={styles.titleAccent}>production</span>
           </h2>
-          <p className={styles.lead}>
-            Open PromptForge, type your product idea in plain language, and the
-            system runs a five-stage pipeline: describe, analyze, generate,
-            validate, then ship. Eleven specialized agents work the brief in
-            parallel — business analysis, PRD, architecture, database, APIs,
-            security, and more — then stitch the outputs into one consistent
-            blueprint you can export and build from.
+          <p className={styles.saasLead}>
+            Type your product idea once. PromptForge runs a five-stage pipeline
+            and returns a full planning pack — not a chat dump.
           </p>
+
+          <ul className={styles.pointList}>
+            {stages.map((stage) => (
+              <li key={stage.title} className={styles.pointItem}>
+                <span
+                  className={`${styles.pointStatus} ${
+                    stage.status === "done"
+                      ? styles.pointDone
+                      : stage.status === "active"
+                        ? styles.pointActive
+                        : styles.pointPending
+                  }`}
+                  aria-hidden
+                />
+                <div>
+                  <strong>{stage.title}</strong>
+                  <span>{stage.blurb}</span>
+                </div>
+              </li>
+            ))}
+          </ul>
         </Reveal>
 
-        <Reveal variant="right" delay={100} className={styles.visual}>
-          <div className={styles.diagramPanel}>
-            <WorkflowDiagram />
+        <Reveal variant="right" delay={80} className={styles.saasVisual}>
+          <div className={styles.appFrame}>
+            <div className={styles.appFrameBody}>
+              <WorkflowDiagram />
+            </div>
+            <ol className={styles.flowPipeline} aria-label="Generation pipeline">
+              {stages.map((stage, i) => (
+                <li
+                  key={stage.title}
+                  className={`${styles.flowStage} ${stageClass(stage.status)}`}
+                >
+                  <span className={styles.flowNode} aria-hidden>
+                    {stage.status === "done" && (
+                      <Check size={14} strokeWidth={2.5} />
+                    )}
+                    {stage.status === "active" && (
+                      <Loader2
+                        size={16}
+                        strokeWidth={2.25}
+                        className={styles.flowSpinner}
+                      />
+                    )}
+                    {stage.status === "pending" && (
+                      <span className={styles.flowPendingDot} />
+                    )}
+                  </span>
+                  <span className={styles.flowLabel}>{stage.title}</span>
+                  <span className={styles.flowDetail}>{stage.detail}</span>
+                  {i < stages.length - 1 && (
+                    <span
+                      className={`${styles.flowConnector} ${connectorClass(
+                        stages[i + 1].status,
+                      )}`}
+                      aria-hidden
+                    />
+                  )}
+                </li>
+              ))}
+            </ol>
           </div>
         </Reveal>
       </div>
-
-      <Reveal delay={80}>
-        <ol className={styles.flowPipeline} aria-label="Generation pipeline">
-          {stages.map((stage, i) => (
-            <li
-              key={stage.title}
-              className={`${styles.flowStage} ${stageClass(stage.status)}`}
-            >
-              <span className={styles.flowNode} aria-hidden>
-                {stage.status === "done" && (
-                  <Check size={16} strokeWidth={2.5} />
-                )}
-                {stage.status === "active" && (
-                  <Loader2
-                    size={18}
-                    strokeWidth={2.25}
-                    className={styles.flowSpinner}
-                  />
-                )}
-                {stage.status === "pending" && (
-                  <span className={styles.flowPendingDot} />
-                )}
-              </span>
-              <span className={styles.flowLabel}>{stage.title}</span>
-              <span className={styles.flowDetail}>{stage.detail}</span>
-              {i < stages.length - 1 && (
-                <span
-                  className={`${styles.flowConnector} ${connectorClass(
-                    stages[i + 1].status,
-                  )}`}
-                  aria-hidden
-                />
-              )}
-            </li>
-          ))}
-        </ol>
-      </Reveal>
     </section>
   );
 }
