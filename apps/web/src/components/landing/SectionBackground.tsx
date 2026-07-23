@@ -2,7 +2,6 @@
 
 import { useEffect, useRef } from "react";
 
-import { Particles } from "./Particles";
 import styles from "./sections.module.css";
 
 const sparks = [
@@ -22,7 +21,7 @@ const sparks = [
  *
  * The three orbs each get a slow, bounded scroll-linked parallax offset
  * (on top of their own local drift keyframe) for a sense of depth as the
- * page scrolls, on top of the drifting particle field below.
+ * page scrolls.
  */
 export function SectionBackground() {
   const orbARef = useRef<HTMLDivElement>(null);
@@ -81,7 +80,6 @@ export function SectionBackground() {
         </span>
       ))}
       <div className={styles.ambientNoise} />
-      <Particles />
     </div>
   );
 }

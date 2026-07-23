@@ -150,30 +150,23 @@
   display: none;
 }
 
-/* Viewport-sized particle field — kept to viewport height (not page height)
-   so the canvas backing store stays small; a scroll-driven transform keeps
-   it visually pinned within the shell as the user scrolls, similar to
-   position: sticky but immune to ancestor overflow/contain quirks. */
-.particleLayer {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100vh;
-  z-index: 1;
-  pointer-events: none;
-  contain: layout paint;
-}
-
-.particleCanvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-
 .sectionIntro {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   max-width: 640px;
-  margin-bottom: clamp(28px, 4vw, 44px);
+  margin: 0 auto clamp(28px, 4vw, 44px);
+  text-align: center;
+}
+
+.sectionIntro .title,
+.sectionIntro .lead {
+  width: 100%;
+}
+
+.sectionIntro .lead {
+  margin-left: auto;
+  margin-right: auto;
 }
 
 /* Reveal — driven by Framer Motion (see Reveal.tsx); layout helpers only */
@@ -269,6 +262,10 @@
 
 .titleAccent {
   color: var(--purple);
+}
+
+.titlePhrase {
+  white-space: nowrap;
 }
 
 .lead {
@@ -2949,9 +2946,5 @@
 
   .orbParallax {
     transform: none !important;
-  }
-
-  .particleLayer {
-    display: none;
   }
 }

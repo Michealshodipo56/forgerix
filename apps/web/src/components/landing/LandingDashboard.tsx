@@ -14,6 +14,7 @@ import { useState } from "react";
 import { CardHover } from "./CardHover";
 import { Counter } from "./Counter";
 import { Reveal } from "./Reveal";
+import { RevealItem, RevealStagger } from "./RevealStagger";
 import styles from "./sections.module.css";
 
 const tabs = ["Overview", "Documents", "Generate"] as const;
@@ -30,19 +31,30 @@ export function LandingDashboard() {
 
   return (
     <section className={styles.section} id="platform">
-      <Reveal className={styles.sectionIntro}>
-        <span className={styles.index}>◇ 00 — Platform</span>
-        <span className={styles.eyebrow}>Live workspace</span>
-        <h2 className={styles.title}>
-          Your command <span className={styles.titleAccent}>center</span>
-        </h2>
-        <p className={styles.lead}>
-          Projects, documents, and AI generation in one glass workspace —
-          built for builders who plan before they ship.
-        </p>
-      </Reveal>
+      <RevealStagger className={styles.sectionIntro} stagger={0.08}>
+        <RevealItem>
+          <span className={styles.index}>◇ 00 — Platform</span>
+        </RevealItem>
+        <RevealItem>
+          <span className={styles.eyebrow}>Live workspace</span>
+        </RevealItem>
+        <RevealItem>
+          <h2 className={styles.title}>
+            Your{" "}
+            <span className={styles.titlePhrase}>
+              command <span className={styles.titleAccent}>center</span>
+            </span>
+          </h2>
+        </RevealItem>
+        <RevealItem>
+          <p className={styles.lead}>
+            Projects, documents, and AI generation in one glass workspace —
+            built for builders who plan before they ship.
+          </p>
+        </RevealItem>
+      </RevealStagger>
 
-      <Reveal delay={80} variant="scale">
+      <Reveal delay={320} variant="scale">
         <CardHover>
           <div className={styles.dashboardShell} data-cursor-hover>
             <div className={styles.dashboardChrome}>
