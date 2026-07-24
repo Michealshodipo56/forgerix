@@ -62,7 +62,7 @@ export default function ProjectDetailPage() {
       // API may return { project } or a bare project depending on client mapping
       const projectData =
         data && typeof data === "object" && "project" in (data as object)
-          ? ((data as { project: Project }).project)
+          ? ((data as unknown as { project: Project }).project)
           : data;
       const normalized: Project = {
         ...projectData,
