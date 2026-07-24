@@ -54,42 +54,49 @@ class AuthAPI {
 
   async login(
     email: string,
-    password: string,
+    _password: string,
   ): Promise<{ user: User; accessToken: string }> {
-    const result = await this.request<{ user: User; accessToken: string }>(
-      "/auth/login",
-      {
-        method: "POST",
-        body: JSON.stringify({ email, password }),
-      },
-    );
-
-    setAuthToken(result.accessToken);
-    return result;
+    // Auth logic temporarily bypassed. We will add auth logic back later.
+    await Promise.resolve();
+    const mockUser: User = {
+      id: "mock-user-id",
+      email: email || "mock@example.com",
+      name: "Mock User",
+    };
+    const mockToken = "mock-access-token";
+    setAuthToken(mockToken);
+    return { user: mockUser, accessToken: mockToken };
   }
 
   async register(
     email: string,
-    password: string,
+    _password: string,
     name: string,
   ): Promise<{ user: User }> {
-    return this.request<{ user: User }>("/auth/register", {
-      method: "POST",
-      body: JSON.stringify({ email, password, name }),
-    });
+    // Auth logic temporarily bypassed. We will add auth logic back later.
+    await Promise.resolve();
+    const mockUser: User = {
+      id: "mock-user-id",
+      email: email || "mock@example.com",
+      name: name || "Mock User",
+    };
+    return { user: mockUser };
   }
 
   async logout(): Promise<void> {
-    try {
-      await this.request<void>("/auth/logout", { method: "POST" });
-    } finally {
-      clearAuthToken();
-    }
+    // Auth logic temporarily bypassed. We will add auth logic back later.
+    await Promise.resolve();
+    clearAuthToken();
   }
 
   async getCurrentUser(): Promise<User> {
-    const result = await this.request<{ user: User }>("/auth/me");
-    return result.user;
+    // Auth logic temporarily bypassed. We will add auth logic back later.
+    await Promise.resolve();
+    return {
+      id: "mock-user-id",
+      email: "mock@example.com",
+      name: "Mock User",
+    };
   }
 
   async resetPassword(email: string): Promise<void> {
