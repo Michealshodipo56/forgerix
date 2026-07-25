@@ -1,5 +1,6 @@
 import type { AIProvider } from "../ai/types";
 import type { ProjectContext } from "../pipeline/types";
+
 import {
   CURSOR_BLUEPRINT_SECTIONS,
   PLANNER_CRAFT_RULES,
