@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { RoadmapAgent } from "./roadmap-agent";
+
 import type { AIProvider } from "../ai/types";
+
+import { RoadmapAgent } from "./roadmap-agent";
 
 describe("RoadmapAgent", () => {
   let agent: RoadmapAgent;
