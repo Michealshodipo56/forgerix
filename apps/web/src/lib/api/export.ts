@@ -32,8 +32,8 @@ export interface ExportResult {
   error?: string;
 }
 
-import { getAuthToken } from "./client";
 import { getApiBaseUrl } from "./base-url";
+import { getAuthToken } from "./client";
 
 const API_BASE = getApiBaseUrl();
 
