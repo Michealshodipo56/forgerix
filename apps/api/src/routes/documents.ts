@@ -1,4 +1,5 @@
 import type { FastifyInstance, FastifyRequest, FastifyReply } from "fastify";
+
 import { documentStore } from "../services/documents";
 
 export default async function documentRoutes(server: FastifyInstance) {
