@@ -21,8 +21,8 @@ import { useToast } from "@/components/feedback/Toast";
 import { Input } from "@/components/forms/Input";
 import { Badge } from "@/components/foundation/Badge";
 import { Button } from "@/components/foundation/Button";
-import { useAuth } from "@/lib/auth";
 import { settingsApi, type UserSettings } from "@/lib/api/settings";
+import { useAuth } from "@/lib/auth";
 
 import styles from "./page.module.css";
 
