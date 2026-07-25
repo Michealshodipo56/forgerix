@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { PromptGeneratorAgent } from "./prompt-generator-agent";
+
 import type { AIProvider } from "../ai/types";
+
+import { PromptGeneratorAgent } from "./prompt-generator-agent";
 
 const SAMPLE_BLUEPRINT = `# Blueprint: PromptForge MVP
 
