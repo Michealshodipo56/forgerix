@@ -1,9 +1,10 @@
 'use client';
 
-import React, { Component, ReactNode } from 'react';
-import { trackErrorBoundary, analytics } from '@/lib/analytics';
-import { Button } from '@/components/foundation/Button';
+import React, { Component, type ReactNode } from 'react';
+
 import { Card, CardContent, CardHeader } from '@/components/data-display/Card';
+import { Button } from '@/components/foundation/Button';
+import { trackErrorBoundary, analytics } from '@/lib/analytics';
 
 interface Props {
   children: ReactNode;
