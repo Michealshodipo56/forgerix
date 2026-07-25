@@ -1,4 +1,5 @@
 import type { FastifyRequest, FastifyReply } from "fastify";
+
 import { db } from "../db";
 import { auditLogs } from "../db/schema";
 
