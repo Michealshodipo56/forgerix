@@ -1,12 +1,14 @@
 "use client";
 
-import React, { useState, useRef, useEffect } from "react";
 import { Search, Filter, X, FileText, User, Settings, Command } from "lucide-react";
+import React, { useState, useRef, useEffect } from "react";
+
 import { Input } from "@/components/forms/Input";
-import { Button } from "@/components/foundation/Button";
 import { Badge } from "@/components/foundation/Badge";
+import { Button } from "@/components/foundation/Button";
 import { useDebounce } from "@/hooks/useDebounce";
 import { useLocalStorage } from "@/hooks/useLocalStorage";
+
 import styles from "./GlobalSearch.module.css";
 
 interface SearchResult {
