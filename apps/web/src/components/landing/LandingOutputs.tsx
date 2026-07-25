@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import {
   FileText,
   Network,
@@ -9,6 +8,7 @@ import {
   Terminal,
   FileDown,
 } from "lucide-react";
+import { useState } from "react";
 
 import { OutputPreviewVisual } from "./OutputPreviewVisual";
 import { Reveal } from "./Reveal";
