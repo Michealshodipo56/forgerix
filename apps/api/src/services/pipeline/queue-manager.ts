@@ -1,6 +1,8 @@
 import { eq, and } from "drizzle-orm";
+
 import { db } from "../../db";
 import { generationJobs, projects } from "../../db/schema";
+
 import type { AgentType, JobStatus, ProjectContext } from "./types";
 
 export interface CreateJobInput {
