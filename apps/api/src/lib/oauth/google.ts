@@ -10,7 +10,7 @@ export interface GoogleProfile {
 
 export function getGoogleAuthUrl(state: string): string {
   const params = new URLSearchParams({
-    client_id: process.env.GOOGLE_CLIENT_ID!,
+    client_id: process.env.GOOGLE_CLIENT_ID,
     redirect_uri: getOAuthCallbackUrl("google"),
     response_type: "code",
     scope: "openid email profile",
@@ -28,8 +28,8 @@ export async function exchangeGoogleCode(code: string): Promise<GoogleProfile> {
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({
       code,
-      client_id: process.env.GOOGLE_CLIENT_ID!,
-      client_secret: process.env.GOOGLE_CLIENT_SECRET!,
+      client_id: process.env.GOOGLE_CLIENT_ID,
+      client_secret: process.env.GOOGLE_CLIENT_SECRET,
       redirect_uri: getOAuthCallbackUrl("google"),
       grant_type: "authorization_code",
     }),
