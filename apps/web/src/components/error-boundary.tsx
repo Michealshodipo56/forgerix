@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+
 import { trackErrorBoundary } from '@/lib/analytics';
 
 interface ErrorBoundaryState {
