@@ -74,7 +74,7 @@ export async function findOrCreateOAuthUser(input: {
       .where(eq(users.id, existingProviderUser.id))
       .returning();
 
-    return updated!;
+    return updated;
   }
 
   const [existingEmailUser] = await db
@@ -110,7 +110,7 @@ export async function findOrCreateOAuthUser(input: {
     })
     .returning();
 
-  return created!;
+  return created;
 }
 
 export async function completeOAuthLogin(
