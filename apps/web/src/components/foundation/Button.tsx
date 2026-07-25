@@ -1,7 +1,7 @@
 import React from "react";
 
-import { cn } from "@/lib/utils";
 import { prefersReducedMotion } from "@/lib/accessibility";
+import { cn } from "@/lib/utils";
 
 import styles from "./Button.module.css";
 
