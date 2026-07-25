@@ -1,6 +1,5 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
 import { 
   Settings, 
   Zap, 
@@ -14,12 +13,15 @@ import {
   Plus,
   Trash2
 } from "lucide-react";
+import React, { useState, useEffect } from "react";
+
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/data-display/Card";
-import { Button } from "@/components/foundation/Button";
+import { useToast } from "@/components/feedback/Toast";
 import { Input } from "@/components/forms/Input";
 import { Badge } from "@/components/foundation/Badge";
-import { useToast } from "@/components/feedback/Toast";
+import { Button } from "@/components/foundation/Button";
 import { useLocalStorage } from "@/hooks/useLocalStorage";
+
 import styles from "./page.module.css";
 
 interface AIProvider {
