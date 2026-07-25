@@ -3,9 +3,9 @@
 import { List } from "lucide-react";
 import React from "react";
 
+import styles from "./DocumentToc.module.css";
 import type { TocItem } from "./markdown-utils";
 
-import styles from "./DocumentToc.module.css";
 
 interface DocumentTocProps {
   items: TocItem[];
