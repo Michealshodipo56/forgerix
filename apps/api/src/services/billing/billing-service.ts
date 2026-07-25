@@ -10,6 +10,7 @@ import {
   userUsage,
   users
 } from "../../db/schema";
+
 import type {
   SubscriptionPlan,
   UserSubscription,
@@ -521,23 +522,23 @@ export class BillingService {
 
     switch (event.type) {
       case "checkout.session.completed":
-        await this.handleCheckoutCompleted(event.data.object as any);
+        await this.handleCheckoutCompleted(event.data.object);
         break;
 
       case "customer.subscription.updated":
-        await this.handleSubscriptionUpdated(event.data.object as any);
+        await this.handleSubscriptionUpdated(event.data.object);
         break;
 
       case "customer.subscription.deleted":
-        await this.handleSubscriptionDeleted(event.data.object as any);
+        await this.handleSubscriptionDeleted(event.data.object);
         break;
 
       case "invoice.payment_succeeded":
-        await this.handlePaymentSucceeded(event.data.object as any);
+        await this.handlePaymentSucceeded(event.data.object);
         break;
 
       case "invoice.payment_failed":
-        await this.handlePaymentFailed(event.data.object as any);
+        await this.handlePaymentFailed(event.data.object);
         break;
 
       default:
@@ -571,7 +572,7 @@ export class BillingService {
           planId,
           stripeSubscriptionId: subscription.id,
           status: subscription.status,
-          billingCycle: billingCycle as any,
+          billingCycle: billingCycle,
           currentPeriodStart: new Date(subscription.current_period_start * 1000),
           currentPeriodEnd: new Date(subscription.current_period_end * 1000),
           cancelAtPeriodEnd: false,
@@ -589,7 +590,7 @@ export class BillingService {
           stripeSubscriptionId: subscription.id,
           stripeCustomerId: session.customer as string,
           status: subscription.status,
-          billingCycle: billingCycle as any,
+          billingCycle: billingCycle,
           currentPeriodStart: new Date(subscription.current_period_start * 1000),
           currentPeriodEnd: new Date(subscription.current_period_end * 1000),
         });
