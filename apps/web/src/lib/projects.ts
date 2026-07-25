@@ -49,7 +49,6 @@ export interface ProjectDocument {
   updatedAt: string;
 }
 
-import { getAuthToken } from "@/lib/api/client";
 import { getApiBaseUrl } from "@/lib/api/base-url";
 
 // API base URL
