@@ -1,28 +1,28 @@
 "use client";
 
-import { Inter, Space_Mono, Unbounded } from "next/font/google";
 import { LazyMotion, domAnimation } from "framer-motion";
+import { Inter, Space_Mono, Unbounded } from "next/font/google";
 
 import { CustomCursor } from "./CustomCursor";
 import { GlassRail } from "./GlassRail";
+import styles from "./landing.module.css";
+import { LandingDashboard } from "./LandingDashboard";
 import { LandingDocs } from "./LandingDocs";
 import { LandingFAQ } from "./LandingFAQ";
 import { LandingFeatures } from "./LandingFeatures";
 import { LandingFooter } from "./LandingFooter";
+import { LandingHero } from "./LandingHero";
+import { LandingLoader } from "./LandingLoader";
 import { LandingMarquee } from "./LandingMarquee";
 import { LandingNavbar } from "./LandingNavbar";
 import { LandingOutputs } from "./LandingOutputs";
 import { LandingPricing } from "./LandingPricing";
 import { LandingProduct } from "./LandingProduct";
-import { SectionBackground } from "./SectionBackground";
-import { ScrollProgress } from "./ScrollProgress";
-import { LandingHero } from "./LandingHero";
-import { LandingLoader } from "./LandingLoader";
 import { LandingStats } from "./LandingStats";
 import { LandingWordmark } from "./LandingWordmark";
-import { LandingDashboard } from "./LandingDashboard";
+import { ScrollProgress } from "./ScrollProgress";
+import { SectionBackground } from "./SectionBackground";
 import sectionStyles from "./sections.module.css";
-import styles from "./landing.module.css";
 
 const inter = Inter({
   subsets: ["latin"],
