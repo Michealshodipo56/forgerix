@@ -1,5 +1,6 @@
 import type { AIProvider } from "../ai/types";
 import type { ProjectContext } from "../pipeline/types";
+
 import type { AnalyzerOutput } from "./analyzer-agent";
 
 export interface BusinessAnalysisInput {
