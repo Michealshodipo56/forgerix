@@ -1,5 +1,5 @@
-import { beforeAll, afterAll, afterEach } from 'vitest';
 import { config } from 'dotenv';
+import { beforeAll, afterAll, afterEach } from 'vitest';
 
 // Load test environment variables
 config({ path: '.env.test' });
