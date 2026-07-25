@@ -5,22 +5,22 @@ import multipart from "@fastify/multipart";
 import { config } from "dotenv";
 import Fastify from "fastify";
 
+import { db } from "./db";
+import { initSentry, captureApiError } from "./lib/sentry";
+import { auditLogger } from "./middleware/audit-log";
+import { globalRateLimit, authRateLimit } from "./middleware/rate-limit";
+import { redis } from "./redis";
 import authRoutes from "./routes/auth";
+import billingRoutes from "./routes/billing";
+import documentRoutes from "./routes/documents";
+import exportRoutes from "./routes/export";
+import generationRoutes from "./routes/generation";
+import healthRoutes from "./routes/health";
 import oauthRoutes from "./routes/oauth";
 import profileRoutes from "./routes/profile";
 import projectRoutes from "./routes/projects";
-import generationRoutes from "./routes/generation";
-import documentRoutes from "./routes/documents";
-import exportRoutes from "./routes/export";
-import shareRoutes from "./routes/share";
 import settingsRoutes from "./routes/settings";
-import billingRoutes from "./routes/billing";
-import healthRoutes from "./routes/health";
-import { globalRateLimit, authRateLimit } from "./middleware/rate-limit";
-import { auditLogger } from "./middleware/audit-log";
-import { initSentry, captureApiError } from "./lib/sentry";
-import { db } from "./db";
-import { redis } from "./redis";
+import shareRoutes from "./routes/share";
 
 config();
 
