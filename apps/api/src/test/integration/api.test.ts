@@ -1,7 +1,7 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import Fastify, { FastifyInstance } from 'fastify';
-import jwt from '@fastify/jwt';
 import cors from '@fastify/cors';
+import jwt from '@fastify/jwt';
+import Fastify, { type FastifyInstance } from 'fastify';
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 
 describe('API Integration Tests', () => {
   let app: FastifyInstance;
