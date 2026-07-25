@@ -1,12 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AIProvider } from "../ai/types";
+
 import type { AnalyzerOutput } from "./analyzer-agent";
 import type { ArchitectureOutput } from "./architecture-agent";
+import { BackendAgent } from "./backend-agent";
 import type { DatabaseOutput } from "./database-agent";
 import type { PRDOutput } from "./prd-agent";
 import type { UserStoriesOutput } from "./user-stories-agent";
-import { BackendAgent } from "./backend-agent";
 
 describe("BackendAgent", () => {
   let agent: BackendAgent;
