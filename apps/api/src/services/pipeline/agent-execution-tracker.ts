@@ -1,6 +1,8 @@
 import { eq } from "drizzle-orm";
+
 import { db } from "../../db";
 import { agentExecutions } from "../../db/schema";
+
 import type { AgentType, AgentStatus } from "./types";
 
 export interface CreateAgentExecutionInput {
@@ -209,8 +211,8 @@ export class AgentExecutionTracker {
       .filter((exec) => exec.startedAt && exec.completedAt)
       .reduce((sum, exec) => {
         const duration =
-          new Date(exec.completedAt!).getTime() -
-          new Date(exec.startedAt!).getTime();
+          new Date(exec.completedAt).getTime() -
+          new Date(exec.startedAt).getTime();
         return sum + duration;
       }, 0);
 
