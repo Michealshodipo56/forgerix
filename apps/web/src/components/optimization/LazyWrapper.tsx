@@ -1,6 +1,7 @@
 "use client";
 
 import React, { Suspense, type ComponentType } from "react";
+
 import { Spinner } from "@/components/foundation/Spinner";
 
 interface LazyWrapperProps {
