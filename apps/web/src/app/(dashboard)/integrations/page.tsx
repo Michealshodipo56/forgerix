@@ -1,6 +1,5 @@
 "use client";
 
-import React, { useState } from "react";
 import { 
   Plus, 
   Settings, 
@@ -16,12 +15,15 @@ import {
   AlertCircle,
   RefreshCw
 } from "lucide-react";
+import React, { useState } from "react";
+
 import { Card, CardHeader, CardContent } from "@/components/data-display/Card";
-import { Button } from "@/components/foundation/Button";
-import { Input } from "@/components/forms/Input";
-import { Badge } from "@/components/foundation/Badge";
 import { Modal } from "@/components/feedback/Modal";
 import { useToast } from "@/components/feedback/Toast";
+import { Input } from "@/components/forms/Input";
+import { Badge } from "@/components/foundation/Badge";
+import { Button } from "@/components/foundation/Button";
+
 import styles from "./page.module.css";
 
 interface Integration {
