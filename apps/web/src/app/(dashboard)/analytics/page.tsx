@@ -1,6 +1,5 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
 import { 
   BarChart, 
   PieChart, 
@@ -11,10 +10,13 @@ import {
   DollarSign,
   Download
 } from "lucide-react";
+import React, { useState, useEffect } from "react";
+
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/data-display/Card";
-import { Button } from "@/components/foundation/Button";
-import { Badge } from "@/components/foundation/Badge";
 import { useToast } from "@/components/feedback/Toast";
+import { Badge } from "@/components/foundation/Badge";
+import { Button } from "@/components/foundation/Button";
+
 import styles from "./page.module.css";
 
 interface AnalyticsData {
