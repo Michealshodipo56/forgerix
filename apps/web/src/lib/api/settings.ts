@@ -102,8 +102,8 @@ export interface SettingsExportData {
   version: string;
 }
 
-import { apiCall, getAuthToken } from "./client";
 import { getApiBaseUrl } from "./base-url";
+import { apiCall, getAuthToken } from "./client";
 
 const API_BASE = getApiBaseUrl();
 
