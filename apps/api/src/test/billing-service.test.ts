@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+
 import { BillingService } from '../services/billing/billing-service';
 
 // Mock Stripe
