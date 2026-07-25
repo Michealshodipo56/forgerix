@@ -5,6 +5,7 @@
  */
 
 import { config } from "dotenv";
+
 import { db } from "../db";
 import { subscriptionPlans } from "../db/schema";
 
