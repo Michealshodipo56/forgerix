@@ -4,7 +4,6 @@ import { z } from "zod";
 
 import { db } from "../db";
 import { projects } from "../db/schema";
-import { orchestrator } from "../services/pipeline/orchestrator";
 import {
   createFactId,
   emptyProjectMemory,
@@ -12,6 +11,7 @@ import {
   type MemoryFact,
   type ProjectMemory,
 } from "../services/memory/project-memory";
+import { orchestrator } from "../services/pipeline/orchestrator";
 
 const memorySchema = z
   .object({
