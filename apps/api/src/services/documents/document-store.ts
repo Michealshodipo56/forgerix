@@ -318,7 +318,7 @@ ${output.out_of_scope.map((item: string, i: number) => `${i + 1}. ${item}`).join
       if (!storiesByEpic.has(story.epic)) {
         storiesByEpic.set(story.epic, []);
       }
-      storiesByEpic.get(story.epic)!.push(story);
+      storiesByEpic.get(story.epic).push(story);
     });
 
     return `# User Stories & Development Plan
