@@ -1,7 +1,8 @@
 'use client';
 
-import { createContext, useContext, useEffect, Suspense, type ReactNode } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
+import { createContext, useContext, useEffect, Suspense, type ReactNode } from 'react';
+
 import { initGA, trackPageView, trackWebVitals } from '@/lib/analytics';
 
 interface AnalyticsContextValue {
