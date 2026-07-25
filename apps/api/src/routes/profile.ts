@@ -1,7 +1,8 @@
+import fs from "fs/promises";
+
 import { compare } from "bcrypt";
 import { eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyRequest } from "fastify";
-import fs from "fs/promises";
 import { z } from "zod";
 
 import {
