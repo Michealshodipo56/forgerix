@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+
 import { settingsApi, type UserSettings } from "@/lib/api/settings";
 
 const DEFAULT_SETTINGS: UserSettings = {
