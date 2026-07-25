@@ -15,9 +15,16 @@ import {
 } from "lucide-react";
 import React, { useState, useRef, useEffect, useMemo, useCallback } from "react";
 
+
+import { Modal } from "@/components/feedback/Modal";
+import { useToast } from "@/components/feedback/Toast";
+import { Badge } from "@/components/foundation/Badge";
+import { Button } from "@/components/foundation/Button";
+import type { ProjectDocument } from "@/lib/projects";
+
 import { DocumentSearch } from "./DocumentSearch";
-import styles from "./DocumentViewer.module.css";
 import { DocumentToc } from "./DocumentToc";
+import styles from "./DocumentViewer.module.css";
 import {
   countSearchMatches,
   extractToc,
@@ -25,12 +32,6 @@ import {
   renderMarkdown,
 } from "./markdown-utils";
 import { VersionHistoryPanel } from "./VersionHistoryPanel";
-
-import { Modal } from "@/components/feedback/Modal";
-import { useToast } from "@/components/feedback/Toast";
-import { Badge } from "@/components/foundation/Badge";
-import { Button } from "@/components/foundation/Button";
-import type { ProjectDocument } from "@/lib/projects";
 
 interface DocumentViewerProps {
   document: ProjectDocument;
