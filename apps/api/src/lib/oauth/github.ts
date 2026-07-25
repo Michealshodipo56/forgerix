@@ -17,7 +17,7 @@ interface GitHubEmail {
 
 export function getGitHubAuthUrl(state: string): string {
   const params = new URLSearchParams({
-    client_id: process.env.GITHUB_CLIENT_ID!,
+    client_id: process.env.GITHUB_CLIENT_ID,
     redirect_uri: getOAuthCallbackUrl("github"),
     scope: "read:user user:email",
     state,
@@ -40,8 +40,8 @@ export async function exchangeGitHubCode(code: string): Promise<{
     },
     body: new URLSearchParams({
       code,
-      client_id: process.env.GITHUB_CLIENT_ID!,
-      client_secret: process.env.GITHUB_CLIENT_SECRET!,
+      client_id: process.env.GITHUB_CLIENT_ID,
+      client_secret: process.env.GITHUB_CLIENT_SECRET,
       redirect_uri: getOAuthCallbackUrl("github"),
     }),
   });
