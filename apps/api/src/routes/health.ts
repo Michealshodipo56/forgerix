@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
-import { FastifyPluginAsync } from 'fastify';
+import { type FastifyPluginAsync } from 'fastify';
+
 import { db } from '../db/index.js';
 import { redis } from '../redis/index.js';
 
