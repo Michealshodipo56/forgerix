@@ -1,5 +1,6 @@
 import type { AIProvider } from "../ai/types";
 import type { ProjectContext } from "../pipeline/types";
+
 import { SECURITY_CRAFT_RULES, SHARED_JSON_SYSTEM_RULE } from "./shared-agent-rules";
 
 export interface SecurityInput {
