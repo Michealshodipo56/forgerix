@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import styles from "./landing.module.css";
 import { HeroSpotlight } from "./HeroSpotlight";
+import styles from "./landing.module.css";
 
 const floatingCards = [
   {
