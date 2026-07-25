@@ -1,9 +1,10 @@
-import type { ProjectContext, AgentType } from "./types";
 import {
   enrichDescriptionWithMemory,
   normalizeProjectMemory,
   type ProjectMemory,
 } from "../memory/project-memory";
+
+import type { ProjectContext, AgentType } from "./types";
 
 export interface BuildContextInput {
   projectId: string;
