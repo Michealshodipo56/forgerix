@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+
 import { RateLimiter } from '../middleware/rate-limit';
 
 describe('RateLimiter', () => {
