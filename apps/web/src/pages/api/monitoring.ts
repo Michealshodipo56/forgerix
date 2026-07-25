@@ -1,5 +1,5 @@
-import type { NextApiRequest, NextApiResponse } from "next";
 import * as Sentry from "@sentry/nextjs";
+import type { NextApiRequest, NextApiResponse } from "next";
 
 interface MonitoringData {
   type: string;
