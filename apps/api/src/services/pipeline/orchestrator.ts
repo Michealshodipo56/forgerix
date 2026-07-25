@@ -1,4 +1,3 @@
-import { getAIProvider } from "../ai/factory";
 import {
   analyzerAgent,
   businessAnalysisAgent,
@@ -14,12 +13,14 @@ import {
   promptGeneratorAgent,
   validationAgent,
 } from "../agents";
+import { getAIProvider } from "../ai/factory";
+import { billingService } from "../billing";
 import { documentStore } from "../documents";
+
+import { agentExecutionTracker } from "./agent-execution-tracker";
+import { agentScheduler } from "./agent-scheduler";
 import { contextBuilder } from "./context-builder";
 import { queueManager } from "./queue-manager";
-import { agentScheduler } from "./agent-scheduler";
-import { agentExecutionTracker } from "./agent-execution-tracker";
-import { billingService } from "../billing";
 import type { AgentType, AgentOutput, ProjectContext } from "./types";
 import { MAX_RETRY_COUNT, RETRY_DELAY_MS } from "./types";
 
