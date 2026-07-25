@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
 import { Save, Eye, EyeOff } from "lucide-react";
+import React, { useEffect, useState } from "react";
 
 import {
   Card,
@@ -9,13 +9,13 @@ import {
   CardTitle,
   CardContent,
 } from "@/components/data-display/Card";
+import { useToast } from "@/components/feedback/Toast";
 import { Input } from "@/components/forms/Input";
 import { Button } from "@/components/foundation/Button";
 import { AvatarUpload } from "@/components/profile/AvatarUpload";
 import { SessionList } from "@/components/profile/SessionList";
-import { useToast } from "@/components/feedback/Toast";
-import { useAuth } from "@/lib/auth";
 import { profileApi } from "@/lib/api/profile";
+import { useAuth } from "@/lib/auth";
 
 import styles from "./page.module.css";
 
