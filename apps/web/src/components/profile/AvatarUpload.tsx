@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useRef, useState } from "react";
 import { Camera, Trash2 } from "lucide-react";
+import React, { useRef, useState } from "react";
 
 import { Avatar } from "@/components/foundation/Avatar";
 import { Button } from "@/components/foundation/Button";
