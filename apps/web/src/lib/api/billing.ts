@@ -90,8 +90,8 @@ export interface AddPaymentMethodRequest {
 
 import { cached, cache } from "../cache";
 
-import { getAuthToken } from "./client";
 import { getApiBaseUrl } from "./base-url";
+import { getAuthToken } from "./client";
 
 const API_BASE = getApiBaseUrl();
 
