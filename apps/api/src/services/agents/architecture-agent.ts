@@ -1,13 +1,14 @@
 import type { AIProvider } from "../ai/types";
 import type { ProjectContext } from "../pipeline/types";
+
 import type { AnalyzerOutput } from "./analyzer-agent";
 import type { BusinessAnalysisOutput } from "./business-analysis-agent";
 import type { PRDOutput } from "./prd-agent";
-import type { UserStoriesOutput } from "./user-stories-agent";
 import {
   ARCHITECTURE_CRAFT_RULES,
   SHARED_JSON_SYSTEM_RULE,
 } from "./shared-agent-rules";
+import type { UserStoriesOutput } from "./user-stories-agent";
 
 export interface ArchitectureInput {
   projectName: string;
