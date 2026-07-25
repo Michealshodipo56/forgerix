@@ -1,7 +1,7 @@
 import React, { forwardRef, useId } from "react";
 
-import { cn } from "@/lib/utils";
 import { ariaUtils } from "@/lib/accessibility";
+import { cn } from "@/lib/utils";
 
 import styles from "./Input.module.css";
 
