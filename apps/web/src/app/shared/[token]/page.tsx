@@ -1,7 +1,5 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
-import { useParams } from "next/navigation";
 import { 
   Lock,
   Mail,
@@ -13,12 +11,14 @@ import {
   CheckCircle,
   ExternalLink
 } from "lucide-react";
+import { useParams } from "next/navigation";
+import React, { useState, useEffect } from "react";
 
-import { Button } from "@/components/foundation/Button";
-import { Input } from "@/components/forms/Input";
-import { Badge } from "@/components/foundation/Badge";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/data-display/Card";
 import { useToast } from "@/components/feedback/Toast";
+import { Input } from "@/components/forms/Input";
+import { Badge } from "@/components/foundation/Badge";
+import { Button } from "@/components/foundation/Button";
 import { shareApi, type SharedProjectInfo, type ShareAccessInfo } from "@/lib/api/share";
 
 import styles from "./page.module.css";
