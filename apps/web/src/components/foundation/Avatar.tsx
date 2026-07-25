@@ -1,7 +1,7 @@
 import React from "react";
 
-import { cn } from "@/lib/utils";
 import { resolveAssetUrl } from "@/lib/api/client";
+import { cn } from "@/lib/utils";
 
 import styles from "./Avatar.module.css";
 
