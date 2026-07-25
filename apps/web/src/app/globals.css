@@ -17,6 +17,7 @@ html {
   -moz-tab-size: 4;
   tab-size: 4;
   scroll-behavior: smooth;
+  background-color: var(--bg-base);
 }
 
 body {
@@ -36,22 +37,12 @@ html:has([data-landing]) {
   color-scheme: light;
 }
 
-html:has([data-landing]),
-html:has([data-landing]) body {
-  background-color: #d4ccf0;
-}
-
 /* Auth pages share the landing page's lavender palette too (see
    app/(auth)/layout.module.css) — this keeps any sliver of body background
    revealed by mobile viewport-height quirks on-brand instead of flashing
    the app's dark theme underneath. */
 html:has([data-auth]) {
   color-scheme: light;
-}
-
-html:has([data-auth]),
-html:has([data-auth]) body {
-  background-color: #d4ccf0;
 }
 
 /* =====================================================================
