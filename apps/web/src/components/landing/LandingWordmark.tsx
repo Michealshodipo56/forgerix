@@ -1,7 +1,7 @@
 "use client";
 
-import { Reveal } from "./Reveal";
 import styles from "./landing.module.css";
+import { Reveal } from "./Reveal";
 
 export function LandingWordmark() {
   return (
