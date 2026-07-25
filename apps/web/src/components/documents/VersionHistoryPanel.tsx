@@ -3,12 +3,13 @@
 import { Clock, RotateCcw, Eye } from "lucide-react";
 import React, { useEffect, useState, useCallback } from "react";
 
-import styles from "./VersionHistoryPanel.module.css";
 
 import { useToast } from "@/components/feedback/Toast";
 import { Badge } from "@/components/foundation/Badge";
 import { Button } from "@/components/foundation/Button";
 import { projectsAPI, type ProjectDocument } from "@/lib/projects";
+
+import styles from "./VersionHistoryPanel.module.css";
 
 interface VersionHistoryPanelProps {
   projectId: string;
