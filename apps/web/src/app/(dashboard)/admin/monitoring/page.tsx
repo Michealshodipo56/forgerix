@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+
 import { PerformanceMonitor, usePerformanceMonitor } from '@/components/performance-monitor';
 import { auditPageAccessibility } from '@/lib/accessibility';
 import { getApiOrigin } from '@/lib/api/base-url';
