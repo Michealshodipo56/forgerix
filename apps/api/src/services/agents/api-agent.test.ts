@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { ApiAgent } from "./api-agent";
+
 import type { AIProvider } from "../ai/types";
+
+import { ApiAgent } from "./api-agent";
 
 describe("ApiAgent", () => {
   let agent: ApiAgent;
