@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
 import { Monitor, Smartphone, Trash2 } from "lucide-react";
+import React, { useCallback, useEffect, useState } from "react";
 
 import { Badge } from "@/components/foundation/Badge";
 import { Button } from "@/components/foundation/Button";
