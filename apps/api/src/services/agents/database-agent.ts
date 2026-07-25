@@ -1,9 +1,10 @@
 import type { AIProvider } from "../ai/types";
 import type { ProjectContext } from "../pipeline/types";
+
 import type { AnalyzerOutput } from "./analyzer-agent";
+import type { ArchitectureOutput } from "./architecture-agent";
 import type { PRDOutput } from "./prd-agent";
 import type { UserStoriesOutput } from "./user-stories-agent";
-import type { ArchitectureOutput } from "./architecture-agent";
 
 export interface DatabaseInput {
   projectName: string;
