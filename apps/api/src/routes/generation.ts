@@ -1,10 +1,11 @@
 import type { FastifyInstance, FastifyRequest, FastifyReply } from "fastify";
 import { z } from "zod";
+
+import { agentExecutionTracker } from "../services/pipeline/agent-execution-tracker";
+import { agentScheduler } from "../services/pipeline/agent-scheduler";
 import { orchestrator } from "../services/pipeline/orchestrator";
 import type { StartGenerationInput } from "../services/pipeline/orchestrator";
 import { queueManager } from "../services/pipeline/queue-manager";
-import { agentExecutionTracker } from "../services/pipeline/agent-execution-tracker";
-import { agentScheduler } from "../services/pipeline/agent-scheduler";
 
 const startGenerationSchema = z.object({
   projectId: z.string().uuid(),
