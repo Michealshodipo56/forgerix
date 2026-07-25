@@ -1,14 +1,16 @@
+import fs from "fs/promises";
+import path from "path";
+
 import { eq } from "drizzle-orm";
-import puppeteer, { type Browser, type Page } from "puppeteer";
 import JSZip from "jszip";
 import { marked } from "marked";
 import { nanoid } from "nanoid";
-import fs from "fs/promises";
-import path from "path";
+import puppeteer, { type Browser, type Page } from "puppeteer";
 
 import { db } from "../../db";
 import { projects, documents, exportJobs, users } from "../../db/schema";
 import { documentStore } from "../documents";
+
 import type { 
   ExportOptions, 
   ExportResult, 
@@ -179,7 +181,7 @@ export class ExportService {
     // Filter documents if specific ones are requested
     if (options.includeDocuments && options.includeDocuments.length > 0) {
       projectDocuments = projectDocuments.filter(doc => 
-        options.includeDocuments!.includes(doc.id)
+        options.includeDocuments.includes(doc.id)
       );
     }
 
@@ -200,13 +202,13 @@ export class ExportService {
         description: project.description,
         techPreferences: project.techPreferences as Record<string, any>,
         scaleTarget: project.scaleTarget,
-        createdAt: project.createdAt!.toISOString(),
-        updatedAt: project.updatedAt!.toISOString(),
+        createdAt: project.createdAt.toISOString(),
+        updatedAt: project.updatedAt.toISOString(),
       },
       documents,
       metadata: {
         exportedAt: new Date().toISOString(),
-        exportedBy: project.userId!,
+        exportedBy: project.userId,
         version: "1.0.0",
         format: options.format,
       },
