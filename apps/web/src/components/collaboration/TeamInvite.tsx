@@ -1,12 +1,14 @@
 "use client";
 
-import React, { useState } from "react";
 import { Plus, Mail, X, Check, Copy, Users } from "lucide-react";
+import React, { useState } from "react";
+
 import { Modal } from "@/components/feedback/Modal";
-import { Button } from "@/components/foundation/Button";
+import { useToast } from "@/components/feedback/Toast";
 import { Input } from "@/components/forms/Input";
 import { Badge } from "@/components/foundation/Badge";
-import { useToast } from "@/components/feedback/Toast";
+import { Button } from "@/components/foundation/Button";
+
 import styles from "./TeamInvite.module.css";
 
 interface TeamInviteProps {
