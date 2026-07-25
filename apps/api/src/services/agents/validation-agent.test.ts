@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { ValidationAgent } from "./validation-agent";
+
 import type { AIProvider } from "../ai/types";
+
+import { ValidationAgent } from "./validation-agent";
 
 describe("ValidationAgent", () => {
   let agent: ValidationAgent;
