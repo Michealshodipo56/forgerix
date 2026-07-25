@@ -1,5 +1,5 @@
-import { eq, and } from "drizzle-orm";
 import bcrypt from "bcrypt";
+import { eq, and } from "drizzle-orm";
 
 import { db } from "../../db";
 import { 
@@ -8,6 +8,7 @@ import {
   userModelPreferences,
   users 
 } from "../../db/schema";
+
 import type { 
   UserSettings, 
   AIProviderConfig, 
