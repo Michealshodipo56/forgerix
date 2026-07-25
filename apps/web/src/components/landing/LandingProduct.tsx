@@ -3,8 +3,8 @@
 import { Check, Loader2 } from "lucide-react";
 
 import { Reveal } from "./Reveal";
-import { WorkflowDiagram } from "./WorkflowDiagram";
 import styles from "./sections.module.css";
+import { WorkflowDiagram } from "./WorkflowDiagram";
 
 type StageStatus = "done" | "active" | "pending";
 
