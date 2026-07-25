@@ -1,6 +1,5 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
 import { 
   CreditCard,
   Zap,
@@ -14,11 +13,12 @@ import {
   Shield,
   ExternalLink
 } from "lucide-react";
+import React, { useState, useEffect } from "react";
 
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/data-display/Card";
-import { Button } from "@/components/foundation/Button";
-import { Badge } from "@/components/foundation/Badge";
 import { useToast } from "@/components/feedback/Toast";
+import { Badge } from "@/components/foundation/Badge";
+import { Button } from "@/components/foundation/Button";
 import { billingApi, formatPrice, formatUsage, calculateYearlySavings } from "@/lib/api/billing";
 import type { SubscriptionPlan, UserSubscription, PlanLimits } from "@/lib/api/billing";
 
