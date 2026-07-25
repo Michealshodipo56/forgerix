@@ -1,8 +1,10 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { PRDAgent } from "./prd-agent";
+
 import type { AIProvider, AIGenerateResponse } from "../ai/types";
+
 import type { AnalyzerOutput } from "./analyzer-agent";
 import type { BusinessAnalysisOutput } from "./business-analysis-agent";
+import { PRDAgent } from "./prd-agent";
 
 // Mock AI Provider
 class MockAIProvider implements AIProvider {
