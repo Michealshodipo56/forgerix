@@ -2,16 +2,16 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 
 import type { OAuthProvider } from "../lib/oauth/config";
 import {
-  getGoogleAuthUrl,
-  exchangeGoogleCode,
-} from "../lib/oauth/google";
+  isOAuthProviderConfigured,
+} from "../lib/oauth/config";
 import {
   getGitHubAuthUrl,
   exchangeGitHubCode,
 } from "../lib/oauth/github";
 import {
-  isOAuthProviderConfigured,
-} from "../lib/oauth/config";
+  getGoogleAuthUrl,
+  exchangeGoogleCode,
+} from "../lib/oauth/google";
 import {
   completeOAuthLogin,
   consumeOAuthState,
