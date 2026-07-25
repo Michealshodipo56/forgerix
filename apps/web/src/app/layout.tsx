@@ -2,10 +2,6 @@ import type { Metadata } from "next";
 import { Inter, JetBrains_Mono, Outfit } from "next/font/google";
 
 import "@/app/globals.css";
-import {
-  ThemeProvider,
-  THEME_INIT_SCRIPT,
-} from "@/components/providers/ThemeProvider";
 
 /* =====================================================================
    Font Configuration — Loaded via next/font for zero layout shift
@@ -75,12 +71,16 @@ export const metadata: Metadata = {
    Root Layout
    ===================================================================== */
 
-import { ToastProvider } from "@/components/feedback/Toast";
-import { AuthProvider } from "@/components/providers/AuthProvider";
-import { AnalyticsProvider } from "@/components/providers/AnalyticsProvider";
-import { MonitoringProvider } from "@/components/providers/MonitoringProvider";
 import { ErrorBoundary } from "@/components/error-boundary";
+import { ToastProvider } from "@/components/feedback/Toast";
 import { SkipLink } from "@/components/layout/SkipLink";
+import { AnalyticsProvider } from "@/components/providers/AnalyticsProvider";
+import { AuthProvider } from "@/components/providers/AuthProvider";
+import { MonitoringProvider } from "@/components/providers/MonitoringProvider";
+import {
+  ThemeProvider,
+  THEME_INIT_SCRIPT,
+} from "@/components/providers/ThemeProvider";
 
 export default function RootLayout({
   children,
