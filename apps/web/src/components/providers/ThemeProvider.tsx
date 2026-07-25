@@ -1,6 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useEffect } from "react";
+
 import { useSettings } from "@/hooks/useSettings";
 import type { UserSettings } from "@/lib/api/settings";
 
