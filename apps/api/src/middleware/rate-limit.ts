@@ -1,4 +1,5 @@
 import type { FastifyRequest, FastifyReply } from "fastify";
+
 import { redis } from "../redis";
 
 interface RateLimitOptions {
