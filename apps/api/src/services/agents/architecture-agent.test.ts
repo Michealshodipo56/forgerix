@@ -1,7 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { ArchitectureAgent } from "./architecture-agent";
+
 import type { AIProvider } from "../ai/types";
+
 import type { AnalyzerOutput } from "./analyzer-agent";
+import { ArchitectureAgent } from "./architecture-agent";
 import type { BusinessAnalysisOutput } from "./business-analysis-agent";
 import type { PRDOutput } from "./prd-agent";
 import type { UserStoriesOutput } from "./user-stories-agent";
