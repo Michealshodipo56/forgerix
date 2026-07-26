@@ -142,6 +142,22 @@
   gap: 12px;
 }
 
+.railTop {
+  position: absolute;
+  top: 25px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.railLogo {
+  width: clamp(44px, 3.8vw, 56px);
+  height: clamp(44px, 3.8vw, 56px);
+  object-fit: contain;
+}
+
 .railGlobe {
   font-size: 13px;
   color: var(--black);
