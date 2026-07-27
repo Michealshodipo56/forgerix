@@ -1,8 +1,7 @@
-import { createContext, useContext, useEffect, useState } from "react";
+export { authClient } from "./auth/client";
+export type { Session } from "./auth/client";
 
-import { apiCall, getAuthToken, setAuthToken, clearAuthToken } from "@/lib/api/client";
-
-export interface User {
+export type User = {
   id: string;
   email: string;
   name: string;
@@ -13,140 +12,75 @@ export interface User {
   createdAt?: string | null;
   updatedAt?: string | null;
   lastLoginAt?: string | null;
-}
-
-export interface AuthState {
-  user: User | null;
-  loading: boolean;
-  error: string | null;
-}
-
-export interface AuthContextType extends AuthState {
-  /** True while a login/register/logout action is in flight. */
-  submitting: boolean;
-  login: (email: string, password: string) => Promise<void>;
-  register: (email: string, password: string, name: string) => Promise<void>;
-  logout: () => Promise<void>;
-  resetPassword: (email: string) => Promise<void>;
-  updateProfile: (data: Partial<User>) => Promise<User>;
-  refreshUser: () => Promise<User | null>;
-  setUser: (user: User | null) => void;
-  clearError: () => void;
-}
-
-export const AuthContext = createContext<AuthContextType | null>(null);
-
-export const useAuth = () => {
-  const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error("useAuth must be used within an AuthProvider");
-  }
-  return context;
 };
 
-class AuthAPI {
-  private async request<T = unknown>(
-    endpoint: string,
-    options: RequestInit = {},
-  ): Promise<T> {
-    return apiCall<T>(endpoint, options);
-  }
+import { apiCall, setAuthToken, clearAuthToken } from "./api/client";
 
-  async login(
-    email: string,
-    password: string,
-  ): Promise<{ user: User; accessToken: string }> {
-    const result = await this.request<{ user: User; accessToken: string }>(
-      "/auth/login",
-      {
-        method: "POST",
-        body: JSON.stringify({ email, password }),
-      },
-    );
-
-    setAuthToken(result.accessToken);
-    return result;
-  }
-
-  async register(
-    email: string,
-    password: string,
-    name: string,
-  ): Promise<{ user: User }> {
-    return this.request<{ user: User }>("/auth/register", {
-      method: "POST",
-      body: JSON.stringify({ email, password, name }),
-    });
-  }
-
-  async logout(): Promise<void> {
-    try {
-      await this.request<void>("/auth/logout", { method: "POST" });
-    } finally {
-      clearAuthToken();
+async function ensureAccessToken(): Promise<string | null> {
+  try {
+    const { authClient } = await import("./auth/client");
+    const result = await authClient.getAccessToken();
+    if (result?.data?.token) {
+      setAuthToken(result.data.token);
+      return result.data.token;
     }
+  } catch {
+    // Token retrieval failed silently; fall back to local storage
   }
-
-  async getCurrentUser(): Promise<User> {
-    const result = await this.request<{ user: User }>("/auth/me");
-    return result.user;
-  }
-
-  async resetPassword(email: string): Promise<void> {
-    await this.request<void>("/auth/reset-password", {
-      method: "POST",
-      body: JSON.stringify({ email }),
-    });
-  }
-
-  async updateProfile(data: Partial<User>): Promise<User> {
-    const result = await this.request<{ user: User }>("/auth/profile", {
-      method: "PATCH",
-      body: JSON.stringify(data),
-    });
-    return result.user;
-  }
+  return null;
 }
 
-export const authAPI = new AuthAPI();
-
-export function useAuthState(): AuthState & {
-  setUser: (user: User | null) => void;
-  refreshUser: () => Promise<User | null>;
-} {
-  const [state, setState] = useState<AuthState>({
-    user: null,
-    loading: true,
-    error: null,
-  });
-
-  const refreshUser = async (): Promise<User | null> => {
-    const token = getAuthToken();
-    if (!token) {
-      setState({ user: null, loading: false, error: null });
-      return null;
-    }
-
-    try {
-      const user = await authAPI.getCurrentUser();
-      setState({ user, loading: false, error: null });
-      return user;
-    } catch {
-      clearAuthToken();
-      setState({ user: null, loading: false, error: null });
-      return null;
-    }
-  };
-
-  useEffect(() => {
-    void refreshUser();
-  }, []);
+export function useAuth() {
+  const { data, isPending, error } = authClient.useSession();
 
   return {
-    ...state,
-    setUser: (user) => setState((prev) => ({ ...prev, user })),
-    refreshUser,
+    user: data?.user ?? null,
+    session: data?.session ?? null,
+    loading: isPending,
+    error: error ? (error as Error).message : null,
+    login: async (email: string, password: string) => {
+      const { error: signInError } = await authClient.signIn.email({
+        email,
+        password,
+      });
+      if (signInError) throw new Error(signInError.message);
+      await ensureAccessToken();
+    },
+    register: async (email: string, password: string, name: string) => {
+      const { error: signUpError } = await authClient.signUp.email({
+        email,
+        password,
+        name,
+      });
+      if (signUpError) throw new Error(signUpError.message);
+      await ensureAccessToken();
+    },
+    logout: async () => {
+      await authClient.signOut();
+      clearAuthToken();
+    },
+    resetPassword: async (email: string) => {
+      const { error } = await authClient.forgetPassword({ email });
+      if (error) throw new Error(error.message);
+    },
+    refreshUser: async (): Promise<User | null> => {
+      await ensureAccessToken();
+      try {
+        const result = await apiCall<{ user: User }>("/auth/me");
+        return result.user;
+      } catch {
+        return null;
+      }
+    },
+    updateProfile: async (data: Partial<User>): Promise<User> => {
+      const result = await apiCall<{ user: User }>("/auth/profile", {
+        method: "PATCH",
+        body: JSON.stringify(data),
+      });
+      return result.user;
+    },
+    submitting: false,
+    setUser: () => {},
+    clearError: () => {},
   };
 }
-
-export { getAuthToken, setAuthToken, clearAuthToken };
