@@ -72,9 +72,9 @@
       hsla(252, 60%, 14%, 0) 40%,
       hsla(252, 55%, 11%, 0.84) 100%
     ),
-    url("/landing/realbackground.png");
+    url("/landing/pipeline_illustration.png");
   background-size: cover;
-  background-position: 76% 18%;
+  background-position: center center;
   background-color: var(--auth-lavender);
 }
 
