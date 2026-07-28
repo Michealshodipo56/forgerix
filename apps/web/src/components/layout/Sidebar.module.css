@@ -24,21 +24,13 @@
   text-decoration: none;
 }
 
-.logoMark {
+.logoImg {
   width: 32px;
   height: 32px;
   border-radius: 8px;
-  background: #0a0a0a;
-  box-shadow: 0 4px 12px rgba(10, 10, 10, 0.2);
-  position: relative;
-}
-
-.logoMark::after {
-  content: "";
-  position: absolute;
-  inset: 7px;
-  border-radius: 4px;
-  border: 2px solid rgba(255, 255, 255, 0.95);
+  object-fit: cover;
+  box-shadow: 0 4px 12px rgba(10, 10, 10, 0.16);
+  display: block;
 }
 
 .brandTitle {
@@ -169,6 +161,122 @@
   background: rgba(10, 10, 10, 0.4);
   backdrop-filter: blur(4px);
   z-index: 85;
+}
+
+/* ── Prompt Widget ──────────────────────────────────────────────────────────── */
+.widgetSection {
+  margin: 0 12px 4px;
+  padding: 12px 14px;
+  background: rgba(255, 255, 255, 0.55);
+  border: 1px solid rgba(10, 10, 10, 0.07);
+  border-radius: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.widgetHeader {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: #6e6e73;
+}
+
+.widgetIcon {
+  color: #5b42f3;
+}
+
+.promptBox {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(255, 255, 255, 0.7);
+  border: 1px solid rgba(10, 10, 10, 0.08);
+  border-radius: 10px;
+  padding: 8px 10px;
+}
+
+.promptText {
+  font-size: 11px;
+  color: #27272a;
+  font-weight: 500;
+  flex: 1;
+  margin: 0;
+  line-height: 1.4;
+}
+
+.promptCycleBtn {
+  background: none;
+  border: none;
+  color: #8e8e93;
+  cursor: pointer;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  transition: color 0.2s ease;
+}
+
+.promptCycleBtn:hover {
+  color: #5b42f3;
+}
+
+.launchPromptBtn {
+  height: 30px;
+  border-radius: 9999px;
+  border: none;
+  background: #0a0a0a;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.launchPromptBtn:hover {
+  background: #5b42f3;
+  box-shadow: 0 6px 16px rgba(91, 66, 243, 0.3);
+}
+
+/* ── Domain Chips ────────────────────────────────────────────────────────────── */
+.domainGrid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.domainChip {
+  padding: 4px 10px;
+  border-radius: 9999px;
+  border: 1px solid rgba(10, 10, 10, 0.1);
+  background: rgba(255, 255, 255, 0.6);
+  color: #52525b;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.domainChip:hover {
+  border-color: rgba(10, 10, 10, 0.25);
+  color: #0a0a0a;
+}
+
+.domainChipActive {
+  background: var(--chip-color, #5b42f3) !important;
+  border-color: var(--chip-color, #5b42f3) !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.18);
 }
 
 @media (max-width: 1024px) {
