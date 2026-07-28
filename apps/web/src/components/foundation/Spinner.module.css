@@ -1,24 +1,71 @@
+.spinnerContainer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
 .spinner {
-  animation: spin 1s linear infinite;
-  color: var(--primary-500);
+  position: relative;
+  transform-style: preserve-3d;
+  perspective: 340px;
 }
-@keyframes spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
+
+.spinner::before,
+.spinner::after {
+  box-sizing: border-box;
+  content: '';
+  display: block;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  margin-top: -1em;
+  margin-left: -1em;
+  width: 2em;
+  height: 2em;
+  transform-style: preserve-3d;
+  transform-origin: 50%;
+  perspective-origin: 50% 50%;
+  perspective: 340px;
+  /* Tinted to match the site's purple palette */
+  background-size: 2em 2em;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 266 297'%3E%3Cpath fill='%235b42f3' d='M171.508 3.25C226.208 12.858 297.113 71.491 250.896 108.41 216.582 135.82 186.528 97.062 156.801 85.773 127.073 74.484 76.888 84.216 60.129 108.41-15.98 218.281 145.277 296.668 145.277 296.668S-25.449 257.242 3.398 108.41C16.307 41.811 84.728-11.993 171.508 3.25Z'/%3E%3C/svg%3E");
 }
+
+.spinner::before {
+  transform: rotateX(60deg) rotateY(45deg) rotateZ(45deg);
+  animation: 750ms rotateBefore infinite linear reverse;
+}
+
+.spinner::after {
+  transform: rotateX(240deg) rotateY(45deg) rotateZ(45deg);
+  animation: 750ms rotateAfter infinite linear;
+}
+
+@keyframes rotateBefore {
+  from { transform: rotateX(60deg) rotateY(45deg) rotateZ(0deg); }
+  to   { transform: rotateX(60deg) rotateY(45deg) rotateZ(-360deg); }
+}
+
+@keyframes rotateAfter {
+  from { transform: rotateX(240deg) rotateY(45deg) rotateZ(0deg); }
+  to   { transform: rotateX(240deg) rotateY(45deg) rotateZ(360deg); }
+}
+
+/* Size variants — control the em base on the container */
 .spinner-sm {
-  width: 16px;
-  height: 16px;
+  font-size: 10px;
+  width: 20px;
+  height: 20px;
 }
+
 .spinner-md {
-  width: 24px;
-  height: 24px;
+  font-size: 14px;
+  width: 28px;
+  height: 28px;
 }
+
 .spinner-lg {
-  width: 32px;
-  height: 32px;
+  font-size: 20px;
+  width: 40px;
+  height: 40px;
 }
