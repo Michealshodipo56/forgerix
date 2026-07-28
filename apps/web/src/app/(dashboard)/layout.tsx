@@ -18,10 +18,19 @@ export default function DashboardLayout({
   return (
     <ProtectedRoute>
       <div className={styles.layout}>
-        <Navbar onMenuClick={() => setSidebarOpen(!sidebarOpen)} />
+        <Sidebar
+          isOpen={sidebarOpen}
+          onClose={() => setSidebarOpen(false)}
+          onNewProjectClick={() => {
+            const btn = document.getElementById("initialize-project-btn");
+            if (btn) btn.click();
+          }}
+        />
         <div className={styles.mainWrapper}>
-          <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
-          <main id="main-content" className={styles.content}>{children}</main>
+          <Navbar onMenuClick={() => setSidebarOpen(!sidebarOpen)} />
+          <main id="main-content" className={styles.content}>
+            {children}
+          </main>
         </div>
       </div>
     </ProtectedRoute>
