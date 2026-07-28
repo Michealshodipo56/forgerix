@@ -14,7 +14,6 @@ import {
   ChevronRight,
   Sparkles,
 } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import React, { useState } from "react";
@@ -81,7 +80,8 @@ export function Sidebar({
         {/* ── Brand ── */}
         <div className={styles.brandSection}>
           <Link href="/dashboard" className={styles.brandLogo}>
-            <Image
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
               src="/logo.webp"
               alt="PromptForge logo"
               width={32}
