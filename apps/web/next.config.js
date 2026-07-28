@@ -19,7 +19,7 @@ function getApiConnectOrigins() {
 
 const nextConfig = {
   reactStrictMode: true,
-  transpilePackages: ["@promptforge/shared"],
+  transpilePackages: ["@promptforge/shared", "@neondatabase/auth"],
   eslint: {
     ignoreDuringBuilds: true,
   },
