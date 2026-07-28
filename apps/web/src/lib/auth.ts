@@ -1,5 +1,8 @@
-export { authClient } from "./auth/client";
-export type { Session } from "./auth/client";
+import { authClient, type Session } from "./auth/client";
+import { apiCall, setAuthToken, clearAuthToken } from "./api/client";
+
+export { authClient };
+export type { Session };
 
 export type User = {
   id: string;
@@ -14,12 +17,9 @@ export type User = {
   lastLoginAt?: string | null;
 };
 
-import { apiCall, setAuthToken, clearAuthToken } from "./api/client";
-
 async function ensureAccessToken(): Promise<string | null> {
   try {
-    const { authClient } = await import("./auth/client");
-    const result = await authClient.getAccessToken();
+    const result = await authClient.token();
     if (result?.data?.token) {
       setAuthToken(result.data.token);
       return result.data.token;
@@ -29,6 +29,18 @@ async function ensureAccessToken(): Promise<string | null> {
   }
   return null;
 }
+
+export const authAPI = {
+  getCurrentUser: async (): Promise<User | null> => {
+    await ensureAccessToken();
+    try {
+      const result = await apiCall<{ user: User }>("/auth/me");
+      return result.user;
+    } catch {
+      return null;
+    }
+  },
+};
 
 export function useAuth() {
   const { data, isPending, error } = authClient.useSession();
@@ -60,17 +72,11 @@ export function useAuth() {
       clearAuthToken();
     },
     resetPassword: async (email: string) => {
-      const { error } = await authClient.forgetPassword({ email });
+      const { error } = await authClient.forgetPassword.emailOtp({ email });
       if (error) throw new Error(error.message);
     },
     refreshUser: async (): Promise<User | null> => {
-      await ensureAccessToken();
-      try {
-        const result = await apiCall<{ user: User }>("/auth/me");
-        return result.user;
-      } catch {
-        return null;
-      }
+      return authAPI.getCurrentUser();
     },
     updateProfile: async (data: Partial<User>): Promise<User> => {
       const result = await apiCall<{ user: User }>("/auth/profile", {
