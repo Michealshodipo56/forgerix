@@ -1,17 +1,32 @@
 .layout {
   display: flex;
-  flex-direction: column;
   min-height: 100vh;
+  min-height: 100dvh;
+  background:
+    radial-gradient(ellipse 65% 50% at 12% 12%, rgba(91, 66, 243, 0.18), transparent 60%),
+    radial-gradient(ellipse 60% 45% at 88% 88%, rgba(108, 92, 231, 0.18), transparent 60%),
+    linear-gradient(180deg, #d4ccf0 0%, #ddd6f2 45%, #e5e0ff 100%);
+  color: #0a0a0a;
+  font-family: var(--landing-inter, var(--auth-inter, sans-serif));
 }
+
 .mainWrapper {
   display: flex;
+  flex-direction: column;
   flex: 1;
+  min-width: 0;
 }
+
 .content {
   flex: 1;
-  padding: var(--layout-page-padding);
   width: 100%;
-  max-width: var(--layout-max-width);
+  max-width: 1360px;
   margin: 0 auto;
-  overflow-x: clip;
+  padding: 32px 32px 64px;
+}
+
+@media (max-width: 768px) {
+  .content {
+    padding: 20px 16px 40px;
+  }
 }
