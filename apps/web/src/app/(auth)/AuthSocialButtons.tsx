@@ -1,6 +1,6 @@
 "use client";
 
-import { getApiOrigin } from "@/lib/api/base-url";
+import { authClient } from "@/lib/auth/client";
 
 import styles from "./login/page.module.css";
 
@@ -38,12 +38,12 @@ function GithubIcon() {
   );
 }
 
-type OAuthProvider = "google" | "github";
-
-function startOAuth(provider: OAuthProvider) {
-  const returnTo = "/dashboard";
-  const url = `${getApiOrigin()}/api/v1/auth/oauth/${provider}?returnTo=${encodeURIComponent(returnTo)}`;
-  window.location.href = url;
+async function startSocialLogin(provider: "google" | "github") {
+  await authClient.signIn.social({
+    provider,
+    callbackURL: "/dashboard",
+    errorCallbackURL: "/login",
+  });
 }
 
 export function AuthSocialButtons() {
@@ -57,7 +57,7 @@ export function AuthSocialButtons() {
           type="button"
           className={styles.socialBtn}
           aria-label="Continue with Google"
-          onClick={() => startOAuth("google")}
+          onClick={() => void startSocialLogin("google")}
         >
           <GoogleIcon />
         </button>
@@ -65,7 +65,7 @@ export function AuthSocialButtons() {
           type="button"
           className={styles.socialBtn}
           aria-label="Continue with GitHub"
-          onClick={() => startOAuth("github")}
+          onClick={() => void startSocialLogin("github")}
         >
           <GithubIcon />
         </button>
