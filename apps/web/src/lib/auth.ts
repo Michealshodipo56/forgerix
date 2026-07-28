@@ -1,8 +1,8 @@
 "use client";
 
+import React, { createContext, useContext } from "react";
+
 import { authClient } from "./auth/client";
-import { apiCall, setAuthToken, clearAuthToken } from "./api/client";
-import { createContext, useContext } from "react";
 
 export { authClient };
 
@@ -22,17 +22,6 @@ export type User = {
 
 export type Session = {
   user: User;
-};
-
-export const authAPI = {
-  getCurrentUser: async (): Promise<User | null> => {
-    try {
-      const result = await apiCall<{ user: User }>("/auth/me");
-      return result.user;
-    } catch {
-      return null;
-    }
-  },
 };
 
 export interface AuthContextType {
