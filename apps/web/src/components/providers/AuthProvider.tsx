@@ -1,8 +1,11 @@
 "use client";
 
-import { useEffect } from "react";
+import { useRouter } from "next/navigation";
+import React, { useEffect, useState, useCallback } from "react";
 
-import { useAuth } from "@/lib/auth";
+import { clearAuthToken } from "@/lib/api/client";
+import { authClient } from "@/lib/auth/client";
+import { AuthContext, type User, type Session } from "@/lib/auth";
 import { setMonitoringUser } from "@/lib/monitoring";
 
 interface AuthProviderProps {
@@ -10,15 +13,154 @@ interface AuthProviderProps {
 }
 
 export function AuthProvider({ children }: AuthProviderProps) {
-  const { user } = useAuth();
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const router = useRouter();
 
+  // Use the Neon Auth / better-auth reactive session hook
+  const { data: sessionData, isPending: loading } = authClient.useSession();
+
+  const neonUser = sessionData?.user ?? null;
+
+  const user: User | null = neonUser
+    ? {
+        id: neonUser.id,
+        email: neonUser.email,
+        name: neonUser.name,
+        avatarUrl: neonUser.image ?? null,
+        image: neonUser.image ?? null,
+        emailVerified: neonUser.emailVerified,
+        createdAt: neonUser.createdAt?.toString() ?? null,
+        updatedAt: neonUser.updatedAt?.toString() ?? null,
+      }
+    : null;
+
+  const session: Session | null = user ? { user } : null;
+
+  // Sync user to monitoring
   useEffect(() => {
     if (user) {
       setMonitoringUser({ id: user.id, email: user.email });
     } else {
       setMonitoringUser(null);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id]);
+
+  const setUser = useCallback((_u: User | null) => {
+    // Session is reactive via Neon Auth; this is a no-op kept for API compatibility
+  }, []);
+
+  const clearError = useCallback(() => {
+    setError(null);
+  }, []);
+
+  const login = useCallback(
+    async (email: string, password: string) => {
+      setSubmitting(true);
+      setError(null);
+      try {
+        const { error: signInError } = await authClient.signIn.email({
+          email,
+          password,
+          callbackURL: "/dashboard",
+        });
+        if (signInError) {
+          setError(signInError.message ?? "Sign-in failed");
+          setSubmitting(false);
+          throw new Error(signInError.message);
+        }
+        // Session reactive update + redirect
+        router.push("/dashboard");
+      } catch (err) {
+        if (!error) {
+          const msg = err instanceof Error ? err.message : "Sign-in failed";
+          setError(msg);
+        }
+        setSubmitting(false);
+        throw err;
+      }
+      setSubmitting(false);
+    },
+    [router, error],
+  );
+
+  const register = useCallback(
+    async (email: string, password: string, name: string) => {
+      setSubmitting(true);
+      setError(null);
+      try {
+        const { error: signUpError } = await authClient.signUp.email({
+          email,
+          password,
+          name,
+          callbackURL: "/dashboard",
+        });
+        if (signUpError) {
+          setError(signUpError.message ?? "Registration failed");
+          setSubmitting(false);
+          throw new Error(signUpError.message);
+        }
+        router.push("/dashboard");
+      } catch (err) {
+        if (!error) {
+          const msg = err instanceof Error ? err.message : "Registration failed";
+          setError(msg);
+        }
+        setSubmitting(false);
+        throw err;
+      }
+      setSubmitting(false);
+    },
+    [router, error],
+  );
+
+  const logout = useCallback(async () => {
+    await authClient.signOut();
+    clearAuthToken();
+    router.push("/login");
+  }, [router]);
+
+  const resetPassword = useCallback(async (email: string) => {
+    const { error: err } = await authClient.forgetPassword.emailOtp({ email });
+    if (err) {
+      const msg = err.message ?? "Reset failed";
+      setError(msg);
+      throw new Error(msg);
+    }
+  }, []);
+
+  const refreshUser = useCallback(async (): Promise<User | null> => {
+    return user;
   }, [user]);
 
-  return <>{children}</>;
+  const updateProfile = useCallback(
+    async (data: Partial<User>): Promise<User> => {
+      // TODO: wire to API when profile endpoint supports it
+      return { ...user!, ...data };
+    },
+    [user],
+  );
+
+  return (
+    <AuthContext.Provider
+      value={{
+        user,
+        session,
+        loading,
+        submitting,
+        error,
+        clearError,
+        setUser,
+        login,
+        register,
+        logout,
+        resetPassword,
+        refreshUser,
+        updateProfile,
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
 }
