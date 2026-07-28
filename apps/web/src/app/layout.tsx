@@ -48,6 +48,11 @@ export const metadata: Metadata = {
   metadataBase: new URL(
     process.env.NEXT_PUBLIC_WEB_URL ?? "http://localhost:3000",
   ),
+  icons: {
+    icon: "/logo.webp",
+    shortcut: "/logo.webp",
+    apple: "/logo.webp",
+  },
   openGraph: {
     type: "website",
     title: "PromptForge — AI-Powered Project Blueprint Generator",
@@ -94,6 +99,9 @@ export default function RootLayout({
       className={`${inter.variable} ${outfit.variable} ${jetbrainsMono.variable}`}
     >
       <head>
+        <link rel="icon" type="image/webp" href="/logo.webp" />
+        <link rel="shortcut icon" type="image/webp" href="/logo.webp" />
+        <link rel="apple-touch-icon" href="/logo.webp" />
         {/* Prevent dark-mode flash before React hydrates */}
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
         {/* Google Analytics */}
