@@ -1,42 +1,266 @@
 .navbar {
-  height: var(--layout-nav-height);
+  height: 64px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 var(--spacing-6);
-  background: var(--bg-surface);
-  border-bottom: 1px solid var(--border-subtle);
+  padding: 0 28px;
+  background: rgba(255, 255, 255, 0.65);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.6);
   position: sticky;
   top: 0;
-  z-index: var(--z-sticky);
+  z-index: 100;
+  color: #0a0a0a;
 }
-.left,
+
+.left {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
 .right {
   display: flex;
   align-items: center;
-  gap: var(--spacing-4);
+  gap: 14px;
 }
-.logo {
-  font-family: var(--font-display);
-  font-weight: var(--font-weight-bold);
-  font-size: var(--text-lg);
-  color: var(--primary-500);
-}
+
 .mobileMenuBtn {
   display: none;
-  background: none;
-  border: none;
-  color: var(--text-secondary);
+  background: rgba(255, 255, 255, 0.6);
+  border: 1px solid rgba(10, 10, 10, 0.1);
+  color: #0a0a0a;
   cursor: pointer;
-  padding: var(--spacing-2);
+  padding: 6px;
+  border-radius: 8px;
+  align-items: center;
+  justify-content: center;
 }
+
 .mobileMenuBtn:hover {
-  color: var(--text-primary);
+  background: #ffffff;
 }
-@media (max-width: 1024px) {
-  .mobileMenuBtn {
-    display: block;
-  }
+
+.searchBox {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.searchIcon {
+  position: absolute;
+  left: 12px;
+  color: #6e6e73;
+  pointer-events: none;
+}
+
+.searchInput {
+  height: 36px;
+  width: 240px;
+  padding: 0 40px 0 34px;
+  background: rgba(255, 255, 255, 0.65);
+  border: 1px solid rgba(10, 10, 10, 0.1);
+  border-radius: 9999px;
+  color: #0a0a0a;
+  font-size: 13px;
+  transition: all 0.2s ease;
+}
+
+.searchInput::placeholder {
+  color: #8e8e93;
+}
+
+.searchInput:focus {
+  outline: none;
+  width: 280px;
+  border-color: #5b42f3;
+  background: #ffffff;
+  box-shadow: 0 0 0 3px rgba(91, 66, 243, 0.16);
+}
+
+.kbdHint {
+  position: absolute;
+  right: 12px;
+  font-size: 10px;
+  font-family: var(--font-mono, monospace);
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: rgba(10, 10, 10, 0.05);
+  color: #8e8e93;
+  border: 1px solid rgba(10, 10, 10, 0.08);
+  pointer-events: none;
+}
+
+.quickNav {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.quickTag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  color: #6e6e73;
+  font-weight: 500;
+}
+
+.tagChevron {
+  color: #a0a0a6;
+}
+
+.quickTagActive {
+  color: #0a0a0a;
+  font-weight: 700;
+}
+
+.exportBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 16px;
+  border-radius: 9999px;
+  background: #0a0a0a;
+  border: none;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  box-shadow: 0 4px 14px rgba(10, 10, 10, 0.15);
+}
+
+.exportBtn:hover {
+  background: #000000;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px rgba(10, 10, 10, 0.22);
+}
+
+.notifWrapper {
+  position: relative;
+}
+
+.iconBtn {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.65);
+  border: 1px solid rgba(10, 10, 10, 0.1);
+  color: #0a0a0a;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.iconBtn:hover {
+  background: #ffffff;
+  border-color: rgba(91, 66, 243, 0.3);
+}
+
+.notifDot {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background: #5b42f3;
+  box-shadow: 0 0 6px #5b42f3;
+}
+
+.notifDropdown {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  width: 290px;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  border-radius: 18px;
+  box-shadow: 0 20px 50px rgba(91, 66, 243, 0.16);
+  padding: 14px;
+  z-index: 105;
+  animation: fadeIn 0.15s ease;
+}
+
+.notifHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: 8px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid rgba(10, 10, 10, 0.06);
+  font-size: 13px;
+  font-weight: 700;
+  color: #0a0a0a;
+}
+
+.notifCount {
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  background: rgba(91, 66, 243, 0.12);
+  color: #5b42f3;
+  font-weight: 600;
+}
+
+.notifList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.notifItem {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.6);
+  border: 1px solid rgba(10, 10, 10, 0.05);
+  transition: background 0.2s ease;
+}
+
+.notifItem:hover {
+  background: #ffffff;
+}
+
+.notifIconSparkle {
+  color: #5b42f3;
+  margin-top: 2px;
+}
+
+.notifIconShield {
+  color: #0284c7;
+  margin-top: 2px;
+}
+
+.notifTitle {
+  font-size: 12px;
+  font-weight: 600;
+  color: #0a0a0a;
+  margin: 0;
+}
+
+.notifSub {
+  font-size: 11px;
+  color: #6e6e73;
+  margin: 2px 0 0 0;
+}
+
+.notifTime {
+  margin-left: auto;
+  font-size: 10px;
+  color: #8e8e93;
 }
 
 .userMenu {
@@ -44,63 +268,120 @@
 }
 
 .userTrigger {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   background: none;
   border: none;
   cursor: pointer;
   padding: 0;
-  border-radius: 999px;
+  border-radius: 9999px;
+}
+
+.avatarPlaceholder {
+  width: 36px;
+  height: 36px;
+  border-radius: 9999px;
+  background: var(--auth-black, #0a0a0a);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 12px rgba(10, 10, 10, 0.2);
 }
 
 .dropdown {
   position: absolute;
-  top: calc(100% + 8px);
+  top: calc(100% + 10px);
   right: 0;
-  min-width: 220px;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-lg);
-  padding: var(--spacing-2);
-  z-index: var(--z-dropdown);
+  width: 220px;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  border-radius: 18px;
+  box-shadow: 0 20px 50px rgba(91, 66, 243, 0.16);
+  padding: 8px;
+  z-index: 105;
+  animation: fadeIn 0.15s ease;
 }
 
 .dropdownHeader {
-  padding: var(--spacing-3) var(--spacing-3) var(--spacing-2);
-  border-bottom: 1px solid var(--border-subtle);
-  margin-bottom: var(--spacing-1);
+  padding: 8px 12px 10px;
+  border-bottom: 1px solid rgba(10, 10, 10, 0.06);
+  margin-bottom: 6px;
 }
 
 .dropdownName {
   display: block;
-  font-weight: 600;
-  font-size: var(--font-size-sm);
+  font-weight: 700;
+  font-size: 13px;
+  color: #0a0a0a;
 }
 
 .dropdownEmail {
   display: block;
-  font-size: var(--font-size-xs);
-  color: var(--text-muted);
+  font-size: 11px;
+  color: #6e6e73;
   margin-top: 2px;
+  word-break: break-all;
 }
 
 .dropdownItem {
   display: flex;
   align-items: center;
-  gap: var(--spacing-2);
+  gap: 8px;
   width: 100%;
-  padding: var(--spacing-2) var(--spacing-3);
+  padding: 8px 12px;
   border: none;
-  background: none;
-  border-radius: var(--radius-md);
-  color: var(--text-primary);
+  background: transparent;
+  border-radius: 8px;
+  color: #2c2c34;
   text-decoration: none;
-  font-size: var(--font-size-sm);
+  font-size: 13px;
+  font-weight: 500;
   cursor: pointer;
+  transition: all 0.2s ease;
 }
 
 .dropdownItem:hover {
-  background: var(--bg-muted);
+  background: rgba(91, 66, 243, 0.08);
+  color: #5b42f3;
+}
+
+.logoutItem:hover {
+  background: rgba(239, 68, 68, 0.1);
+  color: #dc2626;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 900px) {
+  .quickNav {
+    display: none;
+  }
+}
+
+@media (max-width: 768px) {
+  .mobileMenuBtn {
+    display: flex;
+  }
+  .searchBox {
+    width: 160px;
+  }
+  .searchInput {
+    width: 160px;
+  }
+  .searchInput:focus {
+    width: 180px;
+  }
+  .kbdHint {
+    display: none;
+  }
 }
