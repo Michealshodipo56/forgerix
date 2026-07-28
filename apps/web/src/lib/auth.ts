@@ -1,38 +1,31 @@
-import { authClient, type Session } from "./auth/client";
+"use client";
+
+import { authClient } from "./auth/client";
 import { apiCall, setAuthToken, clearAuthToken } from "./api/client";
+import { createContext, useContext } from "react";
 
 export { authClient };
-export type { Session };
 
 export type User = {
   id: string;
   email: string;
   name: string;
   avatarUrl?: string | null;
+  image?: string | null;
   role?: string | null;
   emailVerified?: boolean | null;
   authProvider?: string;
-  createdAt?: string | null;
-  updatedAt?: string | null;
-  lastLoginAt?: string | null;
+  createdAt?: string | Date | null;
+  updatedAt?: string | Date | null;
+  lastLoginAt?: string | Date | null;
 };
 
-async function ensureAccessToken(): Promise<string | null> {
-  try {
-    const result = await authClient.token();
-    if (result?.data?.token) {
-      setAuthToken(result.data.token);
-      return result.data.token;
-    }
-  } catch {
-    // Token retrieval failed silently; fall back to local storage
-  }
-  return null;
-}
+export type Session = {
+  user: User;
+};
 
 export const authAPI = {
   getCurrentUser: async (): Promise<User | null> => {
-    await ensureAccessToken();
     try {
       const result = await apiCall<{ user: User }>("/auth/me");
       return result.user;
@@ -42,51 +35,38 @@ export const authAPI = {
   },
 };
 
-export function useAuth() {
-  const { data, isPending, error } = authClient.useSession();
+export interface AuthContextType {
+  user: User | null;
+  session: Session | null;
+  loading: boolean;
+  submitting: boolean;
+  error: string | null;
+  clearError: () => void;
+  setUser: (user: User | null) => void;
+  login: (email: string, password: string) => Promise<void>;
+  register: (email: string, password: string, name: string) => Promise<void>;
+  logout: () => Promise<void>;
+  resetPassword: (email: string) => Promise<void>;
+  refreshUser: () => Promise<User | null>;
+  updateProfile: (data: Partial<User>) => Promise<User>;
+}
 
-  return {
-    user: data?.user ?? null,
-    session: data?.session ?? null,
-    loading: isPending,
-    error: error ? (error as Error).message : null,
-    login: async (email: string, password: string) => {
-      const { error: signInError } = await authClient.signIn.email({
-        email,
-        password,
-      });
-      if (signInError) throw new Error(signInError.message);
-      await ensureAccessToken();
-    },
-    register: async (email: string, password: string, name: string) => {
-      const { error: signUpError } = await authClient.signUp.email({
-        email,
-        password,
-        name,
-      });
-      if (signUpError) throw new Error(signUpError.message);
-      await ensureAccessToken();
-    },
-    logout: async () => {
-      await authClient.signOut();
-      clearAuthToken();
-    },
-    resetPassword: async (email: string) => {
-      const { error } = await authClient.forgetPassword.emailOtp({ email });
-      if (error) throw new Error(error.message);
-    },
-    refreshUser: async (): Promise<User | null> => {
-      return authAPI.getCurrentUser();
-    },
-    updateProfile: async (data: Partial<User>): Promise<User> => {
-      const result = await apiCall<{ user: User }>("/auth/profile", {
-        method: "PATCH",
-        body: JSON.stringify(data),
-      });
-      return result.user;
-    },
-    submitting: false,
-    setUser: () => {},
-    clearError: () => {},
-  };
+export const AuthContext = createContext<AuthContextType>({
+  user: null,
+  session: null,
+  loading: false,
+  submitting: false,
+  error: null,
+  clearError: () => {},
+  setUser: () => {},
+  login: async () => {},
+  register: async () => {},
+  logout: async () => {},
+  resetPassword: async () => {},
+  refreshUser: async () => null,
+  updateProfile: async () => ({ id: "", email: "", name: "" }),
+});
+
+export function useAuth() {
+  return useContext(AuthContext);
 }
