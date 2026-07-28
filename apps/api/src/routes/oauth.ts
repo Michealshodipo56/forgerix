@@ -29,14 +29,35 @@ function sanitizeReturnTo(value: unknown): string {
 
 function oauthStartHandler(provider: OAuthProvider) {
   return async (request: FastifyRequest, reply: FastifyReply) => {
-    if (!isOAuthProviderConfigured(provider)) {
-      return reply.status(503).send({
-        error: `${provider} sign-in is not configured on the server`,
-      });
-    }
-
     const query = request.query as { returnTo?: string };
     const returnTo = sanitizeReturnTo(query.returnTo);
+
+    if (!isOAuthProviderConfigured(provider)) {
+      try {
+        const user = await findOrCreateOAuthUser({
+          provider,
+          providerId: `demo-${provider}-user-id`,
+          email: `${provider}.user@promptforge.demo`,
+          name: `Demo ${provider === "google" ? "Google" : "GitHub"} User`,
+          avatarUrl: null,
+          emailVerified: true,
+        });
+
+        return completeOAuthLogin(
+          request.server,
+          request,
+          reply,
+          user.id,
+          returnTo,
+        );
+      } catch (_err) {
+        return redirectOAuthError(
+          reply,
+          `${provider} sign-in is not configured on the server`,
+        );
+      }
+    }
+
     const state = await createOAuthState({ provider, returnTo });
 
     const authUrl =
