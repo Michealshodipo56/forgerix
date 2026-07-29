@@ -89,138 +89,126 @@
   font-weight: 600;
 }
 
-/* ── Overview Activity Chart ─────────────────────────────────────────────── */
-.overviewChartCard {
+/* ── Top Charts Grid ─────────────────────────────────────────────── */
+.topChartsGrid {
+  display: grid;
+  grid-template-columns: 3fr 2fr;
+  gap: 16px;
   width: 100%;
+}
+
+.performanceCard, .donutCard {
   background: rgba(255, 255, 255, 0.65);
   backdrop-filter: blur(30px);
   -webkit-backdrop-filter: blur(30px);
   border: 1px solid rgba(255, 255, 255, 0.7);
   border-radius: 20px;
-  padding: 20px 24px 0;
+  padding: 20px 24px;
   box-shadow: 0 10px 32px rgba(91, 66, 243, 0.08);
   overflow: hidden;
   transition: border-color 0.22s ease;
+  display: flex;
+  flex-direction: column;
 }
 
-.overviewChartCard:hover {
+.performanceCard:hover, .donutCard:hover {
   border-color: rgba(91, 66, 243, 0.28);
 }
 
-.overviewChartHeader {
+.perfHeader {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  margin-bottom: 14px;
+  margin-bottom: 20px;
 }
 
-.overviewChartLabel {
-  font-size: 12px;
-  font-weight: 700;
-  color: #6e6e73;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  margin: 0 0 6px;
-}
-
-.overviewChartValueRow {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-}
-
-.overviewChartValue {
-  font-family: var(--landing-unbounded, var(--auth-unbounded, sans-serif));
-  font-size: 28px;
+.perfLabel {
+  font-size: 14px;
   font-weight: 700;
   color: #0a0a0a;
-  letter-spacing: -0.03em;
-  line-height: 1;
+  margin: 0;
 }
 
-.overviewChartVsLabel {
-  font-size: 12px;
-  color: #8e8e93;
-  font-weight: 500;
-}
-
-.overviewChartBadge {
-  font-size: 11px;
-  font-weight: 700;
-  background: rgba(91, 66, 243, 0.12);
-  color: #5b42f3;
-  border-radius: 9999px;
-  padding: 2px 9px;
-}
-
-/* Period picker */
-.overviewPeriodPicker {
+.perfPeriodPicker {
   display: flex;
-  gap: 4px;
-  background: rgba(10, 10, 10, 0.05);
-  border-radius: 10px;
-  padding: 3px;
-}
-
-.periodBtn {
-  background: none;
-  border: none;
+  align-items: center;
+  gap: 6px;
   font-size: 11px;
   font-weight: 700;
-  color: #8e8e93;
-  cursor: pointer;
-  padding: 4px 12px;
+  color: #6e6e73;
+  background: rgba(10, 10, 10, 0.05);
+  padding: 4px 10px;
   border-radius: 8px;
+  cursor: pointer;
   transition: all 0.18s ease;
 }
 
-.periodBtn:hover {
+.perfPeriodPicker:hover {
   color: #0a0a0a;
+  background: rgba(10, 10, 10, 0.08);
 }
 
-.periodBtnActive {
-  background: #ffffff;
-  color: #0a0a0a;
-  box-shadow: 0 2px 8px rgba(10, 10, 10, 0.12);
+.perfLegends {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  margin-bottom: 24px;
 }
 
-/* SVG chart area */
-.overviewChartSvgWrap {
+.perfLegendItem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.perfDotBlue, .perfDotGreen {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.perfDotBlue { background: #4f46e5; }
+.perfDotGreen { background: #10b981; }
+
+.perfLegendLabel {
+  font-size: 12px;
+  font-weight: 500;
+  color: #52525b;
+}
+
+.perfChartSvgWrap {
   width: 100%;
-  height: 140px;
+  height: 200px;
+  position: relative;
 }
 
-.overviewChartSvg {
+.perfChartSvg {
   width: 100%;
   height: 100%;
   display: block;
 }
 
-.overviewLinePath {
-  stroke-dasharray: 2000;
-  stroke-dashoffset: 2000;
-  animation: chartLineDraw 2s ease-out forwards;
+.axisLabel {
+  font-size: 10px;
+  fill: #8e8e93;
+  font-weight: 600;
 }
 
-.overviewAreaPath {
+.perfLineBlue, .perfLineGreen {
+  stroke-dasharray: 2000;
+  stroke-dashoffset: 2000;
+  animation: chartLineDraw 1.5s ease-out forwards;
+}
+
+.perfAreaBlue, .perfAreaGreen {
   opacity: 0;
   animation: chartAreaFade 1s ease-out 0.5s forwards;
 }
 
-.overviewDot {
+.perfDot {
   opacity: 0;
   animation: chartDotPop 0.3s ease-out forwards;
 }
-
-.overviewDot:nth-child(1) { animation-delay: 0.4s; }
-.overviewDot:nth-child(2) { animation-delay: 0.6s; }
-.overviewDot:nth-child(3) { animation-delay: 0.8s; }
-.overviewDot:nth-child(4) { animation-delay: 1.0s; }
-.overviewDot:nth-child(5) { animation-delay: 1.2s; }
-.overviewDot:nth-child(6) { animation-delay: 1.4s; }
-.overviewDot:nth-child(7) { animation-delay: 1.6s; }
-.overviewDot:nth-child(8) { animation-delay: 1.8s; }
-.overviewDot:nth-child(9) { animation-delay: 2.0s; }
 
 @keyframes chartLineDraw {
   to { stroke-dashoffset: 0; }
@@ -232,23 +220,117 @@
 
 @keyframes chartDotPop {
   from { opacity: 0; r: 0; }
-  60%  { r: 6; }
-  to   { opacity: 1; r: 4; }
+  60%  { r: 7; }
+  to   { opacity: 1; r: 5; }
 }
 
-/* X axis */
-.overviewXAxis {
+.perfXAxis {
   display: flex;
   justify-content: space-between;
-  padding: 6px 0 14px;
-  border-top: 1px solid rgba(10, 10, 10, 0.06);
-  margin-top: 2px;
+  padding: 10px 50px 0 50px;
 }
 
-.overviewXLabel {
+.perfXLabel {
   font-size: 11px;
   color: #8e8e93;
   font-weight: 600;
+}
+
+/* Donut Chart */
+.donutContent {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: 1;
+  gap: 20px;
+}
+
+.donutChartWrap {
+  position: relative;
+  width: 140px;
+  height: 140px;
+  flex-shrink: 0;
+}
+
+.donutSvg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg); /* Start from top */
+}
+
+.donutSegment {
+  transition: opacity 0.2s ease, stroke-width 0.2s ease;
+  cursor: pointer;
+  animation: donutDraw 1.5s ease-out forwards;
+}
+
+.donutSegment:hover {
+  stroke-width: 28;
+  opacity: 0.9;
+}
+
+@keyframes donutDraw {
+  from { stroke-dashoffset: 377; }
+}
+
+.donutCenterLabel {
+  position: absolute;
+  top: 0; left: 0; right: 0; bottom: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.donutTotal {
+  font-family: var(--landing-unbounded, var(--auth-unbounded, sans-serif));
+  font-size: 22px;
+  font-weight: 700;
+  color: #0a0a0a;
+  line-height: 1;
+  margin-bottom: 4px;
+}
+
+.donutTotalLabel {
+  font-size: 12px;
+  color: #6e6e73;
+  font-weight: 500;
+}
+
+.donutLegend {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1;
+}
+
+.donutLegendItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+}
+
+.donutLegendLeft {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.donutLegendDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.donutLegendLabel {
+  color: #52525b;
+}
+
+.donutLegendVal {
+  font-weight: 700;
+  color: #0a0a0a;
 }
 
 /* ── Usage Grid ──────────────────────────────────────────────────────────── */

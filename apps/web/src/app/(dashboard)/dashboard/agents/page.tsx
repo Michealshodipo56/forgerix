@@ -314,112 +314,171 @@ export default function AgentsPage() {
         </div>
       </motion.div>
 
-      {/* ── Agent Activity Overview Chart ──────────────────────── */}
+      {/* ── Top Charts Grid ────────────────────────────────────────────── */}
       <motion.div
-        className={styles.overviewChartCard}
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4, delay: 0.1 }}
+        className={styles.topChartsGrid}
+        variants={containerVariants}
+        initial="hidden"
+        animate="visible"
       >
-        <div className={styles.overviewChartHeader}>
-          <div>
-            <p className={styles.overviewChartLabel}>Agent Activity Overview</p>
-            <div className={styles.overviewChartValueRow}>
-              <span className={styles.overviewChartValue}>+24%</span>
-              <span className={styles.overviewChartVsLabel}>vs. last month</span>
-              <span className={styles.overviewChartBadge}>+4%</span>
+        {/* Card 1: Performance Overview */}
+        <motion.div className={styles.performanceCard} variants={itemVariants}>
+          <div className={styles.perfHeader}>
+            <p className={styles.perfLabel}>Performance Overview</p>
+            <div className={styles.perfPeriodPicker}>
+              <span>Weekly</span>
+              <ChevronDown size={14} />
             </div>
           </div>
-          <div className={styles.overviewPeriodPicker}>
-            {(["Daily", "Monthly", "Yearly"] as const).map((p) => (
-              <button
-                key={p}
-                type="button"
-                className={`${styles.periodBtn} ${chartPeriod === p ? styles.periodBtnActive : ""}`}
-                onClick={() => setChartPeriod(p)}
-              >
-                {p}
-              </button>
+          <div className={styles.perfLegends}>
+            <div className={styles.perfLegendItem}>
+              <span className={styles.perfDotBlue} />
+              <span className={styles.perfLegendLabel}>Tasks Completed</span>
+            </div>
+            <div className={styles.perfLegendItem}>
+              <span className={styles.perfDotGreen} />
+              <span className={styles.perfLegendLabel}>Success Rate (%)</span>
+            </div>
+          </div>
+
+          <div className={styles.perfChartSvgWrap}>
+            <svg viewBox="0 0 1000 240" preserveAspectRatio="none" className={styles.perfChartSvg}>
+              <defs>
+                <linearGradient id="blueAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#4f46e5" stopOpacity="0.2" />
+                  <stop offset="100%" stopColor="#4f46e5" stopOpacity="0.0" />
+                </linearGradient>
+                <linearGradient id="greenAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#10b981" stopOpacity="0.15" />
+                  <stop offset="100%" stopColor="#10b981" stopOpacity="0.0" />
+                </linearGradient>
+              </defs>
+
+              {/* Y-axis grid lines mapping 240 height (with padding) */}
+              {[40, 90, 140, 190, 240].map((y, i) => (
+                <line key={y} x1="50" y1={y} x2="950" y2={y} stroke="rgba(10,10,10,0.05)" strokeWidth="1" />
+              ))}
+
+              {/* Y-axis Left Labels */}
+              <text x="40" y="45" textAnchor="end" className={styles.axisLabel}>1.6K</text>
+              <text x="40" y="95" textAnchor="end" className={styles.axisLabel}>1.2K</text>
+              <text x="40" y="145" textAnchor="end" className={styles.axisLabel}>800</text>
+              <text x="40" y="195" textAnchor="end" className={styles.axisLabel}>400</text>
+              <text x="40" y="240" textAnchor="end" className={styles.axisLabel}>0</text>
+
+              {/* Y-axis Right Labels */}
+              <text x="960" y="45" textAnchor="start" className={styles.axisLabel}>100%</text>
+              <text x="960" y="95" textAnchor="start" className={styles.axisLabel}>95%</text>
+              <text x="960" y="145" textAnchor="start" className={styles.axisLabel}>90%</text>
+              <text x="960" y="195" textAnchor="start" className={styles.axisLabel}>85%</text>
+              <text x="960" y="240" textAnchor="start" className={styles.axisLabel}>80%</text>
+
+              {/* Green Line Area & Path (Success Rate) */}
+              {/* Approximated points: (150,150) -> (280,100) -> (410,140) -> (540,110) -> (670,130) -> (800,140) -> (930,100) */}
+              <path
+                d="M150,150 L280,100 L410,140 L540,110 L670,130 L800,140 L930,100 L930,240 L150,240 Z"
+                fill="url(#greenAreaGrad)"
+                className={styles.perfAreaGreen}
+              />
+              <path
+                d="M150,150 L280,100 L410,140 L540,110 L670,130 L800,140 L930,100"
+                fill="none"
+                stroke="#10b981"
+                strokeWidth="3"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className={styles.perfLineGreen}
+              />
+              {[ [150,150], [280,100], [410,140], [540,110], [670,130], [800,140], [930,100] ].map(([cx, cy], i) => (
+                <circle key={i} cx={cx} cy={cy} r="5" fill="#10b981" stroke="#ffffff" strokeWidth="2" className={styles.perfDot} style={{animationDelay: `${i * 0.1 + 0.5}s`}} />
+              ))}
+
+              {/* Blue Line Area & Path (Tasks Completed) */}
+              {/* Approximated points: (150,200) -> (280,180) -> (410,130) -> (540,40) -> (670,100) -> (800,120) -> (930,50) */}
+              <path
+                d="M150,200 L280,180 L410,130 L540,40 L670,100 L800,120 L930,50 L930,240 L150,240 Z"
+                fill="url(#blueAreaGrad)"
+                className={styles.perfAreaBlue}
+              />
+              <path
+                d="M150,200 L280,180 L410,130 L540,40 L670,100 L800,120 L930,50"
+                fill="none"
+                stroke="#4f46e5"
+                strokeWidth="3"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className={styles.perfLineBlue}
+              />
+              {[ [150,200], [280,180], [410,130], [540,40], [670,100], [800,120], [930,50] ].map(([cx, cy], i) => (
+                <circle key={i} cx={cx} cy={cy} r="5" fill="#4f46e5" stroke="#ffffff" strokeWidth="2" className={styles.perfDot} style={{animationDelay: `${i * 0.1 + 0.5}s`}} />
+              ))}
+            </svg>
+          </div>
+
+          <div className={styles.perfXAxis}>
+            {["May 12", "May 13", "May 14", "May 15", "May 16", "May 17", "May 18"].map((l) => (
+              <span key={l} className={styles.perfXLabel}>{l}</span>
             ))}
           </div>
-        </div>
+        </motion.div>
 
-        {/* Full-width SVG area chart */}
-        <div className={styles.overviewChartSvgWrap}>
-          <svg
-            viewBox="0 0 1000 160"
-            preserveAspectRatio="none"
-            className={styles.overviewChartSvg}
-          >
-            <defs>
-              <linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#5b42f3" stopOpacity="0.22" />
-                <stop offset="100%" stopColor="#5b42f3" stopOpacity="0.0" />
-              </linearGradient>
-              <linearGradient id="lineGrad" x1="0" y1="0" x2="1" y2="0">
-                <stop offset="0%" stopColor="#5b42f3" />
-                <stop offset="100%" stopColor="#8b5cf6" />
-              </linearGradient>
-            </defs>
+        {/* Card 2: Tasks by Agent (Donut) */}
+        <motion.div className={styles.donutCard} variants={itemVariants}>
+          <div className={styles.perfHeader}>
+            <p className={styles.perfLabel}>Tasks by Agent</p>
+          </div>
+          
+          <div className={styles.donutContent}>
+            <div className={styles.donutChartWrap}>
+              <svg viewBox="0 0 160 160" className={styles.donutSvg}>
+                {/* 
+                   Circumference = 2 * PI * r = 2 * 3.14159 * 60 ≈ 377
+                   Values: 35%, 28%, 20%, 12%, 5% 
+                   Dasharrays (percent * 377):
+                   35% = 132
+                   28% = 105.5
+                   20% = 75.4
+                   12% = 45.2
+                   5%  = 18.8
+                */}
+                <circle cx="80" cy="80" r="60" fill="none" stroke="#f1f5f9" strokeWidth="24" />
+                
+                {/* 5% Other */}
+                <circle cx="80" cy="80" r="60" fill="none" stroke="#cbd5e1" strokeWidth="24" strokeDasharray="377" strokeDashoffset={377 - 18.8} transform="rotate(-90 80 80)" className={styles.donutSegment} />
+                {/* 12% Support Agent */}
+                <circle cx="80" cy="80" r="60" fill="none" stroke="#fbbf24" strokeWidth="24" strokeDasharray="377" strokeDashoffset={377 - 45.2} transform="rotate(-72 80 80)" className={styles.donutSegment} />
+                {/* 20% Email Outreach */}
+                <circle cx="80" cy="80" r="60" fill="none" stroke="#8b5cf6" strokeWidth="24" strokeDasharray="377" strokeDashoffset={377 - 75.4} transform="rotate(-28.8 80 80)" className={styles.donutSegment} />
+                {/* 28% Data Collector */}
+                <circle cx="80" cy="80" r="60" fill="none" stroke="#10b981" strokeWidth="24" strokeDasharray="377" strokeDashoffset={377 - 105.5} transform="rotate(43.2 80 80)" className={styles.donutSegment} />
+                {/* 35% Lead Research */}
+                <circle cx="80" cy="80" r="60" fill="none" stroke="#4f46e5" strokeWidth="24" strokeDasharray="377" strokeDashoffset={377 - 132} transform="rotate(144 80 80)" className={styles.donutSegment} />
+              </svg>
+              <div className={styles.donutCenterLabel}>
+                <span className={styles.donutTotal}>1,429</span>
+                <span className={styles.donutTotalLabel}>Total</span>
+              </div>
+            </div>
 
-            {/* Horizontal grid lines */}
-            {[20, 55, 90, 125].map((y) => (
-              <line
-                key={y}
-                x1="0" y1={y} x2="1000" y2={y}
-                stroke="rgba(10,10,10,0.06)"
-                strokeWidth="1"
-              />
-            ))}
-
-            {/* Area fill */}
-            <path
-              d="M0,125 C60,110 90,105 125,108 C160,112 185,100 220,95 C255,90 275,102 310,98 C345,94 370,88 410,82 C450,76 480,84 520,78 C560,72 590,65 630,58 C670,51 700,60 740,52 C780,44 820,48 860,42 C900,36 940,30 1000,24 L1000,160 L0,160 Z"
-              fill="url(#areaGrad)"
-              className={styles.overviewAreaPath}
-            />
-
-            {/* Main line */}
-            <path
-              d="M0,125 C60,110 90,105 125,108 C160,112 185,100 220,95 C255,90 275,102 310,98 C345,94 370,88 410,82 C450,76 480,84 520,78 C560,72 590,65 630,58 C670,51 700,60 740,52 C780,44 820,48 860,42 C900,36 940,30 1000,24"
-              fill="none"
-              stroke="url(#lineGrad)"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className={styles.overviewLinePath}
-            />
-
-            {/* Data point dots at key peaks */}
-            {[
-              [125, 108], [220, 95], [310, 98], [410, 82],
-              [520, 78], [630, 58], [740, 52], [860, 42], [1000, 24],
-            ].map(([cx, cy], i) => (
-              <circle
-                key={i}
-                cx={cx}
-                cy={cy}
-                r="4"
-                fill="#5b42f3"
-                stroke="#ffffff"
-                strokeWidth="2"
-                className={styles.overviewDot}
-              />
-            ))}
-          </svg>
-        </div>
-
-        {/* X-axis month labels */}
-        <div className={styles.overviewXAxis}>
-          {(chartPeriod === "Monthly"
-            ? ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug"]
-            : chartPeriod === "Daily"
-            ? ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun", "Today"]
-            : ["2019", "2020", "2021", "2022", "2023", "2024", "2025", "2026"]
-          ).map((label) => (
-            <span key={label} className={styles.overviewXLabel}>{label}</span>
-          ))}
-        </div>
+            <div className={styles.donutLegend}>
+              {[
+                { label: "Lead Research", val: "35%", color: "#4f46e5" },
+                { label: "Data Collector", val: "28%", color: "#10b981" },
+                { label: "Email Outreach", val: "20%", color: "#8b5cf6" },
+                { label: "Support Agent", val: "12%", color: "#fbbf24" },
+                { label: "Other", val: "5%", color: "#cbd5e1" },
+              ].map((item) => (
+                <div key={item.label} className={styles.donutLegendItem}>
+                  <div className={styles.donutLegendLeft}>
+                    <span className={styles.donutLegendDot} style={{ background: item.color }} />
+                    <span className={styles.donutLegendLabel}>{item.label}</span>
+                  </div>
+                  <span className={styles.donutLegendVal}>{item.val}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </motion.div>
       </motion.div>
 
       {/* ── Usage Section ────────────────────────────────────── */}
