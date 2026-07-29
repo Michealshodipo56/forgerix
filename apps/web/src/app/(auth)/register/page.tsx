@@ -44,7 +44,7 @@ export default function RegisterPage() {
   return (
     <>
       <Link href="/" className={styles.logo}>
-        <img src="/landing/logo.png" alt="" className={styles.logoMark} />
+        <img src="/landing/logo.webp" alt="" className={styles.logoMark} />
         PromptForge
       </Link>
 
