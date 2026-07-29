@@ -243,6 +243,7 @@ export default function AgentsPage() {
   const [expandedKey, setExpandedKey] = useState<ModelProvider | null>(null);
   const [visibleKeys, setVisibleKeys] = useState<Set<ModelProvider>>(new Set());
   const [editingKey, setEditingKey] = useState<Partial<Record<ModelProvider, string>>>({});
+  const [chartPeriod, setChartPeriod] = useState<"Daily" | "Monthly" | "Yearly">("Monthly");
   const [savedKeys, setSavedKeys] = useState<Set<ModelProvider>>(new Set());
 
   // Usage mock data
@@ -310,6 +311,114 @@ export default function AgentsPage() {
           <p className={styles.pageSubtitle}>
             Configure AI agents, manage model assignments, API credentials, and monitor quota usage.
           </p>
+        </div>
+      </motion.div>
+
+      {/* ── Agent Activity Overview Chart ──────────────────────── */}
+      <motion.div
+        className={styles.overviewChartCard}
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4, delay: 0.1 }}
+      >
+        <div className={styles.overviewChartHeader}>
+          <div>
+            <p className={styles.overviewChartLabel}>Agent Activity Overview</p>
+            <div className={styles.overviewChartValueRow}>
+              <span className={styles.overviewChartValue}>+24%</span>
+              <span className={styles.overviewChartVsLabel}>vs. last month</span>
+              <span className={styles.overviewChartBadge}>+4%</span>
+            </div>
+          </div>
+          <div className={styles.overviewPeriodPicker}>
+            {(["Daily", "Monthly", "Yearly"] as const).map((p) => (
+              <button
+                key={p}
+                type="button"
+                className={`${styles.periodBtn} ${chartPeriod === p ? styles.periodBtnActive : ""}`}
+                onClick={() => setChartPeriod(p)}
+              >
+                {p}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Full-width SVG area chart */}
+        <div className={styles.overviewChartSvgWrap}>
+          <svg
+            viewBox="0 0 1000 160"
+            preserveAspectRatio="none"
+            className={styles.overviewChartSvg}
+          >
+            <defs>
+              <linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#5b42f3" stopOpacity="0.22" />
+                <stop offset="100%" stopColor="#5b42f3" stopOpacity="0.0" />
+              </linearGradient>
+              <linearGradient id="lineGrad" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stopColor="#5b42f3" />
+                <stop offset="100%" stopColor="#8b5cf6" />
+              </linearGradient>
+            </defs>
+
+            {/* Horizontal grid lines */}
+            {[20, 55, 90, 125].map((y) => (
+              <line
+                key={y}
+                x1="0" y1={y} x2="1000" y2={y}
+                stroke="rgba(10,10,10,0.06)"
+                strokeWidth="1"
+              />
+            ))}
+
+            {/* Area fill */}
+            <path
+              d="M0,125 C60,110 90,105 125,108 C160,112 185,100 220,95 C255,90 275,102 310,98 C345,94 370,88 410,82 C450,76 480,84 520,78 C560,72 590,65 630,58 C670,51 700,60 740,52 C780,44 820,48 860,42 C900,36 940,30 1000,24 L1000,160 L0,160 Z"
+              fill="url(#areaGrad)"
+              className={styles.overviewAreaPath}
+            />
+
+            {/* Main line */}
+            <path
+              d="M0,125 C60,110 90,105 125,108 C160,112 185,100 220,95 C255,90 275,102 310,98 C345,94 370,88 410,82 C450,76 480,84 520,78 C560,72 590,65 630,58 C670,51 700,60 740,52 C780,44 820,48 860,42 C900,36 940,30 1000,24"
+              fill="none"
+              stroke="url(#lineGrad)"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className={styles.overviewLinePath}
+            />
+
+            {/* Data point dots at key peaks */}
+            {[
+              [125, 108], [220, 95], [310, 98], [410, 82],
+              [520, 78], [630, 58], [740, 52], [860, 42], [1000, 24],
+            ].map(([cx, cy], i) => (
+              <circle
+                key={i}
+                cx={cx}
+                cy={cy}
+                r="4"
+                fill="#5b42f3"
+                stroke="#ffffff"
+                strokeWidth="2"
+                className={styles.overviewDot}
+              />
+            ))}
+          </svg>
+        </div>
+
+        {/* X-axis month labels */}
+        <div className={styles.overviewXAxis}>
+          {(chartPeriod === "Monthly"
+            ? ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug"]
+            : chartPeriod === "Daily"
+            ? ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun", "Today"]
+            : ["2019", "2020", "2021", "2022", "2023", "2024", "2025", "2026"]
+          ).map((label) => (
+            <span key={label} className={styles.overviewXLabel}>{label}</span>
+          ))}
         </div>
       </motion.div>
 
