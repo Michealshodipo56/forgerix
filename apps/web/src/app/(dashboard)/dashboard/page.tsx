@@ -1,6 +1,7 @@
 "use client";
 
-import { motion, AnimatePresence, Variants } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
+import type { Variants } from "framer-motion";
 import {
   Plus,
   Folder,
@@ -14,12 +15,13 @@ import {
   Search,
   SlidersHorizontal,
   ChevronRight,
-  Zap,
   Bot,
   ArrowUpRight,
   X,
-  Layers,
-  Cpu,
+  TrendingUp,
+  Activity,
+  MessageSquareText,
+  Globe,
 } from "lucide-react";
 import Link from "next/link";
 import React, { useState, useMemo } from "react";
@@ -163,6 +165,22 @@ const INITIAL_PROJECTS: Project[] = [
   },
 ];
 
+// ── Preset Constants for Quick Launcher & Domains ───────────────────────────
+const PROMPT_EXAMPLES = [
+  "Design a SaaS billing system",
+  "Build a multi-tenant API",
+  "Architect a real-time chat backend",
+  "Generate microservices telemetry",
+];
+
+const DOMAINS = [
+  { label: "FinTech", color: "#059669" },
+  { label: "HealthTech", color: "#0284c7" },
+  { label: "EdTech", color: "#7c3aed" },
+  { label: "E-Commerce", color: "#d97706" },
+  { label: "DevTools", color: "#5b42f3" },
+];
+
 // ── Motion Animation Variants ───────────────────────────────────────────────
 const containerVariants: Variants = {
   hidden: { opacity: 0 },
@@ -190,6 +208,8 @@ export default function DashboardPage() {
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
+  const [promptIdx, setPromptIdx] = useState<number>(0);
+  const [activeDomain, setActiveDomain] = useState<string>("DevTools");
 
   // New Project Form State
   const [newTitle, setNewTitle] = useState("");
@@ -215,7 +235,6 @@ export default function DashboardPage() {
   }, [projects, searchQuery, statusFilter]);
 
   // KPI Calculations
-  const totalProjects = projects.length;
   const activeCount = projects.filter((p) => p.status === "completed" || p.status === "generating").length;
   const totalGenerations = projects.reduce((acc, p) => acc + p.generationCount, 0);
 
@@ -261,73 +280,161 @@ export default function DashboardPage() {
         initial="hidden"
         animate="visible"
       >
-        <motion.div className={styles.kpiCard} variants={itemVariants}>
-          <div className={styles.kpiHeader}>
-            <span className={styles.kpiLabel}>Active Workspaces</span>
-            <div className={styles.kpiIconWrapper}>
-              <Layers size={16} />
+        {/* Spans 2 columns: Line Chart Widget replacing Active Workspaces & Blueprints Complete */}
+        <motion.div className={styles.chartCard} variants={itemVariants}>
+          <div className={styles.chartHeader}>
+            <div className={styles.chartTitleBox}>
+              <div className={styles.kpiIconWrapper}>
+                <Activity size={16} />
+              </div>
+              <span className={styles.chartLabel}>Workspace & Blueprint Velocity</span>
+            </div>
+            <div className={styles.chartBadge}>
+              <TrendingUp size={12} />
+              <span>+18% overall</span>
             </div>
           </div>
-          <div className={styles.kpiValueRow}>
-            <span className={styles.kpiValue}>{activeCount}</span>
-            <span className={styles.kpiTrendPositive}>+12% this wk</span>
+
+          <div className={styles.chartMetrics}>
+            <div className={styles.chartMetricItem}>
+              <span className={styles.chartMetricVal}>{activeCount}</span>
+              <span className={styles.chartMetricLabel}>
+                <span className={styles.chartDotPurple} /> Active Workspaces
+              </span>
+            </div>
+            <div className={styles.chartMetricItem}>
+              <span className={styles.chartMetricVal}>
+                {projects.filter((p) => p.status === "completed").length}
+              </span>
+              <span className={styles.chartMetricLabel}>
+                <span className={styles.chartDotEmerald} /> Completed Blueprints
+              </span>
+            </div>
           </div>
-          <div className={styles.kpiMiniProgress}>
-            <div
-              className={styles.kpiMiniFill}
-              style={{ width: `${(activeCount / Math.max(totalProjects, 1)) * 100}%` }}
-            />
+
+          {/* SVG Smooth Animated Moving Line Chart */}
+          <div className={styles.chartSvgWrapper}>
+            <svg viewBox="0 0 400 60" preserveAspectRatio="none" className={styles.chartSvg}>
+              <defs>
+                <linearGradient id="purpleAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#5b42f3" stopOpacity="0.25" />
+                  <stop offset="100%" stopColor="#5b42f3" stopOpacity="0.0" />
+                </linearGradient>
+                <linearGradient id="purpleStrokeGrad" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stopColor="#5b42f3" />
+                  <stop offset="100%" stopColor="#8b5cf6" />
+                </linearGradient>
+              </defs>
+
+              {/* Area Fill for Primary Line */}
+              <path
+                d="M 0,50 Q 60,35 120,40 T 240,20 T 360,15 L 400,10 L 400,60 L 0,60 Z"
+                fill="url(#purpleAreaGrad)"
+              />
+
+              {/* Moving Dash Secondary Line (Completed Blueprints - Emerald) */}
+              <path
+                d="M 0,55 Q 60,48 120,45 T 240,32 T 360,25 L 400,20"
+                fill="none"
+                stroke="#059669"
+                strokeWidth="2"
+                className={styles.movingDashEmerald}
+              />
+
+              {/* Animated Moving Primary Line (Workspaces - Purple Gradient) */}
+              <path
+                d="M 0,50 Q 60,35 120,40 T 240,20 T 360,15 L 400,10"
+                fill="none"
+                stroke="url(#purpleStrokeGrad)"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                className={styles.movingPathPurple}
+              />
+
+              {/* Data points with pulsing glow */}
+              <circle cx="120" cy="40" r="3.5" fill="#5b42f3" stroke="#ffffff" strokeWidth="1.5" />
+              <circle cx="240" cy="20" r="3.5" fill="#5b42f3" stroke="#ffffff" strokeWidth="1.5" />
+              <circle cx="360" cy="15" r="3.5" fill="#5b42f3" stroke="#ffffff" strokeWidth="1.5" />
+              <circle cx="400" cy="10" className={styles.movingPulseDot} fill="#6c5ce7" stroke="#ffffff" strokeWidth="2" />
+
+              <circle cx="240" cy="32" r="3" fill="#059669" stroke="#ffffff" strokeWidth="1" />
+              <circle cx="400" cy="20" r="3" fill="#059669" stroke="#ffffff" strokeWidth="1" />
+            </svg>
           </div>
         </motion.div>
 
-        <motion.div className={styles.kpiCard} variants={itemVariants}>
-          <div className={styles.kpiHeader}>
-            <span className={styles.kpiLabel}>Blueprints Complete</span>
-            <div className={styles.kpiIconWrapper}>
-              <CheckCircle2 size={16} />
+        {/* Card 3: Quick Prompt Launcher Widget */}
+        <motion.div className={styles.topWidgetCard} variants={itemVariants}>
+          <div className={styles.topWidgetHeader}>
+            <div className={styles.topWidgetTitleBox}>
+              <div className={styles.kpiIconWrapper}>
+                <MessageSquareText size={15} />
+              </div>
+              <span className={styles.topWidgetLabel}>Quick Prompt</span>
             </div>
+            <button
+              type="button"
+              className={styles.promptCycleBtnTop}
+              onClick={() => setPromptIdx((i) => (i + 1) % PROMPT_EXAMPLES.length)}
+              aria-label="Cycle prompt idea"
+              title="Next prompt idea"
+            >
+              <ChevronRight size={14} />
+            </button>
           </div>
-          <div className={styles.kpiValueRow}>
-            <span className={styles.kpiValue}>
-              {projects.filter((p) => p.status === "completed").length}
-            </span>
-            <span className={styles.kpiSubtext}>Ready to export</span>
+
+          <div className={styles.quickPromptBoxTop}>
+            <p className={styles.quickPromptTextTop}>{PROMPT_EXAMPLES[promptIdx]}</p>
           </div>
-          <div className={styles.kpiMiniProgress}>
-            <div className={styles.kpiMiniFillCyan} style={{ width: "85%" }} />
-          </div>
+
+          <button
+            type="button"
+            className={styles.launchPromptBtnTop}
+            onClick={() => setIsModalOpen(true)}
+          >
+            <Sparkles size={13} />
+            <span>Launch with AI</span>
+          </button>
         </motion.div>
 
-        <motion.div className={styles.kpiCard} variants={itemVariants}>
-          <div className={styles.kpiHeader}>
-            <span className={styles.kpiLabel}>Generations Run</span>
-            <div className={styles.kpiIconWrapper}>
-              <Zap size={16} />
+        {/* Card 4: Domain Focus Widget (matches design of Quick Prompt Card) */}
+        <motion.div className={styles.topWidgetCard} variants={itemVariants}>
+          <div className={styles.topWidgetHeader}>
+            <div className={styles.topWidgetTitleBox}>
+              <div className={styles.kpiIconWrapper}>
+                <Globe size={15} />
+              </div>
+              <span className={styles.topWidgetLabel}>Domain Focus</span>
             </div>
+            <button
+              type="button"
+              className={styles.promptCycleBtnTop}
+              onClick={() => {
+                const currentIdx = DOMAINS.findIndex((d) => d.label === activeDomain);
+                const nextIdx = (currentIdx + 1) % DOMAINS.length;
+                setActiveDomain(DOMAINS[nextIdx].label);
+              }}
+              aria-label="Cycle domain focus"
+              title="Next domain focus"
+            >
+              <ChevronRight size={14} />
+            </button>
           </div>
-          <div className={styles.kpiValueRow}>
-            <span className={styles.kpiValue}>{totalGenerations}</span>
-            <span className={styles.kpiSubtext}>Total AI passes</span>
-          </div>
-          <div className={styles.kpiMiniProgress}>
-            <div className={styles.kpiMiniFillPurple} style={{ width: "64%" }} />
-          </div>
-        </motion.div>
 
-        <motion.div className={styles.kpiCard} variants={itemVariants}>
-          <div className={styles.kpiHeader}>
-            <span className={styles.kpiLabel}>Pipeline Efficiency</span>
-            <div className={styles.kpiIconWrapper}>
-              <Cpu size={16} />
-            </div>
+          <div className={styles.quickPromptBoxTop}>
+            <p className={styles.quickPromptTextTop}>{activeDomain}</p>
           </div>
-          <div className={styles.kpiValueRow}>
-            <span className={styles.kpiValue}>99.4%</span>
-            <span className={styles.kpiTrendPositive}>Optimal</span>
-          </div>
-          <div className={styles.kpiMiniProgress}>
-            <div className={styles.kpiMiniFillEmerald} style={{ width: "99.4%" }} />
-          </div>
+
+          <button
+            type="button"
+            className={styles.launchPromptBtnTop}
+            onClick={() => {
+              setSearchQuery(activeDomain === "DevTools" ? "" : activeDomain);
+            }}
+          >
+            <Search size={13} />
+            <span>find domain</span>
+          </button>
         </motion.div>
       </motion.div>
 
