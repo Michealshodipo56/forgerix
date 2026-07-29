@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
+import { BackgroundParticles } from "@/components/layout/BackgroundParticles";
 import { Navbar } from "@/components/layout/Navbar";
 import { Sidebar } from "@/components/layout/Sidebar";
 
@@ -18,6 +19,7 @@ export default function DashboardLayout({
   return (
     <ProtectedRoute>
       <div className={styles.layout}>
+        <BackgroundParticles />
         <Sidebar
           isOpen={sidebarOpen}
           onClose={() => setSidebarOpen(false)}
