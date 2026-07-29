@@ -12,6 +12,318 @@
   gap: 18px;
 }
 
+/* ── Chart Card (Spans 2 columns) ───────────────────────────────────────── */
+.chartCard {
+  grid-column: span 2;
+  background: rgba(255, 255, 255, 0.65);
+  backdrop-filter: blur(30px);
+  -webkit-backdrop-filter: blur(30px);
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  border-radius: 20px;
+  padding: 18px 22px;
+  box-shadow: 0 14px 40px rgba(91, 66, 243, 0.08);
+  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  position: relative;
+  overflow: hidden;
+}
+
+.chartCard:hover {
+  transform: translateY(-2px);
+  border-color: rgba(91, 66, 243, 0.4);
+  box-shadow: 0 18px 50px rgba(91, 66, 243, 0.16);
+  background: rgba(255, 255, 255, 0.85);
+}
+
+.chartHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.chartTitleBox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.chartLabel {
+  font-size: 11px;
+  font-weight: 700;
+  color: #6e6e73;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.chartBadge {
+  font-size: 11px;
+  font-weight: 700;
+  color: #059669;
+  background: rgba(5, 150, 105, 0.12);
+  padding: 2px 8px;
+  border-radius: 9999px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.chartMetrics {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  margin-bottom: 6px;
+}
+
+.chartMetricItem {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.chartMetricVal {
+  font-family: var(--landing-unbounded, var(--auth-unbounded, sans-serif));
+  font-size: 22px;
+  font-weight: 700;
+  color: #0a0a0a;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+.chartMetricLabel {
+  font-size: 11px;
+  font-weight: 600;
+  color: #6e6e73;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.chartDotPurple {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #5b42f3;
+  box-shadow: 0 0 6px rgba(91, 66, 243, 0.6);
+}
+
+.chartDotEmerald {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #059669;
+  box-shadow: 0 0 6px rgba(5, 150, 105, 0.6);
+}
+
+.chartSvgWrapper {
+  width: 100%;
+  height: 60px;
+  position: relative;
+}
+
+.chartSvg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* ── Animated Moving Chart Lines ─────────────────────────────────────────── */
+.movingPathPurple {
+  stroke-dasharray: 400;
+  stroke-dashoffset: 400;
+  animation: lineDraw 2.5s ease-out forwards, linePulse 4s infinite linear 2.5s;
+}
+
+.movingDashEmerald {
+  stroke-dasharray: 8 6;
+  animation: dashFlow 20s linear infinite;
+}
+
+.movingPulseDot {
+  animation: dotPulseGlow 2s ease-in-out infinite alternate;
+}
+
+@keyframes lineDraw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes dashFlow {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -200;
+  }
+}
+
+@keyframes linePulse {
+  0%, 100% {
+    stroke-width: 2.5;
+    filter: drop-shadow(0 0 3px rgba(91, 66, 243, 0.4));
+  }
+  50% {
+    stroke-width: 3.2;
+    filter: drop-shadow(0 0 8px rgba(108, 92, 231, 0.8));
+  }
+}
+
+@keyframes dotPulseGlow {
+  0% {
+    r: 4;
+    filter: drop-shadow(0 0 4px #6c5ce7);
+  }
+  100% {
+    r: 6;
+    filter: drop-shadow(0 0 10px #5b42f3);
+  }
+}
+
+/* ── Top Grid Cards: Quick Prompt & Domain Focus ────────────────────────── */
+.topWidgetCard {
+  background: rgba(255, 255, 255, 0.65);
+  backdrop-filter: blur(30px);
+  -webkit-backdrop-filter: blur(30px);
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  border-radius: 20px;
+  padding: 18px 20px;
+  box-shadow: 0 14px 40px rgba(91, 66, 243, 0.08);
+  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  position: relative;
+  overflow: hidden;
+}
+
+.topWidgetCard:hover {
+  transform: translateY(-2px);
+  border-color: rgba(91, 66, 243, 0.4);
+  box-shadow: 0 18px 50px rgba(91, 66, 243, 0.16);
+  background: rgba(255, 255, 255, 0.85);
+}
+
+.topWidgetHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.topWidgetTitleBox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.topWidgetLabel {
+  font-size: 11px;
+  font-weight: 700;
+  color: #6e6e73;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.quickPromptBoxTop {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(255, 255, 255, 0.75);
+  border: 1px solid rgba(10, 10, 10, 0.08);
+  border-radius: 12px;
+  padding: 8px 12px;
+  margin-bottom: 10px;
+}
+
+.quickPromptTextTop {
+  font-size: 12px;
+  color: #18181b;
+  font-weight: 600;
+  flex: 1;
+  margin: 0;
+  line-height: 1.35;
+}
+
+.promptCycleBtnTop {
+  background: rgba(91, 66, 243, 0.08);
+  border: 1px solid rgba(91, 66, 243, 0.15);
+  border-radius: 8px;
+  color: #5b42f3;
+  cursor: pointer;
+  width: 26px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: all 0.2s ease;
+}
+
+.promptCycleBtnTop:hover {
+  background: #5b42f3;
+  color: #ffffff;
+}
+
+.launchPromptBtnTop {
+  height: 34px;
+  border-radius: 9999px;
+  border: none;
+  background: #0a0a0a;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  width: 100%;
+}
+
+.launchPromptBtnTop:hover {
+  background: #5b42f3;
+  box-shadow: 0 6px 18px rgba(91, 66, 243, 0.35);
+  transform: translateY(-1px);
+}
+
+.domainGridTop {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.domainChipTop {
+  padding: 5px 12px;
+  border-radius: 9999px;
+  border: 1px solid rgba(10, 10, 10, 0.1);
+  background: rgba(255, 255, 255, 0.7);
+  color: #52525b;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.domainChipTop:hover {
+  border-color: rgba(10, 10, 10, 0.25);
+  color: #0a0a0a;
+  background: #ffffff;
+}
+
+.domainChipTopActive {
+  background: var(--chip-color, #5b42f3) !important;
+  border-color: var(--chip-color, #5b42f3) !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+}
+
 .kpiCard {
   background: rgba(255, 255, 255, 0.65);
   backdrop-filter: blur(30px);
@@ -468,6 +780,7 @@
   line-height: 1.5;
   display: -webkit-box;
   -webkit-line-clamp: 2;
+  line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
@@ -1001,7 +1314,11 @@
 
 @media (max-width: 768px) {
   .kpiGrid {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+  }
+  .chartCard {
+    grid-column: span 2;
   }
   .projectsGrid {
     grid-template-columns: 1fr;
