@@ -3,10 +3,10 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 
-import { setAuthToken } from "@/lib/api/client";
-import { authAPI } from "@/lib/auth";
-
 import styles from "../../login/page.module.css";
+
+import { setAuthToken } from "@/lib/api/client";
+import { authClient } from "@/lib/auth";
 
 function AuthCallbackContent() {
   const router = useRouter();
@@ -31,7 +31,10 @@ function AuthCallbackContent() {
 
       try {
         setAuthToken(accessToken);
-        await authAPI.getCurrentUser();
+        const sessionRes = await authClient.getSession();
+        if (!sessionRes || sessionRes.error) {
+          throw new Error(sessionRes?.error?.message || "Not authenticated");
+        }
         router.replace(returnTo.startsWith("/") ? returnTo : "/dashboard");
       } catch {
         setMessage("Sign-in failed. Redirecting...");
