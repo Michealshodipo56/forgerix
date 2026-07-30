@@ -2,10 +2,16 @@
 
 import { createAuthClient } from "@neondatabase/auth/next";
 
-// Create the client instance
-const clientInstance = createAuthClient();
+// Export with different pattern to avoid inference issues
+export const authClient = createAuthClient() as any;
 
-// Export with explicit type to resolve TypeScript inference issues
-export const authClient = clientInstance as typeof clientInstance;
-
-export type Session = Awaited<ReturnType<typeof authClient.getSession>>;
+// Define Session type explicitly
+export type Session = {
+  user?: {
+    id: string;
+    email?: string;
+    name?: string;
+    [key: string]: any;
+  };
+  [key: string]: any;
+} | null;
