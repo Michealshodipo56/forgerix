@@ -5,7 +5,7 @@
   "description": "PromptForge — AI-powered project blueprint generator",
   "license": "UNLICENSED",
   "engines": {
-    "node": ">=20.0.0",
+    "node": ">=24.0.0",
     "npm": ">=10.0.0"
   },
   "workspaces": [
