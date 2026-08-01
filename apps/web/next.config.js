@@ -59,7 +59,7 @@ const nextConfig = {
     }
     
     // Optimize chunk splitting
-    if (!dev) {
+    if (!dev && !isServer) {
       config.optimization.splitChunks = {
         chunks: 'all',
         cacheGroups: {
