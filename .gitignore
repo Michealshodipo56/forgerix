@@ -25,6 +25,7 @@ yarn-error.log*
 *.sw?
 
 devhelper.md
+Docs/
 
 # User uploads
 apps/api/uploads/
