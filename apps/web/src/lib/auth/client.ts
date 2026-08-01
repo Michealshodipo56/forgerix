@@ -1,5 +1,6 @@
 "use client";
 
+import "../polyfill";
 import { createAuthClient } from "@neondatabase/auth/next";
 
 // Export with different pattern to avoid inference issues
