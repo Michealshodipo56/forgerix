@@ -200,10 +200,12 @@ function EmptyState({ query }: { query: string }) {
           <p className="body" style={{ color: "var(--text-secondary)" }}>
             Start by creating your first project blueprint.
           </p>
-          <Button style={{ marginTop: "var(--spacing-3)" }}>
-            <Plus size={16} style={{ marginRight: "var(--spacing-2)" }} />
-            New Project
-          </Button>
+          <Link href="/dashboard/projects/new">
+            <Button style={{ marginTop: "var(--spacing-3)" }}>
+              <Plus size={16} style={{ marginRight: "var(--spacing-2)" }} />
+              New Project
+            </Button>
+          </Link>
         </>
       )}
     </div>
@@ -273,10 +275,12 @@ export default function ProjectsPage() {
             total
           </p>
         </div>
-        <Button>
-          <Plus size={16} style={{ marginRight: "var(--spacing-2)" }} />
-          New Project
-        </Button>
+        <Link href="/dashboard/projects/new">
+          <Button>
+            <Plus size={16} style={{ marginRight: "var(--spacing-2)" }} />
+            New Project
+          </Button>
+        </Link>
       </div>
 
       {/* Toolbar */}

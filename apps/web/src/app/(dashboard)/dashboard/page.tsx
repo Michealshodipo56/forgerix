@@ -1,6 +1,6 @@
 "use client";
 
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import type { Variants } from "framer-motion";
 import {
   Plus,
@@ -17,7 +17,6 @@ import {
   ChevronRight,
   Bot,
   ArrowUpRight,
-  X,
   TrendingUp,
   Activity,
   MessageSquareText,
@@ -207,15 +206,8 @@ export default function DashboardPage() {
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
-  const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
   const [promptIdx, setPromptIdx] = useState<number>(0);
   const [activeDomain, setActiveDomain] = useState<string>("DevTools");
-
-  // New Project Form State
-  const [newTitle, setNewTitle] = useState("");
-  const [newDescription, setNewDescription] = useState("");
-  const [newModel, setNewModel] = useState("GPT-4o");
-  const [newScale, setNewScale] = useState<"Starter" | "Medium" | "Enterprise">("Medium");
 
   // Filtering Logic
   const filteredProjects = useMemo(() => {
@@ -238,40 +230,11 @@ export default function DashboardPage() {
   const activeCount = projects.filter((p) => p.status === "completed" || p.status === "generating").length;
   const totalGenerations = projects.reduce((acc, p) => acc + p.generationCount, 0);
 
-  // Create Project Handler
-  const handleCreateProject = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newTitle.trim()) return;
 
-    const newProject: Project = {
-      id: String(Date.now()),
-      subId: `ID: PF-${Math.floor(100 + Math.random() * 900)}`,
-      title: newTitle,
-      description: newDescription || "Newly initialized AI architecture workspace.",
-      status: "generating",
-      statusText: "Synthesizing Requirements...",
-      progress: 25,
-      scaleTarget: newScale,
-      generationCount: 1,
-      techStack: [newModel, "Next.js", "TypeScript"],
-      aiModel: newModel,
-      updatedAt: new Date().toISOString(),
-    };
-
-    setProjects([newProject, ...projects]);
-    setNewTitle("");
-    setNewDescription("");
-    setIsModalOpen(false);
-  };
 
   return (
     <div className={styles.dashboardContainer}>
-      {/* Hidden button trigger for layout sidebar button integration */}
-      <button
-        id="initialize-project-btn"
-        style={{ display: "none" }}
-        onClick={() => setIsModalOpen(true)}
-      />
+
 
       {/* KPI Stats Bar */}
       <motion.div
@@ -387,14 +350,10 @@ export default function DashboardPage() {
             <p className={styles.quickPromptTextTop}>{PROMPT_EXAMPLES[promptIdx]}</p>
           </div>
 
-          <button
-            type="button"
-            className={styles.launchPromptBtnTop}
-            onClick={() => setIsModalOpen(true)}
-          >
+          <Link href="/dashboard/projects/new" className={styles.launchPromptBtnTop}>
             <Sparkles size={13} />
             <span>Launch with AI</span>
-          </button>
+          </Link>
         </motion.div>
 
         {/* Card 4: Domain Focus Widget (matches design of Quick Prompt Card) */}
@@ -612,21 +571,15 @@ export default function DashboardPage() {
 
           {/* Action Card: + Initialize Project */}
           <motion.div variants={itemVariants}>
-            <div
-              className={styles.initCard}
-              onClick={() => setIsModalOpen(true)}
-              role="button"
-              tabIndex={0}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") setIsModalOpen(true);
-              }}
-            >
-              <div className={styles.initIconCircle}>
-                <Plus size={24} />
+            <Link href="/dashboard/projects/new" className={styles.cardLink}>
+              <div className={styles.initCard}>
+                <div className={styles.initIconCircle}>
+                  <Plus size={24} />
+                </div>
+                <h3 className={styles.initTitle}>Initialize Project</h3>
+                <p className={styles.initSub}>Open AI Idea Analysis</p>
               </div>
-              <h3 className={styles.initTitle}>Initialize Project</h3>
-              <p className={styles.initSub}>Open AI Idea Analysis</p>
-            </div>
+            </Link>
           </motion.div>
         </motion.div>
       ) : (
@@ -703,111 +656,7 @@ export default function DashboardPage() {
         </motion.div>
       )}
 
-      {/* Initialize Project Setup Modal */}
-      <AnimatePresence>
-        {isModalOpen && (
-          <div className={styles.modalOverlay}>
-            <motion.div
-              className={styles.modalContent}
-              initial={{ opacity: 0, scale: 0.94, y: 12 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.94, y: 12 }}
-              transition={{ duration: 0.2 }}
-            >
-              <div className={styles.modalHeader}>
-                <div className={styles.modalTitleGroup}>
-                  <div className={styles.modalIconBox}>
-                    <Sparkles size={18} />
-                  </div>
-                  <div>
-                    <h2 className={styles.modalHeading}>Initialize Architecture Project</h2>
-                    <p className={styles.modalSub}>
-                      Synthesize a complete software blueprint powered by PromptForge AI.
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  className={styles.closeModalBtn}
-                  onClick={() => setIsModalOpen(false)}
-                >
-                  <X size={18} />
-                </button>
-              </div>
 
-              <form onSubmit={handleCreateProject} className={styles.modalForm}>
-                <div className={styles.fieldGroup}>
-                  <label className={styles.fieldLabel}>Project Name</label>
-                  <input
-                    type="text"
-                    placeholder="e.g., Hyperion Financial Auditing AI"
-                    value={newTitle}
-                    onChange={(e) => setNewTitle(e.target.value)}
-                    required
-                    className={styles.modalInput}
-                  />
-                </div>
-
-                <div className={styles.fieldGroup}>
-                  <label className={styles.fieldLabel}>Architecture Requirements / Idea Prompt</label>
-                  <textarea
-                    rows={3}
-                    placeholder="Describe your vision, user flows, scale requirements, or target technology stack..."
-                    value={newDescription}
-                    onChange={(e) => setNewDescription(e.target.value)}
-                    className={styles.modalTextarea}
-                  />
-                </div>
-
-                <div className={styles.twoColRow}>
-                  <div className={styles.fieldGroup}>
-                    <label className={styles.fieldLabel}>AI Model Engine</label>
-                    <select
-                      value={newModel}
-                      onChange={(e) => setNewModel(e.target.value)}
-                      className={styles.modalSelect}
-                    >
-                      <option value="GPT-4o">GPT-4o (High Speed)</option>
-                      <option value="Claude 3.5 Sonnet">Claude 3.5 Sonnet (Deep Reasoning)</option>
-                      <option value="DeepSeek-R1">DeepSeek-R1 (Architect Master)</option>
-                    </select>
-                  </div>
-
-                  <div className={styles.fieldGroup}>
-                    <label className={styles.fieldLabel}>Scale Target</label>
-                    <div className={styles.chipRow}>
-                      {(["Starter", "Medium", "Enterprise"] as const).map((s) => (
-                        <button
-                          key={s}
-                          type="button"
-                          className={`${styles.scaleChip} ${newScale === s ? styles.scaleChipActive : ""}`}
-                          onClick={() => setNewScale(s)}
-                        >
-                          {s}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-
-                <div className={styles.modalActions}>
-                  <button
-                    type="button"
-                    className={styles.cancelBtn}
-                    onClick={() => setIsModalOpen(false)}
-                  >
-                    Cancel
-                  </button>
-                  <button type="submit" className={styles.submitBtn}>
-                    <Sparkles size={15} />
-                    <span>Synthesize Blueprint</span>
-                  </button>
-                </div>
-              </form>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
     </div>
   );
 }

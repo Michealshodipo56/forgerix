@@ -83,8 +83,8 @@ export function Sidebar({
 
         {/* ── New Project CTA ── */}
         <div className={styles.actionSection}>
-          <button
-            type="button"
+          <Link
+            href="/dashboard/projects/new"
             className={styles.newProjectBtn}
             onClick={() => {
               if (onNewProjectClick) onNewProjectClick();
@@ -93,7 +93,7 @@ export function Sidebar({
           >
             <Plus size={15} />
             <span>New Project</span>
-          </button>
+          </Link>
         </div>
 
         {/* ── Main Nav ── */}

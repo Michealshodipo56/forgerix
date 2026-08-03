@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { useRouter } from "next/navigation";
 import React, { useState } from "react";
 
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
@@ -21,6 +22,7 @@ export default function DashboardLayout({
   children: React.ReactNode;
 }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const router = useRouter();
 
   return (
     <ProtectedRoute>
@@ -30,8 +32,7 @@ export default function DashboardLayout({
           isOpen={sidebarOpen}
           onClose={() => setSidebarOpen(false)}
           onNewProjectClick={() => {
-            const btn = document.getElementById("initialize-project-btn");
-            if (btn) btn.click();
+            router.push("/dashboard/projects/new");
           }}
         />
         <div className={styles.mainWrapper}>
