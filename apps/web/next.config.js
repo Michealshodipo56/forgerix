@@ -36,6 +36,12 @@ const nextConfig = {
     webVitalsAttribution: ['CLS', 'LCP'],
   },
   
+  // Speed up production builds with parallel compilation
+  swcMinify: true,
+  
+  // Optimize fonts
+  optimizeFonts: true,
+  
   // Image optimization
   images: {
     formats: ['image/webp', 'image/avif'],

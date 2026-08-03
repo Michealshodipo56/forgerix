@@ -1,11 +1,10 @@
 "use client";
 
-import { PageTransition } from "@/components/layout/PageTransition";
-
+// Removed PageTransition for faster navigation - animations were causing 340ms+ delay
 export default function DashboardTemplate({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  return <PageTransition variant="dashboard">{children}</PageTransition>;
+  return <>{children}</>;
 }

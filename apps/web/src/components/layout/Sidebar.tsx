@@ -16,6 +16,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import React from "react";
 
+import { prefetchProjects } from "@/lib/prefetch";
+
 import styles from "./Sidebar.module.css";
 
 function cn(...classes: (string | boolean | undefined)[]) {
@@ -107,6 +109,12 @@ export function Sidebar({
                 key={item.href}
                 href={item.href}
                 className={cn(styles.navItem, isActive && styles.navItemActive)}
+                onMouseEnter={() => {
+                  // Prefetch data for better navigation performance
+                  if (item.href === "/dashboard" || item.href.includes("dashboard")) {
+                    prefetchProjects();
+                  }
+                }}
                 onClick={() => {
                   if (window.innerWidth <= 1024) onClose();
                 }}

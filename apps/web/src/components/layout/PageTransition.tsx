@@ -15,7 +15,7 @@ import type { ReactNode } from "react";
 const ease = [0.22, 1, 0.36, 1] as const;
 
 const transition: Transition = {
-  duration: 0.34,
+  duration: 0.15, // Reduced from 0.34s for faster transitions
   ease,
 };
 
@@ -59,7 +59,7 @@ export function PageTransition({
 
   return (
     <LazyMotion features={domAnimation}>
-      <AnimatePresence mode="wait" initial={false}>
+      <AnimatePresence mode="sync" initial={false}>
         <m.div
           key={pathname}
           className={className}

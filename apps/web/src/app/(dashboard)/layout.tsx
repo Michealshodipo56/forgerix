@@ -1,13 +1,19 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import React, { useState } from "react";
 
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
-import { BackgroundParticles } from "@/components/layout/BackgroundParticles";
 import { Navbar } from "@/components/layout/Navbar";
 import { Sidebar } from "@/components/layout/Sidebar";
 
 import styles from "./layout.module.css";
+
+// Lazy load BackgroundParticles to improve initial page load and navigation
+const BackgroundParticles = dynamic(
+  () => import("@/components/layout/BackgroundParticles").then(mod => ({ default: mod.BackgroundParticles })),
+  { ssr: false }
+);
 
 export default function DashboardLayout({
   children,

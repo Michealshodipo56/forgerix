@@ -16,11 +16,11 @@ export function BackgroundParticles() {
     let width = (canvas.width = window.innerWidth);
     let height = (canvas.height = window.innerHeight);
 
-    // Responsive particle count
+    // Responsive particle count - reduced for better performance
     const getParticleCount = () => {
-      if (width < 768) return 40;
-      if (width < 1200) return 70;
-      return 110;
+      if (width < 768) return 20;   // Reduced from 40
+      if (width < 1200) return 35;  // Reduced from 70
+      return 50;                    // Reduced from 110
     };
 
     let particleCount = getParticleCount();
@@ -76,10 +76,14 @@ export function BackgroundParticles() {
       ctx.clearRect(0, 0, width, height);
 
       // Draw lines between close particles (glowing constellation effect)
-      const maxDistance = 110;
+      const maxDistance = 100; // Reduced from 110 for fewer line calculations
       for (let i = 0; i < particles.length; i++) {
         const p1 = particles[i];
-        for (let j = i + 1; j < particles.length; j++) {
+        // Limit connections per particle for performance
+        let connectionCount = 0;
+        const maxConnections = 3;
+        
+        for (let j = i + 1; j < particles.length && connectionCount < maxConnections; j++) {
           const p2 = particles[j];
           const dx = p1.x - p2.x;
           const dy = p1.y - p2.y;
@@ -93,6 +97,7 @@ export function BackgroundParticles() {
             ctx.moveTo(p1.x, p1.y);
             ctx.lineTo(p2.x, p2.y);
             ctx.stroke();
+            connectionCount++;
           }
         }
       }

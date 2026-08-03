@@ -30,3 +30,11 @@
     padding: 20px 16px 40px;
   }
 }
+
+.loadingContainer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 400px;
+  width: 100%;
+}
