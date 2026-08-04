@@ -165,14 +165,35 @@
   border-color: rgba(91, 66, 243, 0.3);
 }
 
+.shakingBell {
+  animation: bellShake 0.6s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+@keyframes bellShake {
+  0%, 100% { transform: rotate(0); }
+  15% { transform: rotate(14deg); }
+  30% { transform: rotate(-14deg); }
+  45% { transform: rotate(10deg); }
+  60% { transform: rotate(-10deg); }
+  75% { transform: rotate(6deg); }
+  85% { transform: rotate(-6deg); }
+}
+
 .notifDot {
   position: absolute;
-  top: 7px;
-  right: 7px;
-  width: 7px;
-  height: 7px;
+  top: 6px;
+  right: 6px;
+  min-width: 8px;
+  height: 8px;
+  padding: 0 3px;
   border-radius: 9999px;
   background: #5b42f3;
+  color: #ffffff;
+  font-size: 9px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   box-shadow: 0 0 6px #5b42f3;
 }
 
@@ -257,10 +278,34 @@
   margin: 2px 0 0 0;
 }
 
-.notifTime {
-  margin-left: auto;
-  font-size: 10px;
-  color: #8e8e93;
+.notifItemUnread {
+  background: rgba(91, 66, 243, 0.08);
+  border-color: rgba(91, 66, 243, 0.2);
+}
+
+.notifFooter {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-top: 8px;
+  margin-top: 8px;
+  border-top: 1px solid rgba(10, 10, 10, 0.06);
+}
+
+.markAllBtn {
+  font-size: 11px;
+  font-weight: 700;
+  color: #5b42f3;
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  transition: all 0.2s ease;
+}
+
+.markAllBtn:hover {
+  background: rgba(91, 66, 243, 0.12);
 }
 
 .userMenu {

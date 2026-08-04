@@ -87,6 +87,8 @@ import {
   THEME_INIT_SCRIPT,
 } from "@/components/providers/ThemeProvider";
 
+import { AppProviders } from "@/components/providers/AppProviders";
+
 export default function RootLayout({
   children,
 }: {
@@ -134,7 +136,9 @@ export default function RootLayout({
             <AuthProvider>
               <MonitoringProvider>
                 <AnalyticsProvider>
-                  <ToastProvider>{children}</ToastProvider>
+                  <AppProviders>
+                    <ToastProvider>{children}</ToastProvider>
+                  </AppProviders>
                 </AnalyticsProvider>
               </MonitoringProvider>
             </AuthProvider>

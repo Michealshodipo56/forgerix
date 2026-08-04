@@ -32,6 +32,8 @@ import {
 import Link from "next/link";
 import React, { useState, useRef, useEffect } from "react";
 
+import { useProjects, type UserProject } from "@/context/ProjectsContext";
+
 import styles from "./page.module.css";
 
 // ── Types ──────────────────────────────────────────────────────────────────────
@@ -357,10 +359,12 @@ const GENERATION_STEPS = [
 
 // ── Main Page ─────────────────────────────────────────────────────────────────
 export default function NewProjectPage() {
+  const { addProject } = useProjects();
   const [idea, setIdea] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
   const [generationStep, setGenerationStep] = useState(0);
   const [generated, setGenerated] = useState(false);
+  const [createdProject, setCreatedProject] = useState<UserProject | null>(null);
   const [documents, setDocuments] = useState<ProjectDocument[]>([]);
   const [domains, setDomains] = useState<Domain[]>([]);
   const [selectedDoc, setSelectedDoc] = useState<ProjectDocument | null>(null);
@@ -387,9 +391,27 @@ export default function NewProjectPage() {
       setGenerationStep(i);
     }
 
-    // Done
-    setDocuments(generateDocuments(idea));
-    setDomains(generateDomains(idea));
+    const generatedDocs = generateDocuments(idea);
+    const generatedDomains = generateDomains(idea);
+
+    setDocuments(generatedDocs);
+    setDomains(generatedDomains);
+
+    // Save project into ProjectsContext
+    const newProj = addProject({
+      idea,
+      documents: generatedDocs.map((d) => ({
+        id: d.id,
+        title: d.title,
+        iconName: d.id,
+        status: d.status,
+        content: d.content,
+        color: d.color,
+      })),
+      domains: generatedDomains,
+    });
+
+    setCreatedProject(newProj);
     setIsGenerating(false);
     setGenerated(true);
   };
@@ -595,14 +617,26 @@ export default function NewProjectPage() {
                   <h2>Generated Documents</h2>
                   <span className={styles.docCount}>{documents.length} files</span>
                 </div>
-                <button
-                  type="button"
-                  className={styles.downloadAllBtn}
-                  onClick={handleDownloadAll}
-                >
-                  <DownloadCloud size={14} />
-                  <span>Download All</span>
-                </button>
+                <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+                  <button
+                    type="button"
+                    className={styles.downloadAllBtn}
+                    onClick={handleDownloadAll}
+                  >
+                    <DownloadCloud size={14} />
+                    <span>Download All</span>
+                  </button>
+                  {createdProject && (
+                    <Link
+                      href={`/dashboard/projects/${createdProject.id}`}
+                      className={styles.downloadAllBtn}
+                      style={{ background: "#5b42f3", color: "#ffffff", border: "none", textDecoration: "none" }}
+                    >
+                      <ArrowUpRight size={14} />
+                      <span>Open Workspace</span>
+                    </Link>
+                  )}
+                </div>
               </div>
 
               <div className={styles.docsGrid}>

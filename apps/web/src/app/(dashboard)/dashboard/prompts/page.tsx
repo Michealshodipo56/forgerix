@@ -182,17 +182,7 @@ export default function PromptsPage() {
 
       {/* Main Chat Content - Full Height, No Container */}
       <div className={styles.chatContent}>
-        {/* Header */}
-        <div className={styles.header}>
-          <div className={styles.titleBadge}>
-            <Sparkles size={12} className={styles.sparkleIcon} />
-            Prompt Enhancement
-          </div>
-          <h1 className={styles.mainTitle}>Enhance Your Prompts</h1>
-          <p className={styles.mainSubtitle}>
-            Paste your rough prompt below and get an optimized, enhanced version instantly
-          </p>
-        </div>
+
 
         {/* Messages Area - Grows to Fill Space */}
         <div className={styles.messagesArea}>

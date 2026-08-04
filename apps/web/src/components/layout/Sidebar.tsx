@@ -5,7 +5,7 @@ import {
   Bot,
   MessageSquareText,
   Globe,
-  FileCode,
+  CreditCard,
   History,
   Settings,
   Layers,
@@ -36,7 +36,7 @@ const NAV_MAIN = [
   { label: "Agents / API", href: "/dashboard/agents", icon: Bot },
   { label: "Prompts", href: "/dashboard/prompts", icon: MessageSquareText },
   { label: "Domains", href: "/dashboard/domains", icon: Globe },
-  { label: "Blueprints", href: "/dashboard/blueprints", icon: FileCode },
+  { label: "Billing", href: "/dashboard/billing", icon: CreditCard },
   { label: "History", href: "/dashboard/history", icon: History },
   { label: "Settings", href: "/settings", icon: Settings },
 ];

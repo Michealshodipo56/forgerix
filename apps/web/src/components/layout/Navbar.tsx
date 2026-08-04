@@ -21,6 +21,9 @@ import { cn } from "@/lib/utils";
 
 import styles from "./Navbar.module.css";
 
+import { useNotifications } from "@/context/NotificationsContext";
+import { useRouter } from "next/navigation";
+
 interface NavbarProps {
   onMenuClick?: () => void;
   className?: string;
@@ -29,6 +32,8 @@ interface NavbarProps {
 
 export function Navbar({ onMenuClick, className, onSearchChange }: NavbarProps) {
   const { user, logout } = useAuth();
+  const router = useRouter();
+  const { notifications, unreadCount, hasUnread, isShaking, markAsRead, markAllAsRead } = useNotifications();
   const [open, setOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [showNotifications, setShowNotifications] = useState(false);
@@ -81,13 +86,10 @@ export function Navbar({ onMenuClick, className, onSearchChange }: NavbarProps) 
 
         <div className={styles.quickNav}>
           <span className={styles.quickTag}>
-            Project Alpha <ChevronRight size={12} className={styles.tagChevron} />
-          </span>
-          <span className={styles.quickTag}>
-            PRD Phase <ChevronRight size={12} className={styles.tagChevron} />
+            PromptForge <ChevronRight size={12} className={styles.tagChevron} />
           </span>
           <span className={cn(styles.quickTag, styles.quickTagActive)}>
-            Architect
+            AI Architect Engine
           </span>
         </div>
       </div>
@@ -105,38 +107,78 @@ export function Navbar({ onMenuClick, className, onSearchChange }: NavbarProps) 
         <div className={styles.notifWrapper} ref={notifRef}>
           <button
             type="button"
-            className={styles.iconBtn}
+            className={cn(styles.iconBtn, isShaking && styles.shakingBell)}
             onClick={() => setShowNotifications((v) => !v)}
             aria-label="Notifications"
           >
             <Bell size={17} />
-            <span className={styles.notifDot} />
+            {hasUnread && (
+              <span className={styles.notifDot}>
+                {unreadCount > 9 ? "9+" : unreadCount}
+              </span>
+            )}
           </button>
 
           {showNotifications && (
             <div className={styles.notifDropdown}>
               <div className={styles.notifHeader}>
                 <span>Notifications</span>
-                <span className={styles.notifCount}>2 new</span>
+                {hasUnread ? (
+                  <span className={styles.notifCount}>{unreadCount} new</span>
+                ) : (
+                  <span className={styles.notifCount} style={{ background: "rgba(10,10,10,0.06)", color: "#64748b" }}>
+                    All read
+                  </span>
+                )}
               </div>
               <div className={styles.notifList}>
-                <div className={styles.notifItem}>
-                  <Sparkles size={14} className={styles.notifIconSparkle} />
-                  <div>
-                    <p className={styles.notifTitle}>Blueprint Synthesized</p>
-                    <p className={styles.notifSub}>Project Alpha PRD ready</p>
-                  </div>
-                  <span className={styles.notifTime}>2m</span>
-                </div>
-                <div className={styles.notifItem}>
-                  <ShieldAlert size={14} className={styles.notifIconShield} />
-                  <div>
-                    <p className={styles.notifTitle}>AI Model Updated</p>
-                    <p className={styles.notifSub}>Claude 3.5 Sonnet connected</p>
-                  </div>
-                  <span className={styles.notifTime}>1h</span>
-                </div>
+                {notifications.length === 0 ? (
+                  <p style={{ fontSize: "12px", color: "#64748b", textAlign: "center", padding: "12px 0" }}>
+                    No notifications
+                  </p>
+                ) : (
+                  notifications.map((item) => (
+                    <div
+                      key={item.id}
+                      className={cn(
+                        styles.notifItem,
+                        !item.read && styles.notifItemUnread
+                      )}
+                      style={{ cursor: item.link ? "pointer" : "default" }}
+                      onClick={() => {
+                        markAsRead(item.id);
+                        if (item.link) {
+                          setShowNotifications(false);
+                          router.push(item.link);
+                        }
+                      }}
+                    >
+                      {item.type === "project" ? (
+                        <Sparkles size={14} className={styles.notifIconSparkle} />
+                      ) : (
+                        <ShieldAlert size={14} className={styles.notifIconShield} />
+                      )}
+                      <div style={{ flex: 1 }}>
+                        <p className={styles.notifTitle}>{item.title}</p>
+                        <p className={styles.notifSub}>{item.sub}</p>
+                      </div>
+                      <span className={styles.notifTime}>{item.timestamp}</span>
+                    </div>
+                  ))
+                )}
               </div>
+
+              {notifications.length > 0 && (
+                <div className={styles.notifFooter}>
+                  <button
+                    type="button"
+                    className={styles.markAllBtn}
+                    onClick={markAllAsRead}
+                  >
+                    Mark all as read
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </div>
