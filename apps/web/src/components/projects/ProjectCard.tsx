@@ -41,7 +41,7 @@ export function ProjectCard({ project, onDelete, onDuplicate, onGenerate }: Proj
     <Card className={styles.card}>
       <CardHeader className={styles.header}>
         <div className={styles.titleRow}>
-          <Link href={`/projects/${project.id}`} className={styles.titleLink}>
+          <Link href={`/dashboard/projects/${project.id}`} className={styles.titleLink}>
             <CardTitle className={styles.title}>{project.name}</CardTitle>
           </Link>
           <Badge 

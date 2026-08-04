@@ -77,7 +77,7 @@ export function GlobalSearch({ isOpen, onClose }: GlobalSearchProps) {
           title: `E-commerce Platform`,
           subtitle: "React + Node.js",
           description: "Modern e-commerce solution with advanced features",
-          url: "/projects/1",
+          url: "/dashboard/projects/1",
           score: 0.95,
         },
         {
@@ -86,7 +86,7 @@ export function GlobalSearch({ isOpen, onClose }: GlobalSearchProps) {
           title: "Business Analysis",
           subtitle: "E-commerce Platform",
           description: "Comprehensive market analysis and business requirements",
-          url: "/projects/1/documents/business-analysis",
+          url: "/dashboard/projects/1/documents/business-analysis",
           score: 0.87,
         },
         {
@@ -95,7 +95,7 @@ export function GlobalSearch({ isOpen, onClose }: GlobalSearchProps) {
           title: "Mobile App Backend",
           subtitle: "API + Database",
           description: "Scalable backend infrastructure for mobile applications",
-          url: "/projects/2",
+          url: "/dashboard/projects/2",
           score: 0.73,
         },
       ].filter(result => {
