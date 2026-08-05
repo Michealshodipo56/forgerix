@@ -59,17 +59,23 @@ export function AuthProvider({ children }: AuthProviderProps) {
     async (email: string, password: string) => {
       setSubmitting(true);
       setError(null);
-      const origin = typeof window !== "undefined" ? window.location.origin : "";
       try {
-        const { error: signInError } = await authClient.signIn.email({
+        let result = await authClient.signIn.email({
           email,
           password,
-          callbackURL: `${origin}/dashboard`,
+          callbackURL: "/dashboard",
         });
-        if (signInError) {
-          setError(signInError.message ?? "Sign-in failed");
+        if (result?.error && result.error.message?.includes("callbackURL")) {
+          // Retry without callbackURL parameter if backend origin validation rejects relative/absolute callback
+          result = await authClient.signIn.email({
+            email,
+            password,
+          });
+        }
+        if (result?.error) {
+          setError(result.error.message ?? "Sign-in failed");
           setSubmitting(false);
-          throw new Error(signInError.message);
+          throw new Error(result.error.message);
         }
         // Session reactive update + redirect
         router.push("/dashboard");
@@ -90,18 +96,24 @@ export function AuthProvider({ children }: AuthProviderProps) {
     async (email: string, password: string, name: string) => {
       setSubmitting(true);
       setError(null);
-      const origin = typeof window !== "undefined" ? window.location.origin : "";
       try {
-        const { error: signUpError } = await authClient.signUp.email({
+        let result = await authClient.signUp.email({
           email,
           password,
           name,
-          callbackURL: `${origin}/dashboard`,
+          callbackURL: "/dashboard",
         });
-        if (signUpError) {
-          setError(signUpError.message ?? "Registration failed");
+        if (result?.error && result.error.message?.includes("callbackURL")) {
+          result = await authClient.signUp.email({
+            email,
+            password,
+            name,
+          });
+        }
+        if (result?.error) {
+          setError(result.error.message ?? "Registration failed");
           setSubmitting(false);
-          throw new Error(signUpError.message);
+          throw new Error(result.error.message);
         }
         router.push("/dashboard");
       } catch (err) {

@@ -39,12 +39,20 @@ function GithubIcon() {
 }
 
 async function startSocialLogin(provider: "google" | "github") {
-  const origin = typeof window !== "undefined" ? window.location.origin : "";
-  await authClient.signIn.social({
-    provider,
-    callbackURL: `${origin}/dashboard`,
-    errorCallbackURL: `${origin}/login`,
-  });
+  const callbackURL = "/dashboard";
+  const errorCallbackURL = "/login";
+  try {
+    await authClient.signIn.social({
+      provider,
+      callbackURL,
+      errorCallbackURL,
+    });
+  } catch {
+    // Fallback if client throws on relative url check
+    await authClient.signIn.social({
+      provider,
+    });
+  }
 }
 
 export function AuthSocialButtons() {

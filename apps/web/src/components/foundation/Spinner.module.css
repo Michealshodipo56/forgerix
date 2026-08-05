@@ -1,71 +1,142 @@
+.spinnerWrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
 .spinnerContainer {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
-.spinner {
-  position: relative;
-  transform-style: preserve-3d;
-  perspective: 340px;
-}
-
-.spinner::before,
-.spinner::after {
-  box-sizing: border-box;
-  content: '';
-  display: block;
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  margin-top: -1em;
-  margin-left: -1em;
-  width: 2em;
-  height: 2em;
-  transform-style: preserve-3d;
-  transform-origin: 50%;
-  perspective-origin: 50% 50%;
-  perspective: 340px;
-  /* Tinted to match the site's purple palette */
-  background-size: 2em 2em;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 266 297'%3E%3Cpath fill='%235b42f3' d='M171.508 3.25C226.208 12.858 297.113 71.491 250.896 108.41 216.582 135.82 186.528 97.062 156.801 85.773 127.073 74.484 76.888 84.216 60.129 108.41-15.98 218.281 145.277 296.668 145.277 296.668S-25.449 257.242 3.398 108.41C16.307 41.811 84.728-11.993 171.508 3.25Z'/%3E%3C/svg%3E");
-}
-
-.spinner::before {
-  transform: rotateX(60deg) rotateY(45deg) rotateZ(45deg);
-  animation: 750ms rotateBefore infinite linear reverse;
-}
-
-.spinner::after {
-  transform: rotateX(240deg) rotateY(45deg) rotateZ(45deg);
-  animation: 750ms rotateAfter infinite linear;
-}
-
-@keyframes rotateBefore {
-  from { transform: rotateX(60deg) rotateY(45deg) rotateZ(0deg); }
-  to   { transform: rotateX(60deg) rotateY(45deg) rotateZ(-360deg); }
-}
-
-@keyframes rotateAfter {
-  from { transform: rotateX(240deg) rotateY(45deg) rotateZ(0deg); }
-  to   { transform: rotateX(240deg) rotateY(45deg) rotateZ(360deg); }
-}
-
-/* Size variants — control the em base on the container */
+/* Size Variants */
 .spinner-sm {
-  font-size: 10px;
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
 }
 
 .spinner-md {
-  font-size: 14px;
-  width: 28px;
-  height: 28px;
+  width: 40px;
+  height: 40px;
 }
 
 .spinner-lg {
-  font-size: 20px;
-  width: 40px;
-  height: 40px;
+  width: 56px;
+  height: 56px;
+}
+
+.spinner-xl {
+  width: 80px;
+  height: 80px;
+}
+
+/* Outer Orbital Ring */
+.outerRing {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  border-top-color: #6366f1;
+  border-right-color: #8b5cf6;
+  box-shadow: 0 0 12px rgba(99, 102, 241, 0.4);
+  animation: spinClockwise 1.2s cubic-bezier(0.5, 0.1, 0.4, 0.9) infinite;
+}
+
+/* Inner Reverse Orbital Ring */
+.innerRing {
+  position: absolute;
+  inset: 18%;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  border-bottom-color: #ec4899;
+  border-left-color: #3b82f6;
+  box-shadow: 0 0 10px rgba(236, 72, 153, 0.3);
+  animation: spinCounterClockwise 0.9s cubic-bezier(0.5, 0.1, 0.4, 0.9) infinite;
+}
+
+/* Glowing AI Core */
+.aiCore {
+  position: absolute;
+  inset: 38%;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #6366f1, #8b5cf6, #ec4899);
+  box-shadow: 0 0 15px rgba(139, 92, 246, 0.8), 0 0 25px rgba(99, 102, 241, 0.5);
+  animation: corePulse 1.6s ease-in-out infinite alternate;
+}
+
+/* Orbital Pulse Dot */
+.pulseOrb {
+  position: absolute;
+  width: 14%;
+  height: 14%;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 0 8px #ffffff, 0 0 14px #8b5cf6;
+  animation: orbitParticle 1.2s linear infinite;
+}
+
+.spinnerLabel {
+  font-size: 0.875rem;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: #64748b;
+  animation: textGlow 2s ease-in-out infinite alternate;
+}
+
+@keyframes spinClockwise {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes spinCounterClockwise {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(-360deg);
+  }
+}
+
+@keyframes corePulse {
+  0% {
+    transform: scale(0.82);
+    opacity: 0.7;
+    box-shadow: 0 0 10px rgba(139, 92, 246, 0.6);
+  }
+  100% {
+    transform: scale(1.18);
+    opacity: 1;
+    box-shadow: 0 0 22px rgba(139, 92, 246, 0.95), 0 0 35px rgba(236, 72, 153, 0.6);
+  }
+}
+
+@keyframes orbitParticle {
+  0% {
+    transform: rotate(0deg) translate(220%) rotate(0deg);
+    opacity: 0.9;
+  }
+  50% {
+    opacity: 0.4;
+  }
+  100% {
+    transform: rotate(360deg) translate(220%) rotate(-360deg);
+    opacity: 0.9;
+  }
+}
+
+@keyframes textGlow {
+  0% {
+    opacity: 0.6;
+  }
+  100% {
+    opacity: 1;
+  }
 }
