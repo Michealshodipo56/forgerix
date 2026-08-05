@@ -1,10 +1,19 @@
 "use client";
 
+import { AnimatePresence, m, useReducedMotion } from "framer-motion";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { HeroSpotlight } from "./HeroSpotlight";
 import styles from "./landing.module.css";
+
+const ROTATING_WORDS = [
+  "BLUEPRINTS",
+  "ARCHITECTURE",
+  "PIPELINES",
+  "WORKFLOWS",
+  "SYSTEMS",
+];
 
 const floatingCards = [
   {
@@ -46,6 +55,18 @@ export function LandingHero() {
   const rightRef = useRef<HTMLDivElement>(null);
   const [rotationStep, setRotationStep] = useState(0);
   const [isTransitioning, setIsTransitioning] = useState(false);
+  const [headlineWordIndex, setHeadlineWordIndex] = useState(0);
+  const shouldReduceMotion = useReducedMotion();
+
+  useEffect(() => {
+    if (shouldReduceMotion) return;
+
+    const interval = setInterval(() => {
+      setHeadlineWordIndex((prev) => (prev + 1) % ROTATING_WORDS.length);
+    }, 2800);
+
+    return () => clearInterval(interval);
+  }, [shouldReduceMotion]);
 
   useEffect(() => {
     let rotationTimeout: ReturnType<typeof setTimeout> | null = null;
@@ -143,9 +164,28 @@ export function LandingHero() {
         <h1 className={styles.heroHeading}>
           <span className={styles.heroLine}>FORGING</span>
           <span className={`${styles.heroLine} ${styles.purpleText}`}>DIGITAL</span>
-          <span className={styles.heroLine}>
+          <span className={`${styles.heroLine} ${styles.heroLineFlex}`}>
             <span className={styles.titleStar}>✦</span>
-            BLUEPRINTS
+            <span className={styles.wordRotateContainer}>
+              <span className={styles.wordRotateSizer} aria-hidden="true">
+                ARCHITECTURE
+              </span>
+              <AnimatePresence mode="popLayout" initial={false}>
+                <m.span
+                  key={ROTATING_WORDS[headlineWordIndex]}
+                  className={styles.wordRotateItem}
+                  initial={{ y: "100%", opacity: 0 }}
+                  animate={{ y: "0%", opacity: 1 }}
+                  exit={{ y: "-100%", opacity: 0 }}
+                  transition={{
+                    duration: 0.35,
+                    ease: [0.22, 1, 0.36, 1],
+                  }}
+                >
+                  {ROTATING_WORDS[headlineWordIndex]}
+                </m.span>
+              </AnimatePresence>
+            </span>
           </span>
         </h1>
 

@@ -1,18 +1,20 @@
-import Image from "next/image";
+import Link from "next/link";
 import styles from "./landing.module.css";
 
 export function GlassRail() {
   return (
     <aside className={styles.glassRail} aria-label="Site sidebar">
       <div className={styles.railTop}>
-        <Image
-          src="/logo.webp"
-          alt="PromptForge Logo"
-          width={36}
-          height={36}
-          className={styles.railLogo}
-          priority
-        />
+        <Link href="/" aria-label="PromptForge Home">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/landing/logo.webp"
+            alt="PromptForge Logo"
+            width={44}
+            height={44}
+            className={styles.railLogo}
+          />
+        </Link>
       </div>
 
       <div className={styles.verticalCopyright}>
