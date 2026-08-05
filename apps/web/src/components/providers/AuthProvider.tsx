@@ -59,11 +59,12 @@ export function AuthProvider({ children }: AuthProviderProps) {
     async (email: string, password: string) => {
       setSubmitting(true);
       setError(null);
+      const origin = typeof window !== "undefined" ? window.location.origin : "";
       try {
         const { error: signInError } = await authClient.signIn.email({
           email,
           password,
-          callbackURL: "/dashboard",
+          callbackURL: `${origin}/dashboard`,
         });
         if (signInError) {
           setError(signInError.message ?? "Sign-in failed");
@@ -89,12 +90,13 @@ export function AuthProvider({ children }: AuthProviderProps) {
     async (email: string, password: string, name: string) => {
       setSubmitting(true);
       setError(null);
+      const origin = typeof window !== "undefined" ? window.location.origin : "";
       try {
         const { error: signUpError } = await authClient.signUp.email({
           email,
           password,
           name,
-          callbackURL: "/dashboard",
+          callbackURL: `${origin}/dashboard`,
         });
         if (signUpError) {
           setError(signUpError.message ?? "Registration failed");

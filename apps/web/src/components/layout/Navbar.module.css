@@ -181,19 +181,12 @@
 
 .notifDot {
   position: absolute;
-  top: 6px;
-  right: 6px;
-  min-width: 8px;
+  top: 7px;
+  right: 7px;
+  width: 8px;
   height: 8px;
-  padding: 0 3px;
-  border-radius: 9999px;
+  border-radius: 50%;
   background: #5b42f3;
-  color: #ffffff;
-  font-size: 9px;
-  font-weight: 800;
-  display: flex;
-  align-items: center;
-  justify-content: center;
   box-shadow: 0 0 6px #5b42f3;
 }
 
@@ -286,7 +279,8 @@
 .notifFooter {
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: space-between;
+  gap: 8px;
   padding-top: 8px;
   margin-top: 8px;
   border-top: 1px solid rgba(10, 10, 10, 0.06);
@@ -306,6 +300,22 @@
 
 .markAllBtn:hover {
   background: rgba(91, 66, 243, 0.12);
+}
+
+.clearAllBtn {
+  font-size: 11px;
+  font-weight: 700;
+  color: #dc2626;
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  transition: all 0.2s ease;
+}
+
+.clearAllBtn:hover {
+  background: rgba(220, 38, 38, 0.1);
 }
 
 .userMenu {

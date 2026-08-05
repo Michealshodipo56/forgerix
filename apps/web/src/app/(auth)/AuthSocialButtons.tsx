@@ -39,10 +39,11 @@ function GithubIcon() {
 }
 
 async function startSocialLogin(provider: "google" | "github") {
+  const origin = typeof window !== "undefined" ? window.location.origin : "";
   await authClient.signIn.social({
     provider,
-    callbackURL: "/dashboard",
-    errorCallbackURL: "/login",
+    callbackURL: `${origin}/dashboard`,
+    errorCallbackURL: `${origin}/login`,
   });
 }
 

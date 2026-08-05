@@ -119,7 +119,7 @@
 
 .chartSvgWrapper {
   width: 100%;
-  height: 60px;
+  height: 48px;
   position: relative;
 }
 
@@ -127,6 +127,15 @@
   width: 100%;
   height: 100%;
   overflow: visible;
+}
+
+.chartEmptyMessage {
+  font-size: 11px;
+  color: #6e6e73;
+  text-align: center;
+  margin-top: 6px;
+  font-weight: 500;
+  line-height: 1.2;
 }
 
 /* ── Animated Moving Chart Lines ─────────────────────────────────────────── */

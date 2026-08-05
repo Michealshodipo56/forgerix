@@ -33,7 +33,7 @@ interface NavbarProps {
 export function Navbar({ onMenuClick, className, onSearchChange }: NavbarProps) {
   const { user, logout } = useAuth();
   const router = useRouter();
-  const { notifications, unreadCount, hasUnread, isShaking, markAsRead, markAllAsRead } = useNotifications();
+  const { notifications, unreadCount, hasUnread, isShaking, markAsRead, markAllAsRead, clearAll } = useNotifications();
   const [open, setOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [showNotifications, setShowNotifications] = useState(false);
@@ -57,6 +57,12 @@ export function Navbar({ onMenuClick, className, onSearchChange }: NavbarProps) 
     const value = e.target.value;
     setSearchTerm(value);
     if (onSearchChange) onSearchChange(value);
+  };
+
+  const handleClearAll = () => {
+    if (window.confirm("Are you sure you want to clear all notifications?")) {
+      clearAll();
+    }
   };
 
   return (
@@ -112,11 +118,7 @@ export function Navbar({ onMenuClick, className, onSearchChange }: NavbarProps) 
             aria-label="Notifications"
           >
             <Bell size={17} />
-            {hasUnread && (
-              <span className={styles.notifDot}>
-                {unreadCount > 9 ? "9+" : unreadCount}
-              </span>
-            )}
+            {hasUnread && <span className={styles.notifDot} />}
           </button>
 
           {showNotifications && (
@@ -176,6 +178,13 @@ export function Navbar({ onMenuClick, className, onSearchChange }: NavbarProps) 
                     onClick={markAllAsRead}
                   >
                     Mark all as read
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.clearAllBtn}
+                    onClick={handleClearAll}
+                  >
+                    Clear all
                   </button>
                 </div>
               )}

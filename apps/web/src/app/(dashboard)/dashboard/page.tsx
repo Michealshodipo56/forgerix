@@ -293,12 +293,13 @@ function ActivityChart({ projects }: { projects: UserProject[] }) {
             </>
           )}
         </svg>
-        {total === 0 && (
-          <p style={{ fontSize: "11px", color: "#8e8e93", textAlign: "center", marginTop: "6px" }}>
-            Create your first project to see activity
-          </p>
-        )}
       </div>
+
+      {total === 0 && (
+        <p className={styles.chartEmptyMessage}>
+          Create your first project to see activity
+        </p>
+      )}
     </motion.div>
   );
 }
