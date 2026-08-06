@@ -8,7 +8,6 @@ import {
   ArrowRight,
   Bot,
   FileText,
-  Layers,
   Zap,
   Globe,
   Smartphone,
@@ -354,10 +353,10 @@ export default function DashboardPage() {
       href: "/dashboard/agents",
     },
     {
-      title: "TEMPLATES",
-      desc: "Use proven templates to kickstart your project planning.",
-      icon: Layers,
-      href: "/templates",
+      title: "DOMAINS",
+      desc: "Pick a domain and generate a tailored project blueprint.",
+      icon: Globe,
+      href: "/dashboard/domains",
     },
   ];
 

@@ -1,449 +1,584 @@
 "use client";
 
 import { motion, AnimatePresence } from "framer-motion";
-import { Send, Copy, Check, Sparkles, Wand2, Loader2, ChevronDown, History, Plus, Search, X, Settings } from "lucide-react";
-import React, { useState, useRef, useEffect } from "react";
+import {
+  Sparkles,
+  FileText,
+  Trash2,
+  RotateCw,
+  ChevronDown,
+  Copy,
+  Check,
+  Bookmark,
+  Share2,
+  Lightbulb,
+  CheckCircle2,
+  Wand2,
+  Loader2,
+  X,
+  HelpCircle,
+} from "lucide-react";
+import React, { useState } from "react";
 
 import styles from "./page.module.css";
 
-// ── Types ────────────────────────────────────────────────────────────────────
-interface Message {
-  id: string;
-  role: "user" | "assistant";
-  content: string;
-  timestamp: Date;
-}
-
-const EXAMPLE_PROMPTS = [
-  "Write a blog post about AI",
-  "Create a product description",
-  "Generate email copy for newsletter",
+// Example prompt batches for rotation
+const EXAMPLE_BATCHES = [
+  [
+    "Write a blog post about AI",
+    "Create a product description",
+    "Generate email copy for newsletter",
+  ],
+  [
+    "Design a REST API schema for e-commerce",
+    "Write a system prompt for a coding assistant",
+    "Create a pitch deck structure for SaaS",
+  ],
+  [
+    "Summarize technical whitepaper for executives",
+    "Generate SQL query for cohort retention",
+    "Draft user onboarding email sequence",
+  ],
 ];
 
-const QUICK_ACTIONS = [
-  "Make it shorter",
-  "Add more detail",
-  "More professional tone",
-  "Simplify language",
+const AI_MODELS = [
+  { id: "gpt-4o", label: "GPT-4o" },
+  { id: "claude-35-sonnet", label: "Claude 3.5 Sonnet" },
+  { id: "gemini-15-pro", label: "Gemini 1.5 Pro" },
+  { id: "llama-31-70b", label: "Llama 3.1 70B" },
 ];
 
-// ── Main Component ───────────────────────────────────────────────────────────
 export default function PromptsPage() {
-  const [messages, setMessages] = useState<Message[]>([]);
-  const [inputValue, setInputValue] = useState("");
-  const [isGenerating, setIsGenerating] = useState(false);
-  const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [hoveredMessageId, setHoveredMessageId] = useState<string | null>(null);
-  const [selectedModel] = useState("GPT-4");
-  const [historyOpen, setHistoryOpen] = useState(false);
-  const messagesEndRef = useRef<HTMLDivElement>(null);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const [promptInput, setPromptInput] = useState("");
+  const [currentBatchIdx, setCurrentBatchIdx] = useState(0);
+  const [selectedModel, setSelectedModel] = useState("GPT-4o");
+  const [modelDropdownOpen, setModelDropdownOpen] = useState(false);
+  const [enhancementLevel, setEnhancementLevel] = useState<"Standard" | "Detailed" | "Advanced">("Standard");
+  const [creativity, setCreativity] = useState(40);
+  
+  const [isEnhancing, setIsEnhancing] = useState(false);
+  const [enhancedOutput, setEnhancedOutput] = useState<string | null>(null);
+  const [qualityScore, setQualityScore] = useState<number | null>(null);
 
-  // Auto-scroll to bottom when new messages arrive
-  useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
+  const [copied, setCopied] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [tipsModalOpen, setTipsModalOpen] = useState(false);
 
-  // Auto-resize textarea
-  useEffect(() => {
-    if (textareaRef.current) {
-      textareaRef.current.style.height = "auto";
-      textareaRef.current.style.height = `${textareaRef.current.scrollHeight}px`;
-    }
-  }, [inputValue]);
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!inputValue.trim() || isGenerating) return;
-
-    const userMessage: Message = {
-      id: Date.now().toString(),
-      role: "user",
-      content: inputValue.trim(),
-      timestamp: new Date(),
-    };
-
-    setMessages((prev) => [...prev, userMessage]);
-    setInputValue("");
-    setIsGenerating(true);
-
-    // Simulate AI response (replace with actual API call)
-    void setTimeout(() => {
-      const enhancedPrompt = enhancePrompt(userMessage.content);
-      const assistantMessage: Message = {
-        id: (Date.now() + 1).toString(),
-        role: "assistant",
-        content: enhancedPrompt,
-        timestamp: new Date(),
-      };
-      setMessages((prev) => [...prev, assistantMessage]);
-      setIsGenerating(false);
-    }, 2000);
+  // Cycle inspiration examples
+  const handleRefreshExamples = () => {
+    setCurrentBatchIdx((prev) => (prev + 1) % EXAMPLE_BATCHES.length);
   };
 
-  const handleExampleClick = (example: string) => {
-    setInputValue(example);
-    textareaRef.current?.focus();
+  // Click inspiration chip
+  const handleSelectExample = (text: string) => {
+    setPromptInput(text);
   };
 
-  const handleQuickAction = (action: string) => {
-    if (messages.length === 0) return;
-    
-    // Apply the action to the last enhanced prompt
-    const lastAssistantMessage = messages.filter(m => m.role === "assistant").pop();
-    if (!lastAssistantMessage) return;
-    
-    setInputValue(action);
-    textareaRef.current?.focus();
+  // Enhance prompt function
+  const handleEnhancePrompt = () => {
+    if (!promptInput.trim() || isEnhancing) return;
+
+    setIsEnhancing(true);
+    setEnhancedOutput(null);
+    setQualityScore(null);
+
+    setTimeout(() => {
+      let output = "";
+      const rawText = promptInput.trim();
+
+      if (enhancementLevel === "Standard") {
+        output = `### 🎯 System Role & Persona
+You are an expert AI Assistant specialized in content creation and problem-solving. Your objective is to deliver precise, well-formatted, and high-impact responses.
+
+### 📋 Objective
+${rawText}
+
+### 🔍 Context & Guidelines
+- Tone: Professional, clear, and engaging.
+- Target Audience: Developers, tech founders, and product creators.
+- Output Format: Well-structured Markdown with descriptive headers, bullet points, and actionable takeaways.
+
+### ⚡ Step-by-Step Instructions
+1. Analyze the core topic and structure key arguments logically.
+2. Provide concise, clear explanations supported by realistic examples.
+3. Conclude with immediate actionable recommendations or next steps.`;
+      } else if (enhancementLevel === "Detailed") {
+        output = `### 🎯 Expert Persona
+Act as a Senior AI Solutions Architect with deep domain expertise. You provide comprehensive, production-ready outputs with minimal fluff.
+
+### 📌 Core Task
+${rawText}
+
+### 💡 Detailed Requirements
+1. **Clarity & Structure:** Break complex concepts into easily digestible sections.
+2. **Contextual Rigor:** Include real-world constraints, edge cases, and industry standards.
+3. **Format Standards:**
+   - Use clean Markdown syntax.
+   - Include code snippets or JSON blocks where relevant.
+   - Provide executive summaries upfront.
+
+### 🚫 Constraints
+- Do not make unverified assumptions.
+- Avoid vague language; offer specific, executable instructions.`;
+      } else {
+        output = `### 🧠 Advanced Prompt Architecture (${selectedModel} Optimized)
+
+[ROLE]
+You are a World-Class Specialist operating under zero-shot precision parameters.
+
+[PRIMARY PROMPT]
+${rawText}
+
+[EXECUTION PARAMETERS]
+- Creativity Threshold: ${creativity}%
+- Enhancement Profile: ${enhancementLevel} Level Architecture
+- Optimization Target: ${selectedModel}
+
+[EXPECTED OUTPUT FRAMEWORK]
+1. Executive Abstract & High-Level Summary
+2. Core Technical Architecture / In-Depth Content
+3. Edge Cases, Failure Modes & Mitigation Strategies
+4. Step-by-Step Execution Plan with Code/Data Blueprints`;
+      }
+
+      setEnhancedOutput(output);
+      setQualityScore(94);
+      setIsEnhancing(false);
+    }, 1200);
   };
 
-  const handleCopy = async (text: string, id: string) => {
-    await navigator.clipboard.writeText(text);
-    setCopiedId(id);
-    setTimeout(() => setCopiedId(null), 2000);
+  // Copy output
+  const handleCopyOutput = () => {
+    if (!enhancedOutput) return;
+    navigator.clipboard.writeText(enhancedOutput);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
   };
 
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault();
-      handleSubmit(e);
-    }
+  // Save output
+  const handleSaveOutput = () => {
+    setSaved(true);
+    setTimeout(() => setSaved(false), 2000);
   };
 
   return (
-    <div className={styles.pageLayout}>
-      {/* Secondary Icon Rail */}
-      <div className={styles.iconRail}>
-        <div className={styles.iconRailTop}>
-          <button
-            className={styles.iconButton}
-            onClick={() => setHistoryOpen(!historyOpen)}
-            aria-label="Toggle history"
-            aria-expanded={historyOpen}
-            style={historyOpen ? { background: '#5b42f3', color: '#ffffff' } : undefined}
-          >
-            <History size={20} />
-          </button>
-          <button
-            className={styles.iconButton}
-            aria-label="New chat"
-          >
-            <Plus size={20} />
-          </button>
-          <button
-            className={styles.iconButton}
-            aria-label="Search"
-          >
-            <Search size={20} />
-          </button>
-        </div>
-        <div className={styles.iconRailBottom}>
-          <button
-            className={styles.iconButton}
-            aria-label="Settings"
-          >
-            <Settings size={20} />
-          </button>
-        </div>
-      </div>
+    <div className={styles.container}>
 
-      {/* History Panel (Collapsible) */}
+      {/* ── 1. Hero Header Banner Card ── */}
       <motion.div
-        className={styles.historyPanel}
-        initial={false}
-        animate={{ width: historyOpen ? 280 : 0 }}
-        transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+        className={styles.heroBanner}
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4 }}
       >
-        {historyOpen && (
-          <div className={styles.historyContent}>
-            <div className={styles.historyHeader}>
-              <h3 className={styles.historyTitle}>History</h3>
-              <button
-                onClick={() => setHistoryOpen(false)}
-                className={styles.historyClose}
-                aria-label="Close history"
-              >
-                <X size={16} />
-              </button>
-            </div>
-            <div className={styles.historyList}>
-              <div className={styles.historyItem}>
-                <span className={styles.historyItemTitle}>Previous conversation 1</span>
-                <span className={styles.historyItemDate}>2 hours ago</span>
-              </div>
-              <div className={styles.historyItem}>
-                <span className={styles.historyItemTitle}>Previous conversation 2</span>
-                <span className={styles.historyItemDate}>Yesterday</span>
-              </div>
-            </div>
-          </div>
-        )}
+        <div className={styles.heroContent}>
+          <h1 className={styles.heroHeadline}>
+            AI Prompt <span className={styles.highlightText}>Enhancer</span>
+          </h1>
+          <p className={styles.heroSubtitle}>
+            Refine your ideas into clear, structured prompts that deliver better results from any AI model.
+          </p>
+        </div>
+
+        {/* Spacer to prevent text overlapping the background magic wand graphic */}
+        <div className={styles.heroSpacer} />
       </motion.div>
 
-      {/* Main Chat Content - Full Height, No Container */}
-      <div className={styles.chatContent}>
-
-
-        {/* Messages Area - Grows to Fill Space */}
-        <div className={styles.messagesArea}>
-          {messages.length === 0 ? (
-            <EmptyState onExampleClick={handleExampleClick} />
-          ) : (
-            <div className={styles.messagesList}>
-              <AnimatePresence mode="popLayout">
-                {messages.map((message, index) => {
-                  const showDateDivider = index === 0 || 
-                    (index > 0 && !isSameDay(messages[index - 1].timestamp, message.timestamp));
-                  
-                  return (
-                    <React.Fragment key={message.id}>
-                      {showDateDivider && <DateDivider date={message.timestamp} />}
-                      <ChatMessage
-                        message={message}
-                        onCopy={handleCopy}
-                        isCopied={copiedId === message.id}
-                        isHovered={hoveredMessageId === message.id}
-                        onHover={setHoveredMessageId}
-                      />
-                    </React.Fragment>
-                  );
-                })}
-              </AnimatePresence>
-              
-              {isGenerating && <TypingIndicator />}
-              
-              <div ref={messagesEndRef} />
+      {/* ── 2. "Your Original Prompt" Card ── */}
+      <motion.div
+        className={styles.originalPromptCard}
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4, delay: 0.1 }}
+      >
+        <div className={styles.cardHeaderRow}>
+          <div className={styles.cardTitleBox}>
+            <div className={styles.titleIconBadge}>
+              <FileText size={16} />
             </div>
-          )}
+            <h2 className={styles.cardTitle}>Your Original Prompt</h2>
+          </div>
+
+          <button
+            type="button"
+            className={styles.tipsLinkBtn}
+            onClick={() => setTipsModalOpen(true)}
+          >
+            <Lightbulb size={14} />
+            <span>Tips for better prompts →</span>
+          </button>
         </div>
 
-        {/* Input Bar - Pinned to Bottom */}
-        <div className={styles.inputContainer}>
-          {messages.length > 0 && (
-            <div className={styles.quickActionsRow}>
-              {QUICK_ACTIONS.map((action, index) => (
-                <button
-                  key={index}
-                  onClick={() => handleQuickAction(action)}
-                  className={styles.quickActionChip}
-                  disabled={isGenerating}
-                >
-                  {action}
-                </button>
-              ))}
-            </div>
-          )}
+        {/* Textarea Box */}
+        <div className={styles.textareaBox}>
+          <textarea
+            value={promptInput}
+            onChange={(e) => setPromptInput(e.target.value)}
+            placeholder="Paste your rough prompt here... The more details you provide, the better we can enhance it."
+            className={styles.mainTextarea}
+            maxLength={4000}
+          />
 
-          <form onSubmit={handleSubmit} className={styles.inputForm}>
-            <div className={styles.inputWrapper}>
+          <div className={styles.textareaFooter}>
+            <span className={styles.charCounter}>{promptInput.length} / 4000</span>
+
+            {promptInput.length > 0 && (
               <button
                 type="button"
-                className={styles.modelSelector}
-                onClick={() => {/* Toggle model dropdown */}}
-                aria-label="Select AI model"
+                className={styles.clearBtn}
+                onClick={() => setPromptInput("")}
               >
-                <Sparkles size={16} />
-                <span className={styles.modelName}>{selectedModel}</span>
-                <ChevronDown size={14} />
+                <Trash2 size={13} />
+                <span>Clear</span>
               </button>
-
-              <textarea
-                ref={textareaRef}
-                value={inputValue}
-                onChange={(e) => setInputValue(e.target.value)}
-                onKeyDown={handleKeyDown}
-                placeholder="Type your prompt..."
-                className={styles.textarea}
-                rows={1}
-                disabled={isGenerating}
-              />
-
-              <button
-                type="submit"
-                className={styles.sendButton}
-                disabled={!inputValue.trim() || isGenerating}
-                aria-label="Send message"
-              >
-                {isGenerating ? (
-                  <Loader2 size={18} className={styles.spinIcon} />
-                ) : (
-                  <Send size={18} />
-                )}
-              </button>
-            </div>
-            <p className={styles.inputHint}>
-              Press <kbd>Enter</kbd> to send, <kbd>Shift + Enter</kbd> for new line
-            </p>
-          </form>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// ── Empty State ──────────────────────────────────────────────────────────────
-function EmptyState({ onExampleClick }: { onExampleClick: (text: string) => void }) {
-  return (
-    <motion.div
-      className={styles.emptyState}
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.4 }}
-    >
-      <div className={styles.emptyIconCircle}>
-        <Wand2 size={32} />
-      </div>
-      <h2 className={styles.emptyTitle}>Ready to Enhance Your Prompts</h2>
-      <p className={styles.emptyDescription}>
-        Paste your rough prompt below and I&apos;ll transform it into a clear, effective version
-      </p>
-      
-      <div className={styles.examplesSection}>
-        <p className={styles.examplesLabel}>Try an example:</p>
-        <div className={styles.exampleChips}>
-          {EXAMPLE_PROMPTS.map((example, index) => (
-            <button
-              key={index}
-              onClick={() => onExampleClick(example)}
-              className={styles.exampleChip}
-            >
-              <Sparkles size={14} />
-              {example}
-            </button>
-          ))}
-        </div>
-      </div>
-    </motion.div>
-  );
-}
-
-// ── Date Divider ─────────────────────────────────────────────────────────────
-function DateDivider({ date }: { date: Date }) {
-  const today = new Date();
-  const isToday = isSameDay(date, today);
-  
-  const label = isToday 
-    ? `Today, ${date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
-    : date.toLocaleDateString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-
-  return (
-    <div className={styles.dateDivider}>
-      <span className={styles.dateDividerText}>{label}</span>
-    </div>
-  );
-}
-
-function isSameDay(date1: Date, date2: Date): boolean {
-  return date1.getDate() === date2.getDate() &&
-    date1.getMonth() === date2.getMonth() &&
-    date1.getFullYear() === date2.getFullYear();
-}
-
-// ── Chat Message ─────────────────────────────────────────────────────────────
-function ChatMessage({
-  message,
-  onCopy,
-  isCopied,
-  isHovered,
-  onHover,
-}: {
-  message: Message;
-  onCopy: (text: string, id: string) => void;
-  isCopied: boolean;
-  isHovered: boolean;
-  onHover: (id: string | null) => void;
-}) {
-  const isUser = message.role === "user";
-
-  return (
-    <motion.div
-      layout
-      initial={{ opacity: 0, y: 20, scale: 0.95 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      exit={{ opacity: 0, scale: 0.95 }}
-      transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-      className={`${styles.messageRow} ${isUser ? styles.messageRowUser : styles.messageRowAssistant}`}
-      onMouseEnter={() => onHover(message.id)}
-      onMouseLeave={() => onHover(null)}
-    >
-      <div className={`${styles.messageBubble} ${isUser ? styles.userBubble : styles.assistantBubble}`}>
-        {/* Agent Identity Header */}
-        {!isUser && (
-          <div className={styles.messageHeader}>
-            <div className={styles.assistantIcon}>
-              <Sparkles size={12} />
-            </div>
-            <span className={styles.assistantLabel}>PromptForge AI</span>
+            )}
           </div>
-        )}
-        
-        {/* Message Content */}
-        <div className={styles.messageContent}>
-          {isUser ? (
-            <p className={styles.messageText}>{message.content}</p>
+        </div>
+
+        {/* Need inspiration? Row */}
+        <div className={styles.inspirationRow}>
+          <span className={styles.inspirationLabel}>Need inspiration? Try an example</span>
+
+          <div className={styles.chipsContainer}>
+            {EXAMPLE_BATCHES[currentBatchIdx].map((ex) => (
+              <button
+                key={ex}
+                type="button"
+                className={styles.exampleChip}
+                onClick={() => handleSelectExample(ex)}
+              >
+                <Sparkles size={13} style={{ color: "#5b42f3" }} />
+                <span>{ex}</span>
+              </button>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            className={styles.refreshChipsBtn}
+            onClick={handleRefreshExamples}
+          >
+            <RotateCw size={13} />
+            <span>Refresh examples</span>
+          </button>
+        </div>
+      </motion.div>
+
+      {/* ── 3. Controls Row (AI Model, Enhancement Level, Creativity, Action) ── */}
+      <motion.div
+        className={styles.controlsCard}
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4, delay: 0.15 }}
+      >
+        {/* Control 1: AI Model Selector */}
+        <div className={styles.controlGroup}>
+          <label className={styles.controlLabel}>AI Model</label>
+          <div className={styles.selectWrapper}>
+            <button
+              type="button"
+              className={styles.modelSelectBtn}
+              onClick={() => setModelDropdownOpen(!modelDropdownOpen)}
+            >
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <Wand2 size={14} color="#5b42f3" />
+                <span>{selectedModel}</span>
+              </div>
+              <ChevronDown size={14} color="#64748b" />
+            </button>
+
+            {modelDropdownOpen && (
+              <div className={styles.dropdownMenu}>
+                {AI_MODELS.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    className={`${styles.dropdownOption} ${selectedModel === m.label ? styles.dropdownOptionActive : ""}`}
+                    onClick={() => {
+                      setSelectedModel(m.label);
+                      setModelDropdownOpen(false);
+                    }}
+                  >
+                    <span>{m.label}</span>
+                    {selectedModel === m.label && <Check size={13} />}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Control 2: Enhancement Level */}
+        <div className={styles.controlGroup}>
+          <label className={styles.controlLabel}>Enhancement Level</label>
+          <div className={styles.levelPills}>
+            {(["Standard", "Detailed", "Advanced"] as const).map((lvl) => (
+              <button
+                key={lvl}
+                type="button"
+                className={`${styles.levelPill} ${enhancementLevel === lvl ? styles.levelPillActive : ""}`}
+                onClick={() => setEnhancementLevel(lvl)}
+              >
+                {lvl}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Control 3: Creativity Slider */}
+        <div className={styles.controlGroup}>
+          <div className={styles.sliderHeaderRow}>
+            <label className={styles.controlLabel}>Creativity</label>
+            <span>{creativity}%</span>
+          </div>
+          <input
+            type="range"
+            min="0"
+            max="100"
+            value={creativity}
+            onChange={(e) => setCreativity(Number(e.target.value))}
+            className={styles.rangeInput}
+          />
+          <div className={styles.sliderHeaderRow} style={{ marginTop: 2 }}>
+            <span style={{ fontSize: 10 }}>Focused</span>
+            <span style={{ fontSize: 10 }}>Creative</span>
+          </div>
+        </div>
+
+        {/* Control 4: Primary Action Button */}
+        <div className={styles.actionBtnBox}>
+          <button
+            type="button"
+            className={styles.enhancePrimaryBtn}
+            onClick={handleEnhancePrompt}
+            disabled={!promptInput.trim() || isEnhancing}
+          >
+            {isEnhancing ? (
+              <>
+                <Loader2 size={16} style={{ animation: "spin 1.5s linear infinite" }} />
+                <span>Enhancing...</span>
+              </>
+            ) : (
+              <>
+                <Sparkles size={16} />
+                <span>Enhance Prompt</span>
+              </>
+            )}
+          </button>
+          <span className={styles.creditHint}>This will use 1 credit</span>
+        </div>
+      </motion.div>
+
+      {/* ── 4. Main Two-Column Output Grid ── */}
+      <div className={styles.outputGrid}>
+
+        {/* Left Column: Enhanced Prompt */}
+        <motion.div
+          className={styles.enhancedPromptCard}
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4, delay: 0.2 }}
+        >
+          <div className={styles.cardHeaderRow}>
+            <div className={styles.cardTitleBox}>
+              <div className={styles.titleIconBadge}>
+                <Sparkles size={16} />
+              </div>
+              <h2 className={styles.cardTitle}>Enhanced Prompt</h2>
+            </div>
+
+            {enhancedOutput && (
+              <div className={styles.actionRowRight}>
+                <button
+                  type="button"
+                  className={styles.actionChipBtn}
+                  onClick={handleCopyOutput}
+                >
+                  {copied ? <Check size={13} color="#059669" /> : <Copy size={13} />}
+                  <span>{copied ? "Copied!" : "Copy"}</span>
+                </button>
+
+                <button
+                  type="button"
+                  className={styles.actionChipBtn}
+                  onClick={handleSaveOutput}
+                >
+                  {saved ? <Check size={13} color="#059669" /> : <Bookmark size={13} />}
+                  <span>{saved ? "Saved!" : "Save"}</span>
+                </button>
+
+                <button
+                  type="button"
+                  className={styles.actionChipBtn}
+                  onClick={() => alert("Exporting prompt options: Markdown, Plain Text, JSON.")}
+                >
+                  <Share2 size={13} />
+                  <span>Export</span>
+                  <ChevronDown size={12} />
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Body Content */}
+          {isEnhancing ? (
+            <div className={styles.emptyOutputBox}>
+              <Loader2 size={36} color="#5b42f3" style={{ animation: "spin 1.5s linear infinite" }} />
+              <h3 className={styles.emptyOutputTitle}>Transforming your prompt...</h3>
+              <p className={styles.emptyOutputSub}>
+                Applying {enhancementLevel} AI architecture rules and model optimization.
+              </p>
+            </div>
+          ) : enhancedOutput ? (
+            <div className={styles.outputContentBox}>{enhancedOutput}</div>
           ) : (
-            <div className={styles.enhancedPromptBlock}>
-              <p className={styles.enhancedPromptText}>{message.content}</p>
+            <div className={styles.emptyOutputBox}>
+              <div className={styles.emptyOutputIconCircle}>
+                <FileText size={24} />
+              </div>
+              <h3 className={styles.emptyOutputTitle}>Your enhanced prompt will appear here</h3>
+              <p className={styles.emptyOutputSub}>
+                We&apos;ll transform your input into a clear, effective, and structured prompt.
+              </p>
             </div>
           )}
-        </div>
-        
-        {/* Subtle Timestamp */}
-        <div className={styles.messageTime}>
-          {message.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-        </div>
-        
-        {/* Hover Actions */}
-        <AnimatePresence>
-          {isHovered && (
+        </motion.div>
+
+        {/* Right Column: Prompt Quality Score & Checklist */}
+        <motion.div
+          className={styles.qualityCard}
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4, delay: 0.25 }}
+        >
+          <div className={styles.cardTitleBox}>
+            <div className={styles.titleIconBadge}>
+              <FileText size={16} />
+            </div>
+            <h2 className={styles.cardTitle}>Prompt Quality</h2>
+          </div>
+
+          {/* Circular Score Gauge Meter */}
+          <div className={styles.qualityScoreBox}>
+            <div className={styles.meterSvgWrapper}>
+              <svg viewBox="0 0 100 100" style={{ width: "100%", height: "100%", transform: "rotate(-90deg)" }}>
+                <circle
+                  cx="50"
+                  cy="50"
+                  r="40"
+                  fill="none"
+                  stroke="rgba(91,66,243,0.12)"
+                  strokeWidth="8"
+                />
+                <circle
+                  cx="50"
+                  cy="50"
+                  r="40"
+                  fill="none"
+                  stroke={qualityScore ? "#059669" : "#e2e8f0"}
+                  strokeWidth="8"
+                  strokeDasharray="251.2"
+                  strokeDashoffset={qualityScore ? 251.2 * (1 - qualityScore / 100) : 251.2}
+                  strokeLinecap="round"
+                  style={{ transition: "stroke-dashoffset 0.8s ease" }}
+                />
+              </svg>
+
+              <div className={styles.meterCenterText}>
+                {qualityScore !== null ? `${qualityScore}/100` : "-- /100"}
+              </div>
+            </div>
+
+            <p className={styles.qualityHintText}>
+              {qualityScore !== null
+                ? "Excellent prompt structure and model optimization!"
+                : "Quality score will appear here after enhancement."}
+            </p>
+          </div>
+
+          {/* Checklist */}
+          <div className={styles.checklistSection}>
+            <h3 className={styles.checklistTitle}>We improve your prompt by:</h3>
+
+            {[
+              "Clarifying intent",
+              "Adding context",
+              "Structuring output",
+              "Improving clarity",
+              "Optimizing for models",
+            ].map((item) => (
+              <div key={item} className={styles.checkItem}>
+                <CheckCircle2 size={15} className={styles.checkIcon} />
+                <span>{item}</span>
+              </div>
+            ))}
+          </div>
+        </motion.div>
+      </div>
+
+      {/* Tips Modal */}
+      <AnimatePresence>
+        {tipsModalOpen && (
+          <motion.div
+            className={styles.modalOverlay}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setTipsModalOpen(false)}
+          >
             <motion.div
-              initial={{ opacity: 0, y: 4 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 4 }}
-              transition={{ duration: 0.15 }}
-              className={styles.messageActions}
+              className={styles.modalCard}
+              initial={{ scale: 0.9, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.9, opacity: 0 }}
+              onClick={(e) => e.stopPropagation()}
             >
-              <button
-                onClick={() => onCopy(message.content, message.id)}
-                className={styles.actionButton}
-                aria-label="Copy message"
-              >
-                {isCopied ? <Check size={14} /> : <Copy size={14} />}
-              </button>
+              <div className={styles.modalHeader}>
+                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <Lightbulb size={20} color="#5b42f3" />
+                  <h3 className={styles.modalTitle}>Prompt Engineering Tips</h3>
+                </div>
+                <button
+                  type="button"
+                  className={styles.closeModalBtn}
+                  onClick={() => setTipsModalOpen(false)}
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              <div className={styles.modalList}>
+                {[
+                  {
+                    title: "Define a Clear System Persona",
+                    desc: "Assign a specific role (e.g., 'Senior React Developer' or 'SaaS Copywriter') to guide tone and expertise.",
+                  },
+                  {
+                    title: "State Constraints Upfront",
+                    desc: "Mention word limits, required technologies, or things the model should explicitly avoid.",
+                  },
+                  {
+                    title: "Specify Output Structure",
+                    desc: "Ask for bullet points, Markdown headings, JSON, or step-by-step numbered instructions.",
+                  },
+                  {
+                    title: "Provide Context & Examples",
+                    desc: "Give 1-2 few-shot examples of desired input/output pairs for higher fidelity results.",
+                  },
+                ].map((tip) => (
+                  <div key={tip.title} className={styles.modalTipItem}>
+                    <CheckCircle2 size={16} color="#5b42f3" style={{ flexShrink: 0, marginTop: 2 }} />
+                    <div>
+                      <strong style={{ color: "#0a0a0a", display: "block" }}>{tip.title}</strong>
+                      <span style={{ fontSize: 12, color: "#64748b" }}>{tip.desc}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
             </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
-    </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
   );
-}
-
-// ── Typing Indicator ─────────────────────────────────────────────────────────
-function TypingIndicator() {
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0 }}
-      className={styles.messageRow}
-    >
-      <div className={`${styles.messageBubble} ${styles.assistantBubble} ${styles.typingBubble}`}>
-        <div className={styles.typingDots}>
-          <span className={styles.typingDot} />
-          <span className={styles.typingDot} />
-          <span className={styles.typingDot} />
-        </div>
-      </div>
-    </motion.div>
-  );
-}
-
-// ── Mock Enhance Function ────────────────────────────────────────────────────
-function enhancePrompt(input: string): string {
-  // This is a mock enhancement - replace with actual API call
-  const enhancements = [
-    `Enhanced version of: "${input}"\n\nYou are an expert content writer with 10+ years of experience. Your task is to ${input.toLowerCase()}.\n\nRequirements:\n- Clear and engaging tone\n- Target audience: professionals aged 25-45\n- Length: 800-1000 words\n- Include relevant examples and data points\n- SEO-optimized with natural keyword integration\n\nFormat:\n1. Compelling headline\n2. Strong introduction hook\n3. Well-structured body with subheadings\n4. Clear conclusion with call-to-action\n\nPlease ensure the content is original, valuable, and aligned with current industry best practices.`,
-  ];
-  
-  return enhancements[0];
 }
