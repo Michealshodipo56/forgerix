@@ -338,7 +338,7 @@ export default function DashboardPage() {
       title: "QUICK PROMPT",
       desc: "Describe your idea in plain English and let AI handle the rest.",
       icon: Sparkles,
-      href: "/dashboard/projects/new",
+      href: "/dashboard/prompts",
     },
     {
       title: "IMPORT DOC / PRD",
