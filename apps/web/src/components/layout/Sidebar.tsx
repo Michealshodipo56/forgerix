@@ -6,11 +6,11 @@ import {
   MessageSquareText,
   Globe,
   CreditCard,
-  History,
   Settings,
   Layers,
   HelpCircle,
   Plus,
+  Sparkles,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -37,7 +37,6 @@ const NAV_MAIN = [
   { label: "Prompts", href: "/dashboard/prompts", icon: MessageSquareText },
   { label: "Domains", href: "/dashboard/domains", icon: Globe },
   { label: "Billing", href: "/dashboard/billing", icon: CreditCard },
-  { label: "History", href: "/dashboard/history", icon: History },
   { label: "Settings", href: "/settings", icon: Settings },
 ];
 
@@ -126,6 +125,22 @@ export function Sidebar({
             );
           })}
         </nav>
+
+        {/* ── Upgrade to Pro Card ── */}
+        <div className={styles.upgradeCard}>
+          <div className={styles.upgradeHeader}>
+            <div className={styles.upgradeIconCircle}>
+              <Sparkles size={14} />
+            </div>
+            <span className={styles.upgradeTitle}>Upgrade to Pro</span>
+          </div>
+          <p className={styles.upgradeText}>
+            Unlock unlimited projects, advanced AI models, and priority support.
+          </p>
+          <Link href="/dashboard/billing" className={styles.upgradeBtn}>
+            Upgrade Now
+          </Link>
+        </div>
 
         {/* ── Bottom Nav ── */}
         <div className={styles.bottomSection}>

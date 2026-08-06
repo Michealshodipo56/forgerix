@@ -126,12 +126,79 @@
   box-shadow: 0 0 8px #5b42f3;
 }
 
-.bottomSection {
-  padding: 16px 12px 24px;
-  border-top: 1px solid rgba(10, 10, 10, 0.06);
+.upgradeCard {
+  margin: 12px 14px 8px;
+  padding: 16px;
+  background: rgba(255, 255, 255, 0.65);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  border-radius: 16px;
+  box-shadow: 0 10px 24px rgba(91, 66, 243, 0.06);
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 8px;
+}
+
+.upgradeHeader {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.upgradeIconCircle {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: rgba(91, 66, 243, 0.12);
+  color: #5b42f3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.upgradeTitle {
+  font-size: 13px;
+  font-weight: 700;
+  color: #0a0a0a;
+}
+
+.upgradeText {
+  font-size: 11px;
+  color: #64748b;
+  line-height: 1.4;
+  margin: 0;
+}
+
+.upgradeBtn {
+  margin-top: 4px;
+  width: 100%;
+  height: 34px;
+  border-radius: 9999px;
+  background: #5b42f3;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  box-shadow: 0 6px 18px rgba(91, 66, 243, 0.3);
+  transition: all 0.2s ease;
+}
+
+.upgradeBtn:hover {
+  background: #4a33e0;
+  transform: translateY(-1px);
+  box-shadow: 0 8px 22px rgba(91, 66, 243, 0.4);
+}
+
+.bottomSection {
+  padding: 12px 12px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
 .bottomNavItem {
