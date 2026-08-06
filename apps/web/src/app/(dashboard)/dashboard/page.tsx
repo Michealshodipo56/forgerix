@@ -472,6 +472,160 @@ export default function DashboardPage() {
         })}
       </motion.div>
 
+      {/* ── Active Workspaces (User Projects List) ── */}
+      {projects.length > 0 && (
+        <div className={styles.workspacesSection}>
+          <div className={styles.sectionHeaderRow}>
+            <div>
+              <h2 className={styles.sectionTitle}>Active Workspaces</h2>
+              <p className={styles.sectionSubtitle}>
+                Manage and monitor your AI architecture projects
+              </p>
+            </div>
+          </div>
+
+          {/* Filter Bar */}
+          <div className={styles.controlsBar}>
+            <div className={styles.searchWrapper}>
+              <Search size={15} className={styles.searchIcon} />
+              <input
+                type="text"
+                placeholder="Filter projects by title or stack..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className={styles.filterInput}
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  className={styles.clearSearchBtn}
+                  onClick={() => setSearchQuery("")}
+                >
+                  ×
+                </button>
+              )}
+            </div>
+
+            <div className={styles.filterPills}>
+              <SlidersHorizontal size={14} style={{ color: "#8e8e93", marginRight: 4 }} />
+              {[
+                { id: "all", label: "All Projects" },
+                { id: "active", label: "Active" },
+                { id: "generating", label: "Generating" },
+                { id: "completed", label: "Completed" },
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  className={`${styles.filterPill} ${statusFilter === tab.id ? styles.filterPillActive : ""}`}
+                  onClick={() => setStatusFilter(tab.id)}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Projects Grid */}
+          <div className={styles.projectsGrid}>
+            {filteredProjects.map((project) => {
+              const status = STATUS_MAP[project.status];
+              return (
+                <div key={project.id} style={{ position: "relative" }}>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      setConfirmDeleteId(project.id);
+                    }}
+                    title="Delete project"
+                    style={{
+                      position: "absolute",
+                      top: 14,
+                      right: 14,
+                      zIndex: 10,
+                      width: 26,
+                      height: 26,
+                      borderRadius: 9999,
+                      background: "rgba(220,38,38,0.1)",
+                      border: "1px solid rgba(220,38,38,0.2)",
+                      color: "#dc2626",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      cursor: "pointer",
+                    }}
+                  >
+                    <Trash2 size={11} />
+                  </button>
+
+                  <Link href={`/dashboard/projects/${project.id}`} className={styles.cardLink}>
+                    <div className={styles.projectCard}>
+                      <div className={styles.cardHeaderRow}>
+                        <div className={styles.cardTitleBox}>
+                          <div className={styles.projectIconBadge}>
+                            <Bot size={18} />
+                          </div>
+                          <div>
+                            <h3 className={styles.cardTitle}>{project.title}</h3>
+                            <span className={styles.cardSubId}>{project.subId}</span>
+                          </div>
+                        </div>
+
+                        <div className={status.badgeClass}>
+                          <span className={status.dotClass} />
+                          <span>{status.label}</span>
+                        </div>
+                      </div>
+
+                      <p className={styles.cardDesc}>{project.description}</p>
+
+                      <div className={styles.progressContainer}>
+                        <div className={styles.progressLabelRow}>
+                          <span>Status: <strong>{project.statusText}</strong></span>
+                          <span>{project.progress}%</span>
+                        </div>
+                        <div className={styles.track}>
+                          <div
+                            className={`${styles.barFill} ${
+                              project.status === "generating"
+                                ? styles.barFillGenerating
+                                : project.status === "completed"
+                                  ? styles.barFillCompleted
+                                  : styles.barFillDraft
+                            }`}
+                            style={{ width: `${project.progress}%` }}
+                          />
+                        </div>
+                      </div>
+
+                      <div className={styles.techRow}>
+                        {project.techStack.map((tech) => (
+                          <span key={tech} className={styles.techTag}>
+                            {tech}
+                          </span>
+                        ))}
+                      </div>
+
+                      <div className={styles.cardFooter}>
+                        <span className={styles.footerItem}>
+                          <Clock size={12} />
+                          {timeAgo(project.updatedAt)}
+                        </span>
+                        <div className={styles.openBtnHint}>
+                          <span>Open</span>
+                          <ArrowUpRight size={13} />
+                        </div>
+                      </div>
+                    </div>
+                  </Link>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* ── 3. Main Grid (Get Started + How PromptForge Works) ── */}
       <div className={styles.mainGrid}>
 
@@ -550,160 +704,6 @@ export default function DashboardPage() {
               })}
             </div>
           </motion.div>
-
-          {/* ── Active Workspaces (User Projects List) ── */}
-          {projects.length > 0 && (
-            <div className={styles.workspacesSection}>
-              <div className={styles.sectionHeaderRow}>
-                <div>
-                  <h2 className={styles.sectionTitle}>Active Workspaces</h2>
-                  <p className={styles.sectionSubtitle}>
-                    Manage and monitor your AI architecture projects
-                  </p>
-                </div>
-              </div>
-
-              {/* Filter Bar */}
-              <div className={styles.controlsBar}>
-                <div className={styles.searchWrapper}>
-                  <Search size={15} className={styles.searchIcon} />
-                  <input
-                    type="text"
-                    placeholder="Filter projects by title or stack..."
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    className={styles.filterInput}
-                  />
-                  {searchQuery && (
-                    <button
-                      type="button"
-                      className={styles.clearSearchBtn}
-                      onClick={() => setSearchQuery("")}
-                    >
-                      ×
-                    </button>
-                  )}
-                </div>
-
-                <div className={styles.filterPills}>
-                  <SlidersHorizontal size={14} style={{ color: "#8e8e93", marginRight: 4 }} />
-                  {[
-                    { id: "all", label: "All Projects" },
-                    { id: "active", label: "Active" },
-                    { id: "generating", label: "Generating" },
-                    { id: "completed", label: "Completed" },
-                  ].map((tab) => (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      className={`${styles.filterPill} ${statusFilter === tab.id ? styles.filterPillActive : ""}`}
-                      onClick={() => setStatusFilter(tab.id)}
-                    >
-                      {tab.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Projects Grid */}
-              <div className={styles.projectsGrid}>
-                {filteredProjects.map((project) => {
-                  const status = STATUS_MAP[project.status];
-                  return (
-                    <div key={project.id} style={{ position: "relative" }}>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.preventDefault();
-                          setConfirmDeleteId(project.id);
-                        }}
-                        title="Delete project"
-                        style={{
-                          position: "absolute",
-                          top: 14,
-                          right: 14,
-                          zIndex: 10,
-                          width: 26,
-                          height: 26,
-                          borderRadius: 9999,
-                          background: "rgba(220,38,38,0.1)",
-                          border: "1px solid rgba(220,38,38,0.2)",
-                          color: "#dc2626",
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "center",
-                          cursor: "pointer",
-                        }}
-                      >
-                        <Trash2 size={11} />
-                      </button>
-
-                      <Link href={`/dashboard/projects/${project.id}`} className={styles.cardLink}>
-                        <div className={styles.projectCard}>
-                          <div className={styles.cardHeaderRow}>
-                            <div className={styles.cardTitleBox}>
-                              <div className={styles.projectIconBadge}>
-                                <Bot size={18} />
-                              </div>
-                              <div>
-                                <h3 className={styles.cardTitle}>{project.title}</h3>
-                                <span className={styles.cardSubId}>{project.subId}</span>
-                              </div>
-                            </div>
-
-                            <div className={status.badgeClass}>
-                              <span className={status.dotClass} />
-                              <span>{status.label}</span>
-                            </div>
-                          </div>
-
-                          <p className={styles.cardDesc}>{project.description}</p>
-
-                          <div className={styles.progressContainer}>
-                            <div className={styles.progressLabelRow}>
-                              <span>Status: <strong>{project.statusText}</strong></span>
-                              <span>{project.progress}%</span>
-                            </div>
-                            <div className={styles.track}>
-                              <div
-                                className={`${styles.barFill} ${
-                                  project.status === "generating"
-                                    ? styles.barFillGenerating
-                                    : project.status === "completed"
-                                      ? styles.barFillCompleted
-                                      : styles.barFillDraft
-                                }`}
-                                style={{ width: `${project.progress}%` }}
-                              />
-                            </div>
-                          </div>
-
-                          <div className={styles.techRow}>
-                            {project.techStack.map((tech) => (
-                              <span key={tech} className={styles.techTag}>
-                                {tech}
-                              </span>
-                            ))}
-                          </div>
-
-                          <div className={styles.cardFooter}>
-                            <span className={styles.footerItem}>
-                              <Clock size={12} />
-                              {timeAgo(project.updatedAt)}
-                            </span>
-                            <div className={styles.openBtnHint}>
-                              <span>Open</span>
-                              <ArrowUpRight size={13} />
-                            </div>
-                          </div>
-                        </div>
-                      </Link>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
 
         </div>
 
