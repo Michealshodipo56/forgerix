@@ -16,11 +16,50 @@ import {
   Wand2,
   Loader2,
   X,
-  HelpCircle,
+  Download,
 } from "lucide-react";
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
+
+import { useUsage } from "@/context/UsageContext";
+import { estimateTokensFromText } from "@/lib/usageStats";
 
 import styles from "./page.module.css";
+
+// Persisted store of saved (bookmarked) enhanced prompts
+const SAVED_PROMPTS_KEY = "promptforge_saved_prompts";
+
+interface SavedPrompt {
+  id: string;
+  original: string;
+  enhanced: string;
+  model: string;
+  level: string;
+  creativity: number;
+  qualityScore: number;
+  createdAt: string;
+}
+
+/** Load saved prompts from localStorage (safe against missing/corrupt data). */
+function loadSavedPrompts(): SavedPrompt[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = localStorage.getItem(SAVED_PROMPTS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as SavedPrompt[];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Persist saved prompts to localStorage. */
+function persistSavedPrompts(prompts: SavedPrompt[]) {
+  try {
+    localStorage.setItem(SAVED_PROMPTS_KEY, JSON.stringify(prompts));
+  } catch {
+    /* storage unavailable — skip */
+  }
+}
 
 // Example prompt batches for rotation
 const EXAMPLE_BATCHES = [
@@ -48,7 +87,34 @@ const AI_MODELS = [
   { id: "llama-31-70b", label: "Llama 3.1 70B" },
 ];
 
+/**
+ * Derive a quality score (0-100) from the raw prompt and the chosen
+ * enhancement level. Longer, more detailed inputs and deeper enhancement
+ * levels score higher, reflecting how much structure the output gains.
+ */
+function computeQualityScore(
+  rawText: string,
+  level: "Standard" | "Detailed" | "Advanced",
+): number {
+  const words = rawText.trim().split(/\s+/).filter(Boolean).length;
+
+  // Base from input richness — rewards detail up to a soft ceiling.
+  let score = 55 + Math.min(25, Math.round(words * 1.2));
+
+  // Deeper enhancement levels add more structure to the final prompt.
+  const levelBonus = { Standard: 6, Detailed: 12, Advanced: 18 }[level];
+  score += levelBonus;
+
+  // Signals that the input already carries useful intent.
+  if (/\b(you are|act as|role|persona)\b/i.test(rawText)) score += 3;
+  if (/[.!?]/.test(rawText)) score += 2;
+
+  return Math.max(0, Math.min(100, score));
+}
+
 export default function PromptsPage() {
+  const { recordUsage } = useUsage();
+
   const [promptInput, setPromptInput] = useState("");
   const [currentBatchIdx, setCurrentBatchIdx] = useState(0);
   const [selectedModel, setSelectedModel] = useState("GPT-4o");
@@ -63,6 +129,20 @@ export default function PromptsPage() {
   const [copied, setCopied] = useState(false);
   const [saved, setSaved] = useState(false);
   const [tipsModalOpen, setTipsModalOpen] = useState(false);
+  const [exportMenuOpen, setExportMenuOpen] = useState(false);
+
+  const modelRef = useRef<HTMLDivElement>(null);
+  const exportRef = useRef<HTMLDivElement>(null);
+
+  // Close the model dropdown and export menu on outside click
+  useEffect(() => {
+    const onDocClick = (e: MouseEvent) => {
+      if (!modelRef.current?.contains(e.target as Node)) setModelDropdownOpen(false);
+      if (!exportRef.current?.contains(e.target as Node)) setExportMenuOpen(false);
+    };
+    document.addEventListener("mousedown", onDocClick);
+    return () => document.removeEventListener("mousedown", onDocClick);
+  }, []);
 
   // Cycle inspiration examples
   const handleRefreshExamples = () => {
@@ -142,23 +222,95 @@ ${rawText}
       }
 
       setEnhancedOutput(output);
-      setQualityScore(94);
+      setQualityScore(computeQualityScore(rawText, enhancementLevel));
+      setSaved(false);
       setIsEnhancing(false);
+
+      // Reflect the "1 credit" cost in the account usage stats.
+      recordUsage({
+        tokens: estimateTokensFromText(rawText + output),
+        tasks: 1,
+      });
     }, 1200);
   };
 
-  // Copy output
+  // Copy output to clipboard
   const handleCopyOutput = () => {
     if (!enhancedOutput) return;
-    navigator.clipboard.writeText(enhancedOutput);
+    void navigator.clipboard.writeText(enhancedOutput);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
 
-  // Save output
+  // Save (bookmark) the enhanced prompt to localStorage
   const handleSaveOutput = () => {
+    if (!enhancedOutput || saved) return;
+
+    const entry: SavedPrompt = {
+      id: `${promptInput.length}-${enhancedOutput.length}-${qualityScore ?? 0}`,
+      original: promptInput.trim(),
+      enhanced: enhancedOutput,
+      model: selectedModel,
+      level: enhancementLevel,
+      creativity,
+      qualityScore: qualityScore ?? 0,
+      createdAt: new Date().toISOString(),
+    };
+
+    const existing = loadSavedPrompts();
+    // Avoid duplicating the exact same enhanced result.
+    const deduped = existing.filter((p) => p.enhanced !== entry.enhanced);
+    persistSavedPrompts([entry, ...deduped].slice(0, 100));
+
     setSaved(true);
     setTimeout(() => setSaved(false), 2000);
+  };
+
+  // Export the enhanced prompt as a downloadable file
+  const handleExport = (format: "markdown" | "text" | "json") => {
+    if (!enhancedOutput) return;
+    setExportMenuOpen(false);
+
+    const stamp = new Date().toISOString().split("T")[0];
+    let content = "";
+    let mime = "text/plain";
+    let ext = "txt";
+
+    if (format === "json") {
+      content = JSON.stringify(
+        {
+          original: promptInput.trim(),
+          enhanced: enhancedOutput,
+          model: selectedModel,
+          level: enhancementLevel,
+          creativity,
+          qualityScore,
+          exportedAt: new Date().toISOString(),
+        },
+        null,
+        2,
+      );
+      mime = "application/json";
+      ext = "json";
+    } else if (format === "markdown") {
+      content = `# Enhanced Prompt\n\n> Model: ${selectedModel} · Level: ${enhancementLevel} · Creativity: ${creativity}%\n\n## Original\n\n${promptInput.trim()}\n\n## Enhanced\n\n${enhancedOutput}\n`;
+      mime = "text/markdown";
+      ext = "md";
+    } else {
+      content = enhancedOutput;
+      mime = "text/plain";
+      ext = "txt";
+    }
+
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `promptforge-enhanced-${stamp}.${ext}`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
   };
 
   return (
@@ -274,7 +426,7 @@ ${rawText}
         {/* Control 1: AI Model Selector */}
         <div className={styles.controlGroup}>
           <label className={styles.controlLabel}>AI Model</label>
-          <div className={styles.selectWrapper}>
+          <div className={styles.selectWrapper} ref={modelRef}>
             <button
               type="button"
               className={styles.modelSelectBtn}
@@ -355,7 +507,7 @@ ${rawText}
           >
             {isEnhancing ? (
               <>
-                <Loader2 size={16} style={{ animation: "spin 1.5s linear infinite" }} />
+                <Loader2 size={16} className={styles.spin} />
                 <span>Enhancing...</span>
               </>
             ) : (
@@ -407,15 +559,51 @@ ${rawText}
                   <span>{saved ? "Saved!" : "Save"}</span>
                 </button>
 
-                <button
-                  type="button"
-                  className={styles.actionChipBtn}
-                  onClick={() => alert("Exporting prompt options: Markdown, Plain Text, JSON.")}
-                >
-                  <Share2 size={13} />
-                  <span>Export</span>
-                  <ChevronDown size={12} />
-                </button>
+                <div style={{ position: "relative" }} ref={exportRef}>
+                  <button
+                    type="button"
+                    className={styles.actionChipBtn}
+                    onClick={() => setExportMenuOpen((o) => !o)}
+                    aria-haspopup="menu"
+                    aria-expanded={exportMenuOpen}
+                  >
+                    <Share2 size={13} />
+                    <span>Export</span>
+                    <ChevronDown size={12} />
+                  </button>
+
+                  {exportMenuOpen && (
+                    <div className={styles.dropdownMenu} role="menu">
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className={styles.dropdownOption}
+                        onClick={() => handleExport("markdown")}
+                      >
+                        <span>Markdown (.md)</span>
+                        <Download size={13} />
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className={styles.dropdownOption}
+                        onClick={() => handleExport("text")}
+                      >
+                        <span>Plain Text (.txt)</span>
+                        <Download size={13} />
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className={styles.dropdownOption}
+                        onClick={() => handleExport("json")}
+                      >
+                        <span>JSON (.json)</span>
+                        <Download size={13} />
+                      </button>
+                    </div>
+                  )}
+                </div>
               </div>
             )}
           </div>
@@ -423,7 +611,7 @@ ${rawText}
           {/* Body Content */}
           {isEnhancing ? (
             <div className={styles.emptyOutputBox}>
-              <Loader2 size={36} color="#5b42f3" style={{ animation: "spin 1.5s linear infinite" }} />
+              <Loader2 size={36} color="#5b42f3" className={styles.spin} />
               <h3 className={styles.emptyOutputTitle}>Transforming your prompt...</h3>
               <p className={styles.emptyOutputSub}>
                 Applying {enhancementLevel} AI architecture rules and model optimization.

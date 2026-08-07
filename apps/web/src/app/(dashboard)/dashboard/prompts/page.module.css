@@ -18,6 +18,19 @@
   }
 }
 
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.spin {
+  animation: spin 1.5s linear infinite;
+}
+
 /* ── 1. Hero Header Banner ──────────────────────────────────────────────── */
 .heroBanner {
   background: url('/images/prompt-magic-wand.jpg') no-repeat;
