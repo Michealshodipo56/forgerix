@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
 
 import { useNotifications } from "./NotificationsContext";
+import { useUsage } from "./UsageContext";
 
 export interface ProjectDocumentItem {
   id: string;
@@ -47,6 +48,13 @@ export interface CreateProjectParams {
   aiModel?: string;
 }
 
+export class ProjectLimitError extends Error {
+  constructor(public readonly maxProjects: number) {
+    super(`Free tier allows ${maxProjects} projects. Upgrade to Pro to create more.`);
+    this.name = "ProjectLimitError";
+  }
+}
+
 interface ProjectsContextType {
   projects: UserProject[];
   isLoaded: boolean;
@@ -56,6 +64,9 @@ interface ProjectsContextType {
   updateProject: (id: string, updates: Partial<UserProject>) => void;
   activeCount: number;
   completedCount: number;
+  maxProjects: number;
+  canCreateProject: boolean;
+  projectLimitReached: boolean;
 }
 
 const STORAGE_KEY = "promptforge_projects";
@@ -66,6 +77,7 @@ export function ProjectsProvider({ children }: { children: React.ReactNode }) {
   const [projects, setProjects] = useState<UserProject[]>([]);
   const [isLoaded, setIsLoaded] = useState(false);
   const { addNotification } = useNotifications();
+  const { recordGeneration, maxProjects, daily, isLoaded: usageLoaded } = useUsage();
 
   // Load projects from localStorage on mount
   useEffect(() => {
@@ -83,8 +95,35 @@ export function ProjectsProvider({ children }: { children: React.ReactNode }) {
     setIsLoaded(true);
   }, []);
 
+  // One-time: backfill usage from existing projects so quota/charts aren't empty
+  useEffect(() => {
+    if (!isLoaded || !usageLoaded) return;
+    if (projects.length === 0 || daily.length > 0) return;
+    try {
+      if (localStorage.getItem("promptforge_usage_seeded") === "1") return;
+      for (const p of projects) {
+        const docsText = p.documents.map((d) => d.content || "").join("\n");
+        recordGeneration({
+          documentsText: docsText || p.description,
+          taskCount: Math.max(
+            1,
+            p.documents.filter((d) => d.status === "ready").length || p.documents.length,
+          ),
+          at: p.createdAt,
+        });
+      }
+      localStorage.setItem("promptforge_usage_seeded", "1");
+    } catch {
+      /* ignore */
+    }
+  }, [isLoaded, usageLoaded, projects, daily.length, recordGeneration]);
+
   const addProject = useCallback(
     (params: CreateProjectParams): UserProject => {
+      if (projects.length >= maxProjects) {
+        throw new ProjectLimitError(maxProjects);
+      }
+
       const rawTitle = params.idea
         .trim()
         .split(" ")
@@ -107,8 +146,8 @@ export function ProjectsProvider({ children }: { children: React.ReactNode }) {
         progress: 100,
         scaleTarget: params.scaleTarget || "Medium",
         generationCount: 1,
-        techStack: ["GPT-4o", "Next.js", "TypeScript"],
-        aiModel: params.aiModel || "GPT-4o",
+        techStack: ["Next.js", "TypeScript"],
+        aiModel: params.aiModel || "DeepSeek V4 Flash",
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
         documents: params.documents,
@@ -123,6 +162,13 @@ export function ProjectsProvider({ children }: { children: React.ReactNode }) {
           console.error("Failed to save new project", e);
         }
         return updated;
+      });
+
+      const docsText = params.documents.map((d) => d.content || "").join("\n");
+      recordGeneration({
+        documentsText: docsText || params.idea,
+        taskCount: Math.max(1, params.documents.filter((d) => d.status === "ready").length || params.documents.length),
+        at: newProject.createdAt,
       });
 
       // Trigger user notifications for blueprint creation and available domains
@@ -145,7 +191,7 @@ export function ProjectsProvider({ children }: { children: React.ReactNode }) {
 
       return newProject;
     },
-    [addNotification]
+    [addNotification, maxProjects, projects.length, recordGeneration]
   );
 
   const getProject = useCallback(
@@ -183,6 +229,8 @@ export function ProjectsProvider({ children }: { children: React.ReactNode }) {
 
   const activeCount = projects.filter((p) => p.status === "completed" || p.status === "generating").length;
   const completedCount = projects.filter((p) => p.status === "completed").length;
+  const projectLimitReached = projects.length >= maxProjects;
+  const canCreateProject = !projectLimitReached;
 
   return (
     <ProjectsContext.Provider
@@ -195,6 +243,9 @@ export function ProjectsProvider({ children }: { children: React.ReactNode }) {
         updateProject,
         activeCount,
         completedCount,
+        maxProjects,
+        canCreateProject,
+        projectLimitReached,
       }}
     >
       {children}

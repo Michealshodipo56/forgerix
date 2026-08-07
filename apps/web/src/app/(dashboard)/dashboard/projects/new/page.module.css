@@ -95,6 +95,62 @@
   margin: 0;
 }
 
+.limitBanner {
+  width: 100%;
+  max-width: 780px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: rgba(79, 70, 229, 0.08);
+  border: 1px solid rgba(79, 70, 229, 0.18);
+  margin-top: 4px;
+}
+
+.limitBannerText {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  color: #475569;
+  line-height: 1.4;
+}
+
+.limitBannerText strong {
+  color: #312e81;
+  font-size: 13px;
+}
+
+.limitUpgradeBtn {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: #4f46e5;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background 0.18s ease;
+}
+
+.limitUpgradeBtn:hover {
+  background: #4338ca;
+}
+
+.limitError {
+  width: 100%;
+  max-width: 780px;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: #b91c1c;
+}
+
 /* ── Prompt Box ──────────────────────────────────────────────────────────── */
 .promptBox {
   width: 100%;

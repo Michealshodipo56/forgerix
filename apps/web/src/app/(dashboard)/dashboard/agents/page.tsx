@@ -32,12 +32,33 @@ import {
   GitBranch,
   Cpu,
 } from "lucide-react";
-import React, { useState, useCallback } from "react";
+import React, { useState, useCallback, useMemo, useEffect, useRef } from "react";
+
+import { useProjects } from "@/context/ProjectsContext";
+import { useUsage } from "@/context/UsageContext";
+import {
+  DEFAULT_FREE_MODEL,
+  FREE_EVOMAP_MODELS,
+  getAvailableModels,
+  providerForModel,
+  type ModelProvider,
+} from "@/lib/agentModels";
+import {
+  activityPercent,
+  buildActivitySlices,
+  formatActivityCount,
+} from "@/lib/activityStats";
+import { CHART_PERIOD_LABELS, type ChartPeriod } from "@/lib/tier";
+import {
+  buildChartSvg,
+  buildPerformanceSeries,
+  formatTokenCount,
+} from "@/lib/usageStats";
 
 import styles from "./page.module.css";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
-type ModelProvider = "openai" | "anthropic" | "google";
+type KeyProvider = Exclude<ModelProvider, "evomap">;
 type ConnectionStatus = "connected" | "invalid" | "unset";
 
 interface AgentConfig {
@@ -52,7 +73,7 @@ interface AgentConfig {
 }
 
 interface ApiKey {
-  provider: ModelProvider;
+  provider: KeyProvider;
   name: string;
   logoColor: string;
   description: string;
@@ -61,6 +82,9 @@ interface ApiKey {
   lastTested?: string;
 }
 
+const AGENTS_STORAGE_KEY = "promptforge_agent_configs";
+const KEYS_STORAGE_KEY = "promptforge_api_keys";
+
 // ── Static Data ───────────────────────────────────────────────────────────────
 const INITIAL_AGENTS: AgentConfig[] = [
   {
@@ -68,8 +92,8 @@ const INITIAL_AGENTS: AgentConfig[] = [
     name: "Business Analysis",
     description: "Translates requirements into structured business models and use cases.",
     icon: BrainCircuit,
-    model: "gpt-4o",
-    provider: "openai",
+    model: FREE_EVOMAP_MODELS[0],
+    provider: "evomap",
     active: true,
     category: "Planning",
   },
@@ -78,8 +102,8 @@ const INITIAL_AGENTS: AgentConfig[] = [
     name: "PRD Writer",
     description: "Generates product requirement documents from high-level briefs.",
     icon: FileText,
-    model: "claude-3-5-sonnet",
-    provider: "anthropic",
+    model: FREE_EVOMAP_MODELS[1],
+    provider: "evomap",
     active: true,
     category: "Planning",
   },
@@ -88,8 +112,8 @@ const INITIAL_AGENTS: AgentConfig[] = [
     name: "System Architecture",
     description: "Designs scalable system topologies and component diagrams.",
     icon: Layers,
-    model: "gpt-4o",
-    provider: "openai",
+    model: FREE_EVOMAP_MODELS[2],
+    provider: "evomap",
     active: true,
     category: "Architecture",
   },
@@ -98,8 +122,8 @@ const INITIAL_AGENTS: AgentConfig[] = [
     name: "Database Design",
     description: "Creates ER diagrams, schema definitions, and migration scripts.",
     icon: Database,
-    model: "gpt-4o",
-    provider: "openai",
+    model: FREE_EVOMAP_MODELS[0],
+    provider: "evomap",
     active: false,
     category: "Architecture",
   },
@@ -108,8 +132,8 @@ const INITIAL_AGENTS: AgentConfig[] = [
     name: "Frontend Blueprint",
     description: "Plans component trees, routing, and state management strategies.",
     icon: Code2,
-    model: "gemini-1.5-pro",
-    provider: "google",
+    model: FREE_EVOMAP_MODELS[1],
+    provider: "evomap",
     active: true,
     category: "Implementation",
   },
@@ -118,8 +142,8 @@ const INITIAL_AGENTS: AgentConfig[] = [
     name: "Backend Blueprint",
     description: "Designs service layers, middleware, and business logic structures.",
     icon: Server,
-    model: "gpt-4o",
-    provider: "openai",
+    model: FREE_EVOMAP_MODELS[2],
+    provider: "evomap",
     active: true,
     category: "Implementation",
   },
@@ -128,8 +152,8 @@ const INITIAL_AGENTS: AgentConfig[] = [
     name: "API Specification",
     description: "Generates OpenAPI / REST / GraphQL specs from requirements.",
     icon: Cpu,
-    model: "claude-3-5-sonnet",
-    provider: "anthropic",
+    model: FREE_EVOMAP_MODELS[0],
+    provider: "evomap",
     active: true,
     category: "Implementation",
   },
@@ -138,8 +162,8 @@ const INITIAL_AGENTS: AgentConfig[] = [
     name: "Security Review",
     description: "Identifies threat vectors, auth patterns, and compliance gaps.",
     icon: Shield,
-    model: "gpt-4o",
-    provider: "openai",
+    model: FREE_EVOMAP_MODELS[1],
+    provider: "evomap",
     active: false,
     category: "Quality",
   },
@@ -148,8 +172,8 @@ const INITIAL_AGENTS: AgentConfig[] = [
     name: "Scalability Analysis",
     description: "Evaluates bottlenecks and designs for traffic growth.",
     icon: BarChart3,
-    model: "gpt-4o",
-    provider: "openai",
+    model: FREE_EVOMAP_MODELS[2],
+    provider: "evomap",
     active: true,
     category: "Quality",
   },
@@ -158,8 +182,8 @@ const INITIAL_AGENTS: AgentConfig[] = [
     name: "Testing Strategy",
     description: "Creates test plans, coverage matrices, and QA pipelines.",
     icon: TestTube2,
-    model: "claude-3-5-sonnet",
-    provider: "anthropic",
+    model: FREE_EVOMAP_MODELS[0],
+    provider: "evomap",
     active: false,
     category: "Quality",
   },
@@ -168,8 +192,8 @@ const INITIAL_AGENTS: AgentConfig[] = [
     name: "DevOps Pipeline",
     description: "Generates CI/CD configs, infrastructure as code, and deployment guides.",
     icon: GitBranch,
-    model: "gemini-1.5-pro",
-    provider: "google",
+    model: FREE_EVOMAP_MODELS[1],
+    provider: "evomap",
     active: true,
     category: "Infrastructure",
   },
@@ -180,7 +204,7 @@ const INITIAL_KEYS: ApiKey[] = [
     provider: "openai",
     name: "OpenAI",
     logoColor: "#10a37f",
-    description: "Used by GPT-4o agents — Business Analysis, Architecture, Backend, Security, Scalability.",
+    description: "Unlocks GPT models in agent selects when connected.",
     key: "",
     status: "unset",
   },
@@ -188,7 +212,7 @@ const INITIAL_KEYS: ApiKey[] = [
     provider: "anthropic",
     name: "Anthropic",
     logoColor: "#d97706",
-    description: "Used by Claude 3.5 Sonnet agents — PRD Writer, API Spec, Testing Strategy.",
+    description: "Unlocks Claude models in agent selects when connected.",
     key: "",
     status: "unset",
   },
@@ -196,19 +220,76 @@ const INITIAL_KEYS: ApiKey[] = [
     provider: "google",
     name: "Google AI",
     logoColor: "#4285f4",
-    description: "Used by Gemini 1.5 Pro agents — Frontend Blueprint, DevOps Pipeline.",
+    description: "Unlocks Gemini models in agent selects when connected.",
     key: "",
     status: "unset",
   },
 ];
 
-const MODEL_OPTIONS: Record<ModelProvider, string[]> = {
-  openai: ["gpt-4o", "gpt-4o-mini", "gpt-4-turbo", "gpt-3.5-turbo"],
-  anthropic: ["claude-3-5-sonnet", "claude-3-opus", "claude-3-haiku"],
-  google: ["gemini-1.5-pro", "gemini-1.5-flash", "gemini-pro"],
-};
-
 const CATEGORIES = ["Planning", "Architecture", "Implementation", "Quality", "Infrastructure"];
+const PERIODS: ChartPeriod[] = ["week", "month", "year"];
+
+function loadPersistedAgents(): AgentConfig[] {
+  try {
+    const raw = localStorage.getItem(AGENTS_STORAGE_KEY);
+    if (!raw) return INITIAL_AGENTS;
+    const saved = JSON.parse(raw) as { id: string; model: string; active: boolean; provider?: ModelProvider }[];
+    return INITIAL_AGENTS.map((agent) => {
+      const match = saved.find((s) => s.id === agent.id);
+      if (!match) return agent;
+      return {
+        ...agent,
+        model: match.model || agent.model,
+        active: typeof match.active === "boolean" ? match.active : agent.active,
+        provider: match.provider || providerForModel(match.model || agent.model),
+      };
+    });
+  } catch {
+    return INITIAL_AGENTS;
+  }
+}
+
+function persistAgents(agents: AgentConfig[]) {
+  try {
+    localStorage.setItem(
+      AGENTS_STORAGE_KEY,
+      JSON.stringify(
+        agents.map(({ id, model, active, provider }) => ({ id, model, active, provider })),
+      ),
+    );
+  } catch {
+    /* ignore */
+  }
+}
+
+function loadPersistedKeys(): ApiKey[] {
+  try {
+    const raw = localStorage.getItem(KEYS_STORAGE_KEY);
+    if (!raw) return INITIAL_KEYS;
+    const saved = JSON.parse(raw) as Partial<ApiKey>[];
+    return INITIAL_KEYS.map((key) => {
+      const match = saved.find((s) => s.provider === key.provider);
+      if (!match) return key;
+      const value = match.key ?? "";
+      return {
+        ...key,
+        key: value,
+        status: value.length > 0 ? (match.status as ConnectionStatus) || "connected" : "unset",
+        lastTested: match.lastTested,
+      };
+    });
+  } catch {
+    return INITIAL_KEYS;
+  }
+}
+
+function persistKeys(keys: ApiKey[]) {
+  try {
+    localStorage.setItem(KEYS_STORAGE_KEY, JSON.stringify(keys));
+  } catch {
+    /* ignore */
+  }
+}
 
 // ── Variants ──────────────────────────────────────────────────────────────────
 const containerVariants: Variants = {
@@ -237,21 +318,119 @@ function StatusPill({ status }: { status: ConnectionStatus }) {
 
 // ── Component ─────────────────────────────────────────────────────────────────
 export default function AgentsPage() {
+  const { projects, isLoaded } = useProjects();
+  const {
+    tokensUsed,
+    tokensLimit,
+    tokensRemaining,
+    usagePercent,
+    planName,
+    resetDateLabel,
+    daily,
+    isLoaded: usageLoaded,
+  } = useUsage();
+
   const [agents, setAgents] = useState<AgentConfig[]>(INITIAL_AGENTS);
   const [apiKeys, setApiKeys] = useState<ApiKey[]>(INITIAL_KEYS);
+  const [hydrated, setHydrated] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
-  const [expandedKey, setExpandedKey] = useState<ModelProvider | null>(null);
-  const [visibleKeys, setVisibleKeys] = useState<Set<ModelProvider>>(new Set());
-  const [editingKey, setEditingKey] = useState<Partial<Record<ModelProvider, string>>>({});
-  const [chartPeriod, setChartPeriod] = useState<"Daily" | "Monthly" | "Yearly">("Monthly");
-  const [savedKeys, setSavedKeys] = useState<Set<ModelProvider>>(new Set());
+  const [expandedKey, setExpandedKey] = useState<KeyProvider | null>(null);
+  const [visibleKeys, setVisibleKeys] = useState<Set<KeyProvider>>(new Set());
+  const [editingKey, setEditingKey] = useState<Partial<Record<KeyProvider, string>>>({});
+  const [chartPeriod, setChartPeriod] = useState<ChartPeriod>("week");
+  const [periodOpen, setPeriodOpen] = useState(false);
+  const periodRef = useRef<HTMLDivElement>(null);
+  const [savedKeys, setSavedKeys] = useState<Set<KeyProvider>>(new Set());
+  const [activeSlice, setActiveSlice] = useState<string | null>(null);
 
-  // Usage mock data
-  const tokensUsed = 1_842_300;
-  const tokensLimit = 5_000_000;
-  const pct = Math.round((tokensUsed / tokensLimit) * 100);
+  useEffect(() => {
+    setAgents(loadPersistedAgents());
+    setApiKeys(loadPersistedKeys());
+    setHydrated(true);
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    persistAgents(agents);
+  }, [agents, hydrated]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    persistKeys(apiKeys);
+  }, [apiKeys, hydrated]);
+
+  useEffect(() => {
+    const onDocClick = (e: MouseEvent) => {
+      if (!periodRef.current?.contains(e.target as Node)) setPeriodOpen(false);
+    };
+    document.addEventListener("mousedown", onDocClick);
+    return () => document.removeEventListener("mousedown", onDocClick);
+  }, []);
+
+  const connectedProviders = useMemo(
+    () =>
+      apiKeys
+        .filter((k) => k.status === "connected" && k.key.length > 0)
+        .map((k) => k.provider as ModelProvider),
+    [apiKeys],
+  );
+
+  const availableModels = useMemo(
+    () => getAvailableModels(connectedProviders),
+    [connectedProviders],
+  );
+
+  // Clamp agent models when keys change (e.g. key removed)
+  useEffect(() => {
+    if (!hydrated) return;
+    setAgents((prev) => {
+      let changed = false;
+      const next = prev.map((a) => {
+        if (availableModels.includes(a.model)) return a;
+        changed = true;
+        return { ...a, model: DEFAULT_FREE_MODEL, provider: "evomap" as ModelProvider };
+      });
+      return changed ? next : prev;
+    });
+  }, [availableModels, hydrated]);
+
+  const { slices: activitySlices, total: activityTotal } = useMemo(
+    () => buildActivitySlices(projects),
+    [projects],
+  );
+
+  const donutGeometry = useMemo(() => {
+    const radius = 60;
+    const circumference = 2 * Math.PI * radius;
+    let offset = 0;
+
+    return activitySlices.map((slice) => {
+      const fraction = activityTotal > 0 ? slice.count / activityTotal : 0;
+      const length = fraction * circumference;
+      const segment = {
+        ...slice,
+        percent: activityPercent(slice.count, activityTotal),
+        dashArray: `${length} ${circumference}`,
+        dashOffset: -offset,
+        circumference,
+      };
+      offset += length;
+      return segment;
+    });
+  }, [activitySlices, activityTotal]);
+
+  const chartPoints = useMemo(
+    () => buildPerformanceSeries(daily, chartPeriod),
+    [daily, chartPeriod],
+  );
+  const chartSvg = useMemo(
+    () => buildChartSvg(chartPoints, chartPeriod),
+    [chartPoints, chartPeriod],
+  );
+
+  const pct = usagePercent;
   const activeAgents = agents.filter((a) => a.active).length;
-  const resetDate = "Aug 1, 2026";
+  const resetDate = resetDateLabel;
 
   // Agent toggle
   const toggleAgent = useCallback((id: string) => {
@@ -263,12 +442,14 @@ export default function AgentsPage() {
   // Agent model change
   const changeModel = useCallback((id: string, model: string) => {
     setAgents((prev) =>
-      prev.map((a) => (a.id === id ? { ...a, model } : a))
+      prev.map((a) =>
+        a.id === id ? { ...a, model, provider: providerForModel(model) } : a,
+      ),
     );
   }, []);
 
   // API key handlers
-  const toggleKeyVisibility = (provider: ModelProvider) => {
+  const toggleKeyVisibility = (provider: KeyProvider) => {
     setVisibleKeys((prev) => {
       const next = new Set(prev);
       next.has(provider) ? next.delete(provider) : next.add(provider);
@@ -276,17 +457,28 @@ export default function AgentsPage() {
     });
   };
 
-  const handleKeySave = (provider: ModelProvider) => {
+  const handleKeySave = (provider: KeyProvider) => {
     const newKey = editingKey[provider] ?? "";
     setApiKeys((prev) =>
       prev.map((k) =>
         k.provider === provider
-          ? { ...k, key: newKey, status: newKey.length > 0 ? "connected" : "unset", lastTested: new Date().toLocaleTimeString() }
-          : k
-      )
+          ? {
+              ...k,
+              key: newKey,
+              status: newKey.length > 0 ? "connected" : "unset",
+              lastTested: new Date().toLocaleTimeString(),
+            }
+          : k,
+      ),
     );
     setSavedKeys((prev) => new Set([...prev, provider]));
-    setTimeout(() => setSavedKeys((prev) => { const s = new Set(prev); s.delete(provider); return s; }), 2000);
+    setTimeout(() => {
+      setSavedKeys((prev) => {
+        const s = new Set(prev);
+        s.delete(provider);
+        return s;
+      });
+    }, 2000);
   };
 
   const filtered = selectedCategory === "All"
@@ -325,19 +517,49 @@ export default function AgentsPage() {
         <motion.div className={styles.performanceCard} variants={itemVariants}>
           <div className={styles.perfHeader}>
             <p className={styles.perfLabel}>Performance Overview</p>
-            <div className={styles.perfPeriodPicker}>
-              <span>Weekly</span>
-              <ChevronDown size={14} />
+            <div className={styles.perfPeriodWrap} ref={periodRef}>
+              <button
+                type="button"
+                className={styles.perfPeriodPicker}
+                onClick={() => setPeriodOpen((o) => !o)}
+                aria-haspopup="listbox"
+                aria-expanded={periodOpen}
+              >
+                <span>{CHART_PERIOD_LABELS[chartPeriod]}</span>
+                <ChevronDown size={14} />
+              </button>
+              {periodOpen && (
+                <ul className={styles.perfPeriodMenu} role="listbox">
+                  {PERIODS.map((p) => (
+                    <li key={p}>
+                      <button
+                        type="button"
+                        role="option"
+                        aria-selected={chartPeriod === p}
+                        className={`${styles.perfPeriodOption} ${
+                          chartPeriod === p ? styles.perfPeriodOptionActive : ""
+                        }`}
+                        onClick={() => {
+                          setChartPeriod(p);
+                          setPeriodOpen(false);
+                        }}
+                      >
+                        {CHART_PERIOD_LABELS[p]}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           </div>
           <div className={styles.perfLegends}>
             <div className={styles.perfLegendItem}>
-              <span className={styles.perfDotBlue} />
+              <span className={styles.perfDotGreen} />
               <span className={styles.perfLegendLabel}>Tasks Completed</span>
             </div>
             <div className={styles.perfLegendItem}>
-              <span className={styles.perfDotGreen} />
-              <span className={styles.perfLegendLabel}>Success Rate (%)</span>
+              <span className={styles.perfDotBlue} />
+              <span className={styles.perfLegendLabel}>Token Consumption</span>
             </div>
           </div>
 
@@ -354,34 +576,45 @@ export default function AgentsPage() {
                 </linearGradient>
               </defs>
 
-              {/* Y-axis grid lines mapping 240 height (with padding) */}
-              {[40, 90, 140, 190, 240].map((y, i) => (
+              {[40, 90, 140, 190, 240].map((y) => (
                 <line key={y} x1="50" y1={y} x2="950" y2={y} stroke="rgba(10,10,10,0.05)" strokeWidth="1" />
               ))}
 
-              {/* Y-axis Left Labels */}
-              <text x="40" y="45" textAnchor="end" className={styles.axisLabel}>1.6K</text>
-              <text x="40" y="95" textAnchor="end" className={styles.axisLabel}>1.2K</text>
-              <text x="40" y="145" textAnchor="end" className={styles.axisLabel}>800</text>
-              <text x="40" y="195" textAnchor="end" className={styles.axisLabel}>400</text>
-              <text x="40" y="240" textAnchor="end" className={styles.axisLabel}>0</text>
+              {/* Left axis = tokens */}
+              {chartSvg.leftAxis.map((label, i) => (
+                <text
+                  key={`l-${i}`}
+                  x="40"
+                  y={[45, 95, 145, 195, 240][i]}
+                  textAnchor="end"
+                  className={styles.axisLabel}
+                >
+                  {label}
+                </text>
+              ))}
 
-              {/* Y-axis Right Labels */}
-              <text x="960" y="45" textAnchor="start" className={styles.axisLabel}>100%</text>
-              <text x="960" y="95" textAnchor="start" className={styles.axisLabel}>95%</text>
-              <text x="960" y="145" textAnchor="start" className={styles.axisLabel}>90%</text>
-              <text x="960" y="195" textAnchor="start" className={styles.axisLabel}>85%</text>
-              <text x="960" y="240" textAnchor="start" className={styles.axisLabel}>80%</text>
+              {/* Right axis = tasks */}
+              {chartSvg.rightAxis.map((label, i) => (
+                <text
+                  key={`r-${i}`}
+                  x="960"
+                  y={[45, 95, 145, 195, 240][i]}
+                  textAnchor="start"
+                  className={styles.axisLabel}
+                >
+                  {label}
+                </text>
+              ))}
 
-              {/* Green Line Area & Path (Success Rate) */}
-              {/* Approximated points: (150,150) -> (280,100) -> (410,140) -> (540,110) -> (670,130) -> (800,140) -> (930,100) */}
+              {chartSvg.taskArea && (
+                <path
+                  d={chartSvg.taskArea}
+                  fill="url(#greenAreaGrad)"
+                  className={styles.perfAreaGreen}
+                />
+              )}
               <path
-                d="M150,150 L280,100 L410,140 L540,110 L670,130 L800,140 L930,100 L930,240 L150,240 Z"
-                fill="url(#greenAreaGrad)"
-                className={styles.perfAreaGreen}
-              />
-              <path
-                d="M150,150 L280,100 L410,140 L540,110 L670,130 L800,140 L930,100"
+                d={chartSvg.taskPath}
                 fill="none"
                 stroke="#10b981"
                 strokeWidth="3"
@@ -389,19 +622,29 @@ export default function AgentsPage() {
                 strokeLinejoin="round"
                 className={styles.perfLineGreen}
               />
-              {[ [150,150], [280,100], [410,140], [540,110], [670,130], [800,140], [930,100] ].map(([cx, cy], i) => (
-                <circle key={i} cx={cx} cy={cy} r="5" fill="#10b981" stroke="#ffffff" strokeWidth="2" className={styles.perfDot} style={{animationDelay: `${i * 0.1 + 0.5}s`}} />
+              {chartSvg.taskDots.map((pt, i) => (
+                <circle
+                  key={`tg-${i}`}
+                  cx={pt.x}
+                  cy={pt.y}
+                  r="5"
+                  fill="#10b981"
+                  stroke="#ffffff"
+                  strokeWidth="2"
+                  className={styles.perfDot}
+                  style={{ animationDelay: `${i * 0.1 + 0.5}s` }}
+                />
               ))}
 
-              {/* Blue Line Area & Path (Tasks Completed) */}
-              {/* Approximated points: (150,200) -> (280,180) -> (410,130) -> (540,40) -> (670,100) -> (800,120) -> (930,50) */}
+              {chartSvg.tokenArea && (
+                <path
+                  d={chartSvg.tokenArea}
+                  fill="url(#blueAreaGrad)"
+                  className={styles.perfAreaBlue}
+                />
+              )}
               <path
-                d="M150,200 L280,180 L410,130 L540,40 L670,100 L800,120 L930,50 L930,240 L150,240 Z"
-                fill="url(#blueAreaGrad)"
-                className={styles.perfAreaBlue}
-              />
-              <path
-                d="M150,200 L280,180 L410,130 L540,40 L670,100 L800,120 L930,50"
+                d={chartSvg.tokenPath}
                 fill="none"
                 stroke="#4f46e5"
                 strokeWidth="3"
@@ -409,73 +652,134 @@ export default function AgentsPage() {
                 strokeLinejoin="round"
                 className={styles.perfLineBlue}
               />
-              {[ [150,200], [280,180], [410,130], [540,40], [670,100], [800,120], [930,50] ].map(([cx, cy], i) => (
-                <circle key={i} cx={cx} cy={cy} r="5" fill="#4f46e5" stroke="#ffffff" strokeWidth="2" className={styles.perfDot} style={{animationDelay: `${i * 0.1 + 0.5}s`}} />
+              {chartSvg.tokenDots.map((pt, i) => (
+                <circle
+                  key={`tb-${i}`}
+                  cx={pt.x}
+                  cy={pt.y}
+                  r="5"
+                  fill="#4f46e5"
+                  stroke="#ffffff"
+                  strokeWidth="2"
+                  className={styles.perfDot}
+                  style={{ animationDelay: `${i * 0.1 + 0.5}s` }}
+                />
               ))}
             </svg>
           </div>
 
           <div className={styles.perfXAxis}>
-            {["May 12", "May 13", "May 14", "May 15", "May 16", "May 17", "May 18"].map((l) => (
-              <span key={l} className={styles.perfXLabel}>{l}</span>
+            {chartSvg.labels.map((l, i) => (
+              <span key={`${l}-${i}`} className={styles.perfXLabel}>{l}</span>
             ))}
           </div>
         </motion.div>
 
-        {/* Card 2: Tasks by Agent (Donut) */}
+        {/* Card 2: Workspace activity (Donut) */}
         <motion.div className={styles.donutCard} variants={itemVariants}>
           <div className={styles.perfHeader}>
-            <p className={styles.perfLabel}>Tasks by Agent</p>
+            <p className={styles.perfLabel}>Workspace activity</p>
           </div>
-          
+
           <div className={styles.donutContent}>
             <div className={styles.donutChartWrap}>
-              <svg viewBox="0 0 160 160" className={styles.donutSvg}>
-                {/* 
-                   Circumference = 2 * PI * r = 2 * 3.14159 * 60 ≈ 377
-                   Values: 35%, 28%, 20%, 12%, 5% 
-                   Dasharrays (percent * 377):
-                   35% = 132
-                   28% = 105.5
-                   20% = 75.4
-                   12% = 45.2
-                   5%  = 18.8
-                */}
-                <circle cx="80" cy="80" r="60" fill="none" stroke="#f1f5f9" strokeWidth="24" />
-                
-                {/* 5% Other */}
-                <circle cx="80" cy="80" r="60" fill="none" stroke="#cbd5e1" strokeWidth="24" strokeDasharray="377" strokeDashoffset={377 - 18.8} transform="rotate(-90 80 80)" className={styles.donutSegment} />
-                {/* 12% Support Agent */}
-                <circle cx="80" cy="80" r="60" fill="none" stroke="#fbbf24" strokeWidth="24" strokeDasharray="377" strokeDashoffset={377 - 45.2} transform="rotate(-72 80 80)" className={styles.donutSegment} />
-                {/* 20% Email Outreach */}
-                <circle cx="80" cy="80" r="60" fill="none" stroke="#8b5cf6" strokeWidth="24" strokeDasharray="377" strokeDashoffset={377 - 75.4} transform="rotate(-28.8 80 80)" className={styles.donutSegment} />
-                {/* 28% Data Collector */}
-                <circle cx="80" cy="80" r="60" fill="none" stroke="#10b981" strokeWidth="24" strokeDasharray="377" strokeDashoffset={377 - 105.5} transform="rotate(43.2 80 80)" className={styles.donutSegment} />
-                {/* 35% Lead Research */}
-                <circle cx="80" cy="80" r="60" fill="none" stroke="#4f46e5" strokeWidth="24" strokeDasharray="377" strokeDashoffset={377 - 132} transform="rotate(144 80 80)" className={styles.donutSegment} />
+              <svg
+                viewBox="0 0 160 160"
+                className={styles.donutSvg}
+                role="img"
+                aria-label={`Workspace activity total ${formatActivityCount(activityTotal)}`}
+              >
+                {/* Default track — always visible */}
+                <circle
+                  cx="80"
+                  cy="80"
+                  r="60"
+                  fill="none"
+                  stroke="#c7d2fe"
+                  strokeWidth="24"
+                  className={styles.donutTrack}
+                />
+                {isLoaded && activityTotal === 0 && (
+                  <circle
+                    cx="80"
+                    cy="80"
+                    r="60"
+                    fill="none"
+                    stroke="#818cf8"
+                    strokeWidth="24"
+                    className={styles.donutDefaultRing}
+                  />
+                )}
+                {isLoaded &&
+                  activityTotal > 0 &&
+                  donutGeometry.map((seg) => (
+                    <circle
+                      key={seg.id}
+                      cx="80"
+                      cy="80"
+                      r="60"
+                      fill="none"
+                      stroke={seg.color}
+                      strokeWidth={activeSlice === seg.id ? 28 : 24}
+                      strokeDasharray={seg.dashArray}
+                      strokeDashoffset={seg.dashOffset}
+                      strokeLinecap="butt"
+                      className={`${styles.donutSegment} ${
+                        activeSlice && activeSlice !== seg.id
+                          ? styles.donutSegmentDim
+                          : ""
+                      }`}
+                      onMouseEnter={() => setActiveSlice(seg.id)}
+                      onMouseLeave={() => setActiveSlice(null)}
+                      onFocus={() => setActiveSlice(seg.id)}
+                      onBlur={() => setActiveSlice(null)}
+                      tabIndex={0}
+                      aria-label={`${seg.label}: ${formatActivityCount(seg.count)} (${seg.percent}%)`}
+                    />
+                  ))}
               </svg>
               <div className={styles.donutCenterLabel}>
-                <span className={styles.donutTotal}>1,429</span>
+                <span className={styles.donutTotal}>
+                  {isLoaded ? formatActivityCount(activityTotal) : "—"}
+                </span>
                 <span className={styles.donutTotalLabel}>Total</span>
               </div>
             </div>
 
             <div className={styles.donutLegend}>
-              {[
-                { label: "Lead Research", val: "35%", color: "#4f46e5" },
-                { label: "Data Collector", val: "28%", color: "#10b981" },
-                { label: "Email Outreach", val: "20%", color: "#8b5cf6" },
-                { label: "Support Agent", val: "12%", color: "#fbbf24" },
-                { label: "Other", val: "5%", color: "#cbd5e1" },
-              ].map((item) => (
-                <div key={item.label} className={styles.donutLegendItem}>
+              {donutGeometry.map((item) => (
+                <div
+                  key={item.id}
+                  className={`${styles.donutLegendItem} ${
+                    activeSlice === item.id ? styles.donutLegendItemActive : ""
+                  }`}
+                  onMouseEnter={() => setActiveSlice(item.id)}
+                  onMouseLeave={() => setActiveSlice(null)}
+                >
                   <div className={styles.donutLegendLeft}>
-                    <span className={styles.donutLegendDot} style={{ background: item.color }} />
+                    <span
+                      className={styles.donutLegendDot}
+                      style={{ background: item.color }}
+                    />
                     <span className={styles.donutLegendLabel}>{item.label}</span>
                   </div>
-                  <span className={styles.donutLegendVal}>{item.val}</span>
+                  <span className={styles.donutLegendVal}>
+                    {isLoaded
+                      ? activityTotal > 0
+                        ? `${item.percent}%`
+                        : "0%"
+                      : "—"}
+                    <span className={styles.donutLegendCount}>
+                      {isLoaded ? formatActivityCount(item.count) : ""}
+                    </span>
+                  </span>
                 </div>
               ))}
+              {isLoaded && activityTotal === 0 && (
+                <p className={styles.donutEmptyHint}>
+                  Create a project to see live activity here.
+                </p>
+              )}
             </div>
           </div>
         </motion.div>
@@ -499,23 +803,29 @@ export default function AgentsPage() {
           <motion.div className={`${styles.statCard} ${styles.statCardWide}`} variants={itemVariants}>
             <div className={styles.statHeader}>
               <span className={styles.statLabel}>Tokens Used</span>
-              <span className={styles.statBadge}>{pct}% of plan</span>
+              <span className={styles.statBadge}>
+                {usageLoaded ? `${pct}% of plan` : "…"}
+              </span>
             </div>
             <div className={styles.statValueRow}>
-              <span className={styles.statValue}>{(tokensUsed / 1_000_000).toFixed(2)}M</span>
-              <span className={styles.statMeta}>of {(tokensLimit / 1_000_000).toFixed(0)}M tokens</span>
+              <span className={styles.statValue}>
+                {usageLoaded ? formatTokenCount(tokensUsed) : "—"}
+              </span>
+              <span className={styles.statMeta}>
+                of {formatTokenCount(tokensLimit)} tokens
+              </span>
             </div>
             <div className={styles.usageBar}>
               <motion.div
                 className={styles.usageBarFill}
                 initial={{ width: 0 }}
-                animate={{ width: `${pct}%` }}
+                animate={{ width: `${usageLoaded ? pct : 0}%` }}
                 transition={{ duration: 1.2, ease: "easeOut", delay: 0.3 }}
               />
             </div>
             <div className={styles.usageBarLabels}>
               <span>0</span>
-              <span>{(tokensLimit / 1_000_000).toFixed(0)}M</span>
+              <span>{formatTokenCount(tokensLimit)}</span>
             </div>
           </motion.div>
 
@@ -524,7 +834,7 @@ export default function AgentsPage() {
               <span className={styles.statLabel}>Remaining</span>
             </div>
             <span className={styles.statValue}>
-              {((tokensLimit - tokensUsed) / 1_000_000).toFixed(2)}M
+              {usageLoaded ? formatTokenCount(tokensRemaining) : "—"}
             </span>
             <span className={styles.statMeta}>Tokens left this cycle</span>
           </motion.div>
@@ -541,7 +851,7 @@ export default function AgentsPage() {
             <div className={styles.statHeader}>
               <span className={styles.statLabel}>Billing Cycle</span>
             </div>
-            <span className={styles.statValue} style={{ fontSize: 18 }}>Professional</span>
+            <span className={styles.statValue} style={{ fontSize: 18 }}>{planName}</span>
             <span className={`${styles.statMeta} ${styles.statReset}`}>
               <RefreshCcw size={11} /> Resets {resetDate}
             </span>
@@ -578,7 +888,7 @@ export default function AgentsPage() {
           <AnimatePresence>
             {filtered.map((agent) => {
               const Icon = agent.icon;
-              const models = MODEL_OPTIONS[agent.provider];
+              const models = availableModels;
               return (
                 <motion.div
                   key={agent.id}
@@ -645,8 +955,10 @@ export default function AgentsPage() {
         <div className={styles.byokNotice}>
           <AlertCircle size={14} className={styles.byokIcon} />
           <p className={styles.byokText}>
-            PromptForge uses a <strong>bring-your-own-key</strong> model. Your keys are encrypted at rest and never
-            logged. Each provider's agents only run when a valid key is present.
+            Free tier (EvoMap) includes <strong>DeepSeek V4 Flash</strong>,{" "}
+            <strong>GLM 5.1</strong>, and <strong>Kimi K2.6</strong>. Add a provider
+            API key below to unlock that provider&apos;s models in every agent select.
+            Keys stay encrypted at rest and are never logged.
           </p>
         </div>
 

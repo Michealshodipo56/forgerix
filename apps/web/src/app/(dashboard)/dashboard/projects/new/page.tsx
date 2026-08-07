@@ -32,7 +32,7 @@ import {
 import Link from "next/link";
 import React, { useState, useRef, useEffect } from "react";
 
-import { useProjects, type UserProject } from "@/context/ProjectsContext";
+import { useProjects, ProjectLimitError, type UserProject } from "@/context/ProjectsContext";
 
 import styles from "./page.module.css";
 
@@ -359,7 +359,7 @@ const GENERATION_STEPS = [
 
 // ── Main Page ─────────────────────────────────────────────────────────────────
 export default function NewProjectPage() {
-  const { addProject } = useProjects();
+  const { addProject, projectLimitReached, maxProjects, projects } = useProjects();
   const [idea, setIdea] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
   const [generationStep, setGenerationStep] = useState(0);
@@ -369,6 +369,7 @@ export default function NewProjectPage() {
   const [domains, setDomains] = useState<Domain[]>([]);
   const [selectedDoc, setSelectedDoc] = useState<ProjectDocument | null>(null);
   const [showDomains, setShowDomains] = useState(true);
+  const [limitError, setLimitError] = useState<string | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   const PROMPT_EXAMPLES = [
@@ -382,6 +383,15 @@ export default function NewProjectPage() {
 
   const handleGenerate = async () => {
     if (!idea.trim() || isGenerating) return;
+
+    if (projectLimitReached) {
+      setLimitError(
+        `Free tier includes ${maxProjects} projects. Upgrade to Pro to create more.`,
+      );
+      return;
+    }
+
+    setLimitError(null);
     setIsGenerating(true);
     setGenerationStep(0);
 
@@ -397,23 +407,32 @@ export default function NewProjectPage() {
     setDocuments(generatedDocs);
     setDomains(generatedDomains);
 
-    // Save project into ProjectsContext
-    const newProj = addProject({
-      idea,
-      documents: generatedDocs.map((d) => ({
-        id: d.id,
-        title: d.title,
-        iconName: d.id,
-        status: d.status,
-        content: d.content,
-        color: d.color,
-      })),
-      domains: generatedDomains,
-    });
+    try {
+      // Save project into ProjectsContext
+      const newProj = addProject({
+        idea,
+        documents: generatedDocs.map((d) => ({
+          id: d.id,
+          title: d.title,
+          iconName: d.id,
+          status: d.status,
+          content: d.content,
+          color: d.color,
+        })),
+        domains: generatedDomains,
+      });
 
-    setCreatedProject(newProj);
-    setIsGenerating(false);
-    setGenerated(true);
+      setCreatedProject(newProj);
+      setGenerated(true);
+    } catch (err) {
+      if (err instanceof ProjectLimitError) {
+        setLimitError(err.message);
+      } else {
+        setLimitError("Could not create project. Please try again.");
+      }
+    } finally {
+      setIsGenerating(false);
+    }
   };
 
   const handleDownloadAll = () => {
@@ -505,6 +524,30 @@ export default function NewProjectPage() {
           roadmap, API schema, and every other strategic document your project needs.
         </motion.p>
 
+        {projectLimitReached && (
+          <motion.div
+            className={styles.limitBanner}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.22 }}
+          >
+            <div className={styles.limitBannerText}>
+              <strong>Free tier limit reached</strong>
+              <span>
+                You&apos;ve used {projects.length} of {maxProjects} free projects.
+                Upgrade to Pro for unlimited projects and full model access.
+              </span>
+            </div>
+            <Link href="/dashboard/billing" className={styles.limitUpgradeBtn}>
+              Upgrade to Pro
+            </Link>
+          </motion.div>
+        )}
+
+        {limitError && !projectLimitReached && (
+          <p className={styles.limitError}>{limitError}</p>
+        )}
+
         {/* ── Idea Input Box ── */}
         <motion.div
           className={styles.promptBox}
@@ -551,7 +594,7 @@ export default function NewProjectPage() {
               id="generate-blueprint-btn"
               className={`${styles.generateBtn} ${isGenerating ? styles.generateBtnLoading : ""}`}
               onClick={handleGenerate}
-              disabled={!idea.trim() || isGenerating}
+              disabled={!idea.trim() || isGenerating || projectLimitReached}
             >
               {isGenerating ? (
                 <>
