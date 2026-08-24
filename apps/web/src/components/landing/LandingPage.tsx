@@ -1,7 +1,6 @@
 "use client";
 
 import { LazyMotion, domAnimation } from "framer-motion";
-import { Inter, Space_Mono, Unbounded } from "next/font/google";
 
 import { CustomCursor } from "./CustomCursor";
 import { GlassRail } from "./GlassRail";
@@ -24,34 +23,10 @@ import { ScrollProgress } from "./ScrollProgress";
 import { SectionBackground } from "./SectionBackground";
 import sectionStyles from "./sections.module.css";
 
-const inter = Inter({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "900"],
-  display: "swap",
-  variable: "--landing-inter",
-});
-
-const spaceMono = Space_Mono({
-  subsets: ["latin"],
-  weight: ["400", "700"],
-  display: "swap",
-  variable: "--landing-space-mono",
-});
-
-const unbounded = Unbounded({
-  subsets: ["latin"],
-  weight: ["400", "700", "800", "900"],
-  display: "swap",
-  variable: "--landing-unbounded",
-});
-
 export function LandingPage() {
   return (
     <LazyMotion features={domAnimation} strict>
-      <div
-        data-landing
-        className={`${styles.page} ${inter.variable} ${spaceMono.variable} ${unbounded.variable}`}
-      >
+      <div data-landing className={styles.page}>
         <CustomCursor />
         <GlassRail />
         <LandingLoader />

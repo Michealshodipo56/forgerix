@@ -1,29 +1,7 @@
 import type { Metadata } from "next";
-import { Inter, JetBrains_Mono, Outfit } from "next/font/google";
 
 import "@/app/globals.css";
-
-/* =====================================================================
-   Font Configuration — Loaded via next/font for zero layout shift
-   ===================================================================== */
-
-const inter = Inter({
-  subsets: ["latin"],
-  display: "swap",
-  variable: "--font-inter",
-});
-
-const outfit = Outfit({
-  subsets: ["latin"],
-  display: "swap",
-  variable: "--font-outfit",
-});
-
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ["latin"],
-  display: "swap",
-  variable: "--font-jetbrains",
-});
+import { fontClassName } from "@/lib/fonts";
 
 /* =====================================================================
    Metadata
@@ -98,7 +76,7 @@ export default function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${inter.variable} ${outfit.variable} ${jetbrainsMono.variable}`}
+      className={fontClassName}
     >
       <head>
         <link rel="icon" type="image/webp" href="/logo.webp" />

@@ -33,20 +33,19 @@
 
 /* ── 1. Hero Header Banner ──────────────────────────────────────────────── */
 .heroBanner {
-  background: url('/images/prompt-magic-wand.jpg') no-repeat;
-  background-size: cover;
-  background-position: center right;
-  border: 1px solid rgba(255, 255, 255, 0.95);
-  border-radius: 24px;
-  padding: 20px 32px; /* reduced space */
-  box-shadow: 0 12px 40px rgba(91, 66, 243, 0.05);
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(30px);
+  -webkit-backdrop-filter: blur(30px);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  border-radius: 28px;
+  padding: 18px 32px;
+  box-shadow: 0 12px 40px rgba(91, 66, 243, 0.06);
   display: grid;
-  grid-template-columns: 1.4fr 1fr;
+  grid-template-columns: 1fr 280px;
   gap: 20px;
   align-items: center;
   position: relative;
   overflow: hidden;
-  min-height: 140px;
 }
 
 .heroContent {
@@ -58,7 +57,7 @@
 
 .heroHeadline {
   font-family: var(--landing-unbounded, var(--auth-unbounded, sans-serif));
-  font-size: 32px; /* slightly smaller headline for tighter space */
+  font-size: 32px;
   font-weight: 800;
   color: #0a0a0a;
   line-height: 1.15;
@@ -81,9 +80,95 @@
   max-width: 520px;
 }
 
-.heroSpacer {
+.heroGraphicWrapper {
+  position: relative;
   width: 100%;
-  height: 110px;
+  height: 90px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.heroSvgBg {
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.floatObject {
+  animation: heroFloat 3.6s ease-in-out infinite;
+}
+
+.orbitRings {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: heroOrbit 12s linear infinite;
+}
+
+.sparkleA,
+.sparkleB,
+.sparkleC,
+.sparkleD {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.sparkleA {
+  animation: sparkleTwinkle 2.2s ease-in-out infinite;
+}
+
+.sparkleB {
+  animation: sparkleTwinkle 2.8s ease-in-out 0.4s infinite;
+}
+
+.sparkleC {
+  animation: sparkleTwinkle 2.4s ease-in-out 0.9s infinite;
+}
+
+.sparkleD {
+  animation: sparkleTwinkle 3s ease-in-out 1.2s infinite;
+}
+
+@keyframes heroFloat {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
+}
+
+@keyframes heroOrbit {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes sparkleTwinkle {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .floatObject,
+  .orbitRings,
+  .sparkleA,
+  .sparkleB,
+  .sparkleC,
+  .sparkleD {
+    animation: none;
+  }
 }
 
 /* ── 2. "Your Original Prompt" Card ─────────────────────────────────────── */
@@ -720,7 +805,7 @@
 /* ── Responsive Media Queries ─────────────────────────────────────────── */
 @media (max-width: 1280px) {
   .heroBanner {
-    grid-template-columns: 1fr;
+    grid-template-columns: 1fr 220px;
   }
   .controlsCard {
     grid-template-columns: 1fr 1fr;
@@ -731,6 +816,12 @@
 }
 
 @media (max-width: 768px) {
+  .heroBanner {
+    grid-template-columns: 1fr;
+  }
+  .heroGraphicWrapper {
+    display: none;
+  }
   .heroHeadline {
     font-size: 28px;
   }

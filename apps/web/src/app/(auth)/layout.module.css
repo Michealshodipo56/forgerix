@@ -10,9 +10,15 @@
   --auth-muted: #8e8e93;
   --auth-glass-border: rgba(255, 255, 255, 0.55);
   --auth-glass-border-soft: rgba(10, 10, 10, 0.1);
-  --auth-font-heading: var(--auth-unbounded), sans-serif;
-  --auth-font-body: var(--auth-inter), sans-serif;
-  --auth-font-mono: var(--auth-space-mono), monospace;
+  --auth-font-heading:
+    var(--font-unbounded, var(--auth-unbounded)), "Trebuchet MS", "Segoe UI",
+    system-ui, sans-serif;
+  --auth-font-body:
+    var(--font-inter, var(--auth-inter)), system-ui, "Segoe UI", -apple-system,
+    sans-serif;
+  --auth-font-mono:
+    var(--font-space-mono, var(--auth-space-mono)), ui-monospace,
+    "SFMono-Regular", Menlo, monospace;
 
   /* dvh accounts for mobile browser chrome (URL bar) resizing — falls back
      to vh on browsers that don't support it yet. */

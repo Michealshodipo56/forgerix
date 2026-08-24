@@ -1,34 +1,10 @@
 "use client";
 
 import { AnimatePresence, LazyMotion, domAnimation, m } from "framer-motion";
-import { Inter, Space_Mono, Unbounded } from "next/font/google";
 import { usePathname } from "next/navigation";
 import React from "react";
 
 import styles from "./layout.module.css";
-
-// Mirrors the landing page's type system (see LandingPage.tsx) so the auth
-// pages share the same design system while it's rolled out page by page.
-const inter = Inter({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "900"],
-  display: "swap",
-  variable: "--auth-inter",
-});
-
-const spaceMono = Space_Mono({
-  subsets: ["latin"],
-  weight: ["400", "700"],
-  display: "swap",
-  variable: "--auth-space-mono",
-});
-
-const unbounded = Unbounded({
-  subsets: ["latin"],
-  weight: ["400", "700", "800", "900"],
-  display: "swap",
-  variable: "--auth-unbounded",
-});
 
 const CAPTIONS: Record<string, string> = {
   "/login": "Welcome back — your blueprints are exactly where you left them.",
@@ -48,10 +24,7 @@ export default function AuthLayout({
   const caption = CAPTIONS[pathname ?? ""] ?? DEFAULT_CAPTION;
 
   return (
-    <div
-      data-auth
-      className={`${styles.shell} ${inter.variable} ${spaceMono.variable} ${unbounded.variable}`}
-    >
+    <div data-auth className={styles.shell}>
       <div className={styles.card}>
         <div className={styles.left}>{children}</div>
 

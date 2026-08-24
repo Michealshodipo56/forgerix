@@ -7,9 +7,15 @@
   --lavender: #e5e0ff;
   --muted-grey: #8e8e93;
   --glass-border: rgba(255, 255, 255, 0.45);
-  --font-heading: var(--landing-unbounded), sans-serif;
-  --font-body: var(--landing-inter), sans-serif;
-  --font-mono: var(--landing-space-mono), monospace;
+  --font-heading:
+    var(--font-unbounded, var(--landing-unbounded)), "Trebuchet MS", "Segoe UI",
+    system-ui, sans-serif;
+  --font-body:
+    var(--font-inter, var(--landing-inter)), system-ui, "Segoe UI", -apple-system,
+    sans-serif;
+  --font-mono:
+    var(--font-space-mono, var(--landing-space-mono)), ui-monospace,
+    "SFMono-Regular", Menlo, monospace;
 
   width: 100%;
   min-height: 100vh;
