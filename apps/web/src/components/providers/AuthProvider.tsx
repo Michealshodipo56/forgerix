@@ -136,13 +136,43 @@ export function AuthProvider({ children }: AuthProviderProps) {
   }, [router]);
 
   const resetPassword = useCallback(async (email: string) => {
-    const { error: err } = await authClient.forgetPassword.emailOtp({ email });
-    if (err) {
-      const msg = err.message ?? "Reset failed";
-      setError(msg);
-      throw new Error(msg);
+    setSubmitting(true);
+    setError(null);
+    try {
+      const { error: err } = await authClient.forgetPassword.emailOtp({
+        email,
+      });
+      if (err) {
+        const msg = err.message ?? "Could not send reset code";
+        setError(msg);
+        throw new Error(msg);
+      }
+    } finally {
+      setSubmitting(false);
     }
   }, []);
+
+  const confirmPasswordReset = useCallback(
+    async (email: string, otp: string, password: string) => {
+      setSubmitting(true);
+      setError(null);
+      try {
+        const { error: err } = await authClient.emailOtp.resetPassword({
+          email,
+          otp,
+          password,
+        });
+        if (err) {
+          const msg = err.message ?? "Could not reset password";
+          setError(msg);
+          throw new Error(msg);
+        }
+      } finally {
+        setSubmitting(false);
+      }
+    },
+    [],
+  );
 
   const refreshUser = useCallback(async (): Promise<User | null> => {
     return user;
@@ -151,7 +181,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const updateProfile = useCallback(
     async (data: Partial<User>): Promise<User> => {
       // TODO: wire to API when profile endpoint supports it
-      return { ...user!, ...data };
+      return { ...user, ...data };
     },
     [user],
   );
@@ -170,6 +200,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
         register,
         logout,
         resetPassword,
+        confirmPasswordReset,
         refreshUser,
         updateProfile,
       }}

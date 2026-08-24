@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext } from "react";
+import { createContext, useContext } from "react";
 
 import { authClient } from "./auth/client";
 
@@ -36,6 +36,11 @@ export interface AuthContextType {
   register: (email: string, password: string, name: string) => Promise<void>;
   logout: () => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
+  confirmPasswordReset: (
+    email: string,
+    otp: string,
+    password: string,
+  ) => Promise<void>;
   refreshUser: () => Promise<User | null>;
   updateProfile: (data: Partial<User>) => Promise<User>;
 }
@@ -52,6 +57,7 @@ export const AuthContext = createContext<AuthContextType>({
   register: async () => {},
   logout: async () => {},
   resetPassword: async () => {},
+  confirmPasswordReset: async () => {},
   refreshUser: async () => null,
   updateProfile: async () => ({ id: "", email: "", name: "" }),
 });

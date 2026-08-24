@@ -1,63 +1,73 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import React, { useState } from "react";
 
 import { Input } from "@/components/forms/Input";
 import { Button } from "@/components/foundation/Button";
+import { useAuth } from "@/lib/auth";
 
 import styles from "../login/page.module.css";
 
 export default function ForgotPasswordPage() {
-  const [submitted, setSubmitted] = useState(false);
+  const router = useRouter();
+  const { resetPassword, submitting, error, clearError } = useAuth();
+  const [email, setEmail] = useState("");
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    clearError();
+
+    try {
+      // Ask Neon Auth to email a one-time verification code to this address.
+      await resetPassword(email);
+      // Code sent — continue to the reset page with the email prefilled so the
+      // user only has to enter the code + a new password.
+      router.push(`/reset-password?email=${encodeURIComponent(email)}`);
+    } catch {
+      // Error is surfaced via the AuthProvider `error` value.
+    }
+  };
 
   return (
     <>
       <Link href="/" className={styles.logo}>
-        <img src="/landing/logo.png" alt="" className={styles.logoMark} />
+        <img src="/landing/logo.webp" alt="" className={styles.logoMark} />
         PromptForge
       </Link>
 
       <div className={styles.body}>
         <h1 className={styles.heading}>Reset your password</h1>
         <p className={styles.subheading}>
-          {submitted
-            ? "Check your email for a reset link."
-            : "Enter your email address and we'll send you a link to reset your password."}
+          Enter your email address and we&apos;ll send you a verification code
+          to reset your password.
         </p>
 
-        {!submitted ? (
-          <form
-            className={styles.form}
-            onSubmit={(e) => {
-              e.preventDefault();
-              setSubmitted(true);
-            }}
-          >
-            <Input
-              label="Email address"
-              type="email"
-              placeholder="Email"
-              required
-            />
+        <form className={styles.form} onSubmit={handleSubmit}>
+          {error && <div className={styles.error}>{error}</div>}
 
-            <div className={styles.submitRow}>
-              <Button type="submit" className={styles.primaryBtn}>
-                Send reset link
-              </Button>
-            </div>
-          </form>
-        ) : (
+          <Input
+            label="Email address"
+            type="email"
+            name="email"
+            placeholder="Email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            autoComplete="email"
+            required
+          />
+
           <div className={styles.submitRow}>
             <Button
-              type="button"
-              variant="outline"
-              onClick={() => setSubmitted(false)}
+              type="submit"
+              className={styles.primaryBtn}
+              disabled={submitting}
             >
-              Try another email
+              {submitting ? "Sending code..." : "Send reset code"}
             </Button>
           </div>
-        )}
+        </form>
 
         <div className={styles.footer}>
           Remember your password?{" "}
