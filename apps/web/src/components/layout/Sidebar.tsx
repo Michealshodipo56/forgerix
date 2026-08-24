@@ -5,6 +5,7 @@ import {
   Bot,
   MessageSquareText,
   Globe,
+  Bell,
   CreditCard,
   Settings,
   Layers,
@@ -16,6 +17,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import React from "react";
 
+import { useNotifications } from "@/context/NotificationsContext";
 import { prefetchProjects } from "@/lib/prefetch";
 
 import styles from "./Sidebar.module.css";
@@ -36,6 +38,7 @@ const NAV_MAIN = [
   { label: "Agents / API", href: "/dashboard/agents", icon: Bot },
   { label: "Prompts", href: "/dashboard/prompts", icon: MessageSquareText },
   { label: "Domains", href: "/dashboard/domains", icon: Globe },
+  { label: "Notifications", href: "/dashboard/notifications", icon: Bell },
   { label: "Billing", href: "/dashboard/billing", icon: CreditCard },
   { label: "Settings", href: "/settings", icon: Settings },
 ];
@@ -52,6 +55,7 @@ export function Sidebar({
   onNewProjectClick,
 }: SidebarProps) {
   const pathname = usePathname();
+  const { unreadCount } = useNotifications();
 
   return (
     <>
@@ -102,6 +106,8 @@ export function Sidebar({
               pathname === item.href ||
               (item.href !== "/dashboard" && pathname.startsWith(item.href));
             const Icon = item.icon;
+            const showBadge =
+              item.href === "/dashboard/notifications" && unreadCount > 0;
 
             return (
               <Link
@@ -109,8 +115,10 @@ export function Sidebar({
                 href={item.href}
                 className={cn(styles.navItem, isActive && styles.navItemActive)}
                 onMouseEnter={() => {
-                  // Prefetch data for better navigation performance
-                  if (item.href === "/dashboard" || item.href.includes("dashboard")) {
+                  if (
+                    item.href === "/dashboard" ||
+                    item.href.includes("dashboard")
+                  ) {
                     prefetchProjects();
                   }
                 }}
@@ -119,7 +127,12 @@ export function Sidebar({
                 }}
               >
                 <Icon size={17} className={styles.navIcon} />
-                <span>{item.label}</span>
+                <span className={styles.navLabel}>{item.label}</span>
+                {showBadge && (
+                  <span className={styles.navBadge}>
+                    {unreadCount > 99 ? "99+" : unreadCount}
+                  </span>
+                )}
                 {isActive && <div className={styles.activeGlowLine} />}
               </Link>
             );
