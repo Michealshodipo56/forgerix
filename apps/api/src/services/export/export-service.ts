@@ -8,7 +8,7 @@ import { nanoid } from "nanoid";
 import puppeteer, { type Browser, type Page } from "puppeteer";
 
 import { db } from "../../db";
-import { projects, documents, exportJobs, users } from "../../db/schema";
+import { projects, documents, exportJobs } from "../../db/schema";
 import { documentStore } from "../documents";
 
 import type { 

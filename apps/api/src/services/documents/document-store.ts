@@ -216,49 +216,56 @@ ${output.name_suggestions.map((name: string) => `- ${name}`).join("\n")}
    * Format business analysis output as markdown
    */
   private formatBusinessAnalysisOutput(output: any): string {
+    if (typeof output === "string" && output.trim()) {
+      return output.trim();
+    }
+    if (output && typeof output === "object" && typeof output.rawMarkdown === "string" && output.rawMarkdown.trim()) {
+      return output.rawMarkdown.trim();
+    }
+
     return `# Business Analysis
 
 ## Vision
-${output.vision}
+${output.vision || ""}
 
 ## Mission
-${output.mission}
+${output.mission || ""}
 
 ## Problem Statement
-${output.problem_statement}
+${output.problem_statement || ""}
 
 ## Value Proposition
-${output.value_proposition}
+${output.value_proposition || ""}
 
 ## Business Goals
-${output.business_goals.map((goal: string, i: number) => `${i + 1}. ${goal}`).join("\n")}
+${(output.business_goals || []).map((goal: string, i: number) => `${i + 1}. ${goal}`).join("\n")}
 
 ## Market Overview
 
 ### Target Market
-${output.market_overview.target_market}
+${output.market_overview?.target_market || ""}
 
 ### Market Size
-${output.market_overview.market_size}
+${output.market_overview?.market_size || ""}
 
 ### Competitors
-${output.market_overview.competitors.map((comp: string) => `- ${comp}`).join("\n")}
+${(output.market_overview?.competitors || []).map((comp: string) => `- ${comp}`).join("\n")}
 
 ### Competitive Advantage
-${output.market_overview.competitive_advantage}
+${output.market_overview?.competitive_advantage || ""}
 
 ## Success Criteria
-${output.success_criteria.map((criteria: string, i: number) => `${i + 1}. ${criteria}`).join("\n")}
+${(output.success_criteria || []).map((criteria: string, i: number) => `${i + 1}. ${criteria}`).join("\n")}
 
 ## Key Assumptions
-${output.assumptions.map((assumption: string, i: number) => `${i + 1}. ${assumption}`).join("\n")}
+${(output.assumptions || []).map((assumption: string, i: number) => `${i + 1}. ${assumption}`).join("\n")}
 
 ## Risks & Mitigation
 
-${output.risks
+${(output.risks || [])
   .map(
-    (risk: any) => `### ${risk.severity.toUpperCase()} Risk: ${risk.risk}
-**Mitigation:** ${risk.mitigation}`
+    (risk: any) => `### ${(risk.severity || "medium").toUpperCase()} Risk: ${risk.risk || ""}
+**Mitigation:** ${risk.mitigation || ""}`
   )
   .join("\n\n")}
 

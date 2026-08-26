@@ -11,15 +11,31 @@ import {
   jsonb,
   real,
   bigint,
+  date,
+  numeric,
+  primaryKey,
   unique,
 } from "drizzle-orm/pg-core";
 
-export const authProviderEnum = pgEnum("auth_provider", [
-  "email",
-  "github",
-  "google",
-]);
+/**
+ * IDENTITY MODEL — Neon Auth is the single source of user identity.
+ *
+ * Neon Auth provisions and continuously syncs the `neon_auth.users_sync` table
+ * (columns: id text PK, name, email, created_at, updated_at, deleted_at,
+ * raw_json jsonb) into THIS database. We do NOT own or write to it, and there is
+ * no parallel `users` table.
+ *
+ * All user-scoped tables key off `user_id text` = `neon_auth.users_sync.id`.
+ * We use a SOFT reference (a plain text column, no hard cross-schema FK) because:
+ *   1. drizzle-kit then only ever manages the `public` schema (never neon_auth), and
+ *   2. rows in users_sync arrive asynchronously — a hard FK could reject an insert
+ *      that races the sync.
+ * Account-deletion cascade is therefore handled in application code
+ * (see deleteAllUserData()), not by ON DELETE CASCADE from users_sync.
+ */
+
 export const roleEnum = pgEnum("role", ["user", "admin"]);
+export const planEnum = pgEnum("plan", ["free", "pro"]);
 
 export const agentTypeEnum = pgEnum("agent_type", [
   "analyzer",
@@ -37,25 +53,26 @@ export const agentTypeEnum = pgEnum("agent_type", [
   "validation",
 ]);
 
-export const users = pgTable("users", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  email: varchar("email", { length: 255 }).unique().notNull(),
-  passwordHash: varchar("password_hash", { length: 255 }),
-  name: varchar("name", { length: 128 }).notNull(),
-  avatarUrl: text("avatar_url"),
-  authProvider: authProviderEnum("auth_provider").default("email").notNull(),
-  authProviderId: varchar("auth_provider_id", { length: 255 }),
-  role: roleEnum("role").default("user"),
-  emailVerified: boolean("email_verified").default(false),
+/**
+ * App-specific extension of the Neon Auth identity. One row per user, created
+ * lazily on first authenticated request. Holds only what Neon Auth does not.
+ */
+export const userProfiles = pgTable("user_profiles", {
+  userId: text("user_id").primaryKey(), // = neon_auth.users_sync.id
+  plan: planEnum("plan").default("free").notNull(),
+  freeProjectsCompleted: integer("free_projects_completed").default(0).notNull(),
+  role: roleEnum("role").default("user").notNull(),
+  title: varchar("title", { length: 128 }), // e.g. "Senior AI Architect"
+  twoFactorEnabled: boolean("two_factor_enabled").default(false).notNull(),
+  twoFactorSecret: text("two_factor_secret"),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
-  lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
 });
 
 // User settings and preferences
 export const userSettings = pgTable("user_settings", {
   id: uuid("id").primaryKey().defaultRandom(),
-  userId: uuid("user_id").references(() => users.id).notNull(),
+  userId: text("user_id").notNull().unique(), // -> neon_auth.users_sync.id
   theme: varchar("theme", { length: 20 }).default("system"), // light, dark, system
   language: varchar("language", { length: 10 }).default("en"),
   timezone: varchar("timezone", { length: 50 }).default("UTC"),
@@ -74,52 +91,69 @@ export const userSettings = pgTable("user_settings", {
     shareUsageData: true,
     allowAnalytics: true,
   }),
+  // defaultExportFormat (markdown|json|yaml) and defaultAiModel live here.
   preferences: jsonb("preferences").default({
     autoSave: true,
     defaultProjectVisibility: "private",
     compactMode: false,
     showTutorials: true,
+    defaultExportFormat: "markdown",
+    defaultAiModel: null,
   }),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
 });
 
-// AI provider configurations for users
+export const providerConnectionStatusEnum = pgEnum("provider_connection_status", [
+  "connected",
+  "invalid",
+  "unset",
+]);
+
+// AI provider configurations for users (BYOK). Also backs the Agents/API + AI Config pages.
 export const userAIProviders = pgTable("user_ai_providers", {
   id: uuid("id").primaryKey().defaultRandom(),
-  userId: uuid("user_id").references(() => users.id).notNull(),
-  providerId: varchar("provider_id", { length: 50 }).notNull(), // openai, anthropic, openrouter, etc.
+  userId: text("user_id").notNull(), // -> neon_auth.users_sync.id
+  providerId: varchar("provider_id", { length: 50 }).notNull(), // openai, anthropic, google, openrouter, custom
   providerName: varchar("provider_name", { length: 100 }).notNull(),
   apiKey: text("api_key"), // Encrypted
   baseUrl: text("base_url"),
   isEnabled: boolean("is_enabled").default(false),
   isDefault: boolean("is_default").default(false),
+  connectionStatus: providerConnectionStatusEnum("connection_status").default("unset"),
+  lastTestedAt: timestamp("last_tested_at", { withTimezone: true }),
   configuration: jsonb("configuration").default({}), // Provider-specific config
-  rateLimits: jsonb("rate_limits").default({}),
+  rateLimits: jsonb("rate_limits").default({}), // { requestsPerMinute, tokensPerMinute }
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
-});
+}, (table) => ({
+  uniqueUserProvider: unique().on(table.userId, table.providerId),
+}));
 
-// AI model preferences for users
+// Per-agent model preferences for users
 export const userModelPreferences = pgTable("user_model_preferences", {
   id: uuid("id").primaryKey().defaultRandom(),
-  userId: uuid("user_id").references(() => users.id).notNull(),
+  userId: text("user_id").notNull(), // -> neon_auth.users_sync.id
   agentType: agentTypeEnum("agent_type").notNull(),
   modelId: varchar("model_id", { length: 100 }),
   providerId: varchar("provider_id", { length: 50 }),
   temperature: real("temperature").default(0.7),
   maxTokens: integer("max_tokens").default(4000),
+  systemPrompt: text("system_prompt"),
   customInstructions: text("custom_instructions"),
   retryAttempts: integer("retry_attempts").default(3),
   timeout: integer("timeout").default(120),
   isActive: boolean("is_active").default(true),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
-});
+}, (table) => ({
+  uniqueUserAgent: unique().on(table.userId, table.agentType),
+}));
 
-// Billing and subscription tables
+// ─── Billing and subscription ──────────────────────────────────────────────────
 
-// Subscription plans
+// Subscription plans. `limits` jsonb is the SOURCE OF TRUTH for tier caps
+// (e.g. free { maxProjects: 2, monthlyTokens: 5_000_000 }).
 export const subscriptionPlans = pgTable("subscription_plans", {
   id: varchar("id", { length: 50 }).primaryKey(),
   name: varchar("name", { length: 100 }).notNull(),
@@ -139,7 +173,7 @@ export const subscriptionPlans = pgTable("subscription_plans", {
 // User subscriptions
 export const userSubscriptions = pgTable("user_subscriptions", {
   id: uuid("id").primaryKey().defaultRandom(),
-  userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  userId: text("user_id").notNull(), // -> neon_auth.users_sync.id
   planId: varchar("plan_id", { length: 50 }).references(() => subscriptionPlans.id).notNull(),
   stripeSubscriptionId: varchar("stripe_subscription_id", { length: 255 }),
   stripeCustomerId: varchar("stripe_customer_id", { length: 255 }),
@@ -158,7 +192,7 @@ export const userSubscriptions = pgTable("user_subscriptions", {
 // User payment methods
 export const userPaymentMethods = pgTable("user_payment_methods", {
   id: uuid("id").primaryKey().defaultRandom(),
-  userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  userId: text("user_id").notNull(), // -> neon_auth.users_sync.id
   stripePaymentMethodId: varchar("stripe_payment_method_id", { length: 255 }).notNull(),
   type: varchar("type", { length: 20 }).notNull(),
   brand: varchar("brand", { length: 50 }),
@@ -170,10 +204,10 @@ export const userPaymentMethods = pgTable("user_payment_methods", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
 });
 
-// User usage tracking
+// User usage tracking — per-billing-period aggregate (billing/quota).
 export const userUsage = pgTable("user_usage", {
   id: uuid("id").primaryKey().defaultRandom(),
-  userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  userId: text("user_id").notNull(), // -> neon_auth.users_sync.id
   billingPeriod: varchar("billing_period", { length: 7 }).notNull(), // YYYY-MM
   tokensUsed: bigint("tokens_used", { mode: "bigint" }).default(sql`0`),
   generationsCount: integer("generations_count").default(0),
@@ -186,10 +220,23 @@ export const userUsage = pgTable("user_usage", {
   uniqueUserPeriod: unique().on(table.userId, table.billingPeriod),
 }));
 
+// Daily usage — per-day granularity for the dashboard/agents/analytics charts
+// (week/month/year rollups). Complements the per-period userUsage aggregate.
+export const usageDaily = pgTable("usage_daily", {
+  userId: text("user_id").notNull(), // -> neon_auth.users_sync.id
+  date: date("date").notNull(), // YYYY-MM-DD (UTC)
+  tokens: bigint("tokens", { mode: "bigint" }).default(sql`0`).notNull(),
+  generations: integer("generations").default(0).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
+}, (table) => ({
+  pk: primaryKey({ columns: [table.userId, table.date] }),
+}));
+
 // Invoices
 export const invoices = pgTable("invoices", {
   id: uuid("id").primaryKey().defaultRandom(),
-  userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  userId: text("user_id").notNull(), // -> neon_auth.users_sync.id
   stripeInvoiceId: varchar("stripe_invoice_id", { length: 255 }),
   subscriptionId: uuid("subscription_id").references(() => userSubscriptions.id),
   amountDue: integer("amount_due").notNull(),
@@ -208,7 +255,7 @@ export const invoices = pgTable("invoices", {
 // Payment transactions
 export const paymentTransactions = pgTable("payment_transactions", {
   id: uuid("id").primaryKey().defaultRandom(),
-  userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
+  userId: text("user_id").notNull(), // -> neon_auth.users_sync.id
   invoiceId: uuid("invoice_id").references(() => invoices.id),
   stripePaymentIntentId: varchar("stripe_payment_intent_id", { length: 255 }),
   stripeChargeId: varchar("stripe_charge_id", { length: 255 }),
@@ -221,10 +268,7 @@ export const paymentTransactions = pgTable("payment_transactions", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
 });
 
-
-// Note: database indexes for billing tables should be defined inside each pgTable's
-// third-arg callback if needed. The tables function correctly without explicit indexes.
-
+// ─── Workspaces / teams ──────────────────────────────────────────────────────
 
 export const scaleTargetEnum = pgEnum("scale_target", [
   "small",
@@ -241,30 +285,101 @@ export const projectStatusEnum = pgEnum("project_status", [
 
 export const teams = pgTable("teams", {
   id: uuid("id").primaryKey().defaultRandom(),
-  name: varchar("name", { length: 128 }).notNull(),
-  ownerId: uuid("owner_id").references(() => users.id),
+  name: varchar("name", { length: 128 }).notNull(), // workspace name
+  ownerId: text("owner_id").notNull(), // -> neon_auth.users_sync.id
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
 });
 
+export const teamRoleEnum = pgEnum("team_role", ["owner", "editor", "viewer"]);
+export const teamMemberStatusEnum = pgEnum("team_member_status", ["invited", "active"]);
+
+// Workspace members + email invitations (Settings > Workspace).
+export const teamMembers = pgTable("team_members", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  teamId: uuid("team_id").references(() => teams.id, { onDelete: "cascade" }).notNull(),
+  userId: text("user_id"), // -> neon_auth.users_sync.id; null until invite accepted
+  invitedEmail: varchar("invited_email", { length: 255 }),
+  role: teamRoleEnum("role").default("editor").notNull(),
+  status: teamMemberStatusEnum("status").default("invited").notNull(),
+  invitedAt: timestamp("invited_at", { withTimezone: true }).defaultNow(),
+  joinedAt: timestamp("joined_at", { withTimezone: true }),
+}, (table) => ({
+  uniqueTeamMember: unique().on(table.teamId, table.userId),
+}));
+
+// ─── Templates ───────────────────────────────────────────────────────────────
+
+export const templateComplexityEnum = pgEnum("template_complexity", [
+  "beginner",
+  "intermediate",
+  "advanced",
+]);
+
+export const templates = pgTable("templates", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: varchar("name", { length: 200 }).notNull(),
+  description: text("description").notNull(),
+  category: varchar("category", { length: 100 }).notNull(),
+  tags: jsonb("tags").default([]), // string[]
+  techStack: jsonb("tech_stack").default([]), // string[]
+  complexity: templateComplexityEnum("complexity").default("intermediate").notNull(),
+  authorId: text("author_id"), // -> neon_auth.users_sync.id; null = official/PromptForge
+  authorName: varchar("author_name", { length: 128 }),
+  thumbnailUrl: text("thumbnail_url"),
+  isOfficial: boolean("is_official").default(false).notNull(),
+  isFeatured: boolean("is_featured").default(false).notNull(),
+  downloadsCount: integer("downloads_count").default(0).notNull(),
+  ratingAvg: numeric("rating_avg", { precision: 3, scale: 2 }).default("0"),
+  ratingCount: integer("rating_count").default(0).notNull(),
+  sourceProjectId: uuid("source_project_id"), // set when a user publishes a project as a template
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
+});
+
+// Per-user rating (drives templates.ratingAvg / ratingCount honestly).
+export const templateRatings = pgTable("template_ratings", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  templateId: uuid("template_id").references(() => templates.id, { onDelete: "cascade" }).notNull(),
+  userId: text("user_id").notNull(), // -> neon_auth.users_sync.id
+  rating: integer("rating").notNull(), // 1-5
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+}, (table) => ({
+  uniqueUserTemplate: unique().on(table.templateId, table.userId),
+}));
+
+// "Use Template" installs (drives downloadsCount + links to the created project).
+export const templateInstalls = pgTable("template_installs", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  templateId: uuid("template_id").references(() => templates.id, { onDelete: "cascade" }).notNull(),
+  userId: text("user_id").notNull(), // -> neon_auth.users_sync.id
+  projectId: uuid("project_id"), // the project created from this template
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+});
+
+// ─── Projects & generation ───────────────────────────────────────────────────
+
 export const projects = pgTable("projects", {
   id: uuid("id").primaryKey().defaultRandom(),
-  userId: uuid("user_id").references(() => users.id),
+  userId: text("user_id").notNull(), // -> neon_auth.users_sync.id
   teamId: uuid("team_id").references(() => teams.id),
   title: varchar("title", { length: 256 }).notNull(),
   description: text("description").notNull(),
   techPreferences: jsonb("tech_preferences").default({}),
-  /** Ted-style project memory: facts, constraints, stack, preferences */
+  /** Ted-style project memory: facts, constraints, stack, preferences. Also
+   *  holds the domains captured at creation (DomainItem[]). */
   memory: jsonb("memory").default({
     schema: 1,
     facts: [],
     constraints: [],
     stack: [],
     preferences: {},
+    domains: [],
   }),
   scaleTarget: scaleTargetEnum("scale_target").default("medium"),
   status: projectStatusEnum("status").default("draft"),
   generationCount: integer("generation_count").default(0),
   isPublic: boolean("is_public").default(false),
+  createdFromTemplateId: uuid("created_from_template_id").references(() => templates.id),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
 });
@@ -276,8 +391,6 @@ export const jobStatusEnum = pgEnum("job_status", [
   "failed",
   "cancelled",
 ]);
-
-// agentTypeEnum is declared near the top of this file (before userModelPreferences)
 
 export const agentStatusEnum = pgEnum("agent_status", [
   "waiting",
@@ -365,7 +478,106 @@ export const documents = pgTable("documents", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
 });
 
-// Sharing functionality tables
+// ─── Prompt enhancer (flat — single-shot original→enhanced, no threads) ──────
+
+export const enhancementLevelEnum = pgEnum("enhancement_level", [
+  "standard",
+  "detailed",
+  "advanced",
+]);
+
+export const promptEnhancements = pgTable("prompt_enhancements", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: text("user_id").notNull(), // -> neon_auth.users_sync.id
+  originalPrompt: text("original_prompt").notNull(),
+  enhancedPrompt: text("enhanced_prompt").notNull(),
+  model: varchar("model", { length: 100 }),
+  level: enhancementLevelEnum("level").default("standard").notNull(),
+  creativity: integer("creativity").default(50), // 0-100
+  qualityScore: integer("quality_score"), // 0-100
+  isSaved: boolean("is_saved").default(false).notNull(), // bookmarked vs. ephemeral run
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+});
+
+// ─── Domains ─────────────────────────────────────────────────────────────────
+
+export const domainSearchModeEnum = pgEnum("domain_search_mode", [
+  "direct",
+  "idea_based",
+]);
+export const domainWatchlistTypeEnum = pgEnum("domain_watchlist_type", [
+  "buy",
+  "offer",
+  "premium",
+]);
+
+export const domainSearches = pgTable("domain_searches", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: text("user_id").notNull(), // -> neon_auth.users_sync.id
+  query: text("query").notNull(),
+  mode: domainSearchModeEnum("mode").default("direct").notNull(),
+  category: varchar("category", { length: 100 }),
+  tld: varchar("tld", { length: 20 }),
+  results: jsonb("results").default([]), // DomainResult[]
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+});
+
+export const domainWatchlist = pgTable("domain_watchlist", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: text("user_id").notNull(), // -> neon_auth.users_sync.id
+  domain: varchar("domain", { length: 255 }).notNull(),
+  tld: varchar("tld", { length: 20 }),
+  priceLabel: varchar("price_label", { length: 50 }),
+  type: domainWatchlistTypeEnum("type").default("buy").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+}, (table) => ({
+  uniqueUserDomain: unique().on(table.userId, table.domain),
+}));
+
+// ─── Notifications ───────────────────────────────────────────────────────────
+
+export const notificationTypeEnum = pgEnum("notification_type", [
+  "project",
+  "domain",
+  "system",
+  "mail",
+]);
+
+export const notifications = pgTable("notifications", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: text("user_id").notNull(), // -> neon_auth.users_sync.id
+  title: varchar("title", { length: 256 }).notNull(),
+  sub: text("sub"),
+  type: notificationTypeEnum("type").default("system").notNull(),
+  link: text("link"),
+  read: boolean("read").default(false).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+});
+
+// ─── Integrations (catalog stays static in code; we persist per-user state) ──
+
+export const integrationStatusEnum = pgEnum("integration_status", [
+  "connected",
+  "disconnected",
+  "error",
+  "configuring",
+]);
+
+export const userIntegrations = pgTable("user_integrations", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: text("user_id").notNull(), // -> neon_auth.users_sync.id
+  integrationKey: varchar("integration_key", { length: 100 }).notNull(), // 'vercel','github',...
+  status: integrationStatusEnum("status").default("disconnected").notNull(),
+  config: jsonb("config").default({}),
+  connectedAt: timestamp("connected_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
+}, (table) => ({
+  uniqueUserIntegration: unique().on(table.userId, table.integrationKey),
+}));
+
+// ─── Sharing ─────────────────────────────────────────────────────────────────
+
 export const shareAccessEnum = pgEnum("share_access_level", [
   "view",
   "comment",
@@ -377,9 +589,7 @@ export const shareLinks = pgTable("share_links", {
   projectId: uuid("project_id")
     .references(() => projects.id)
     .notNull(),
-  createdBy: uuid("created_by")
-    .references(() => users.id)
-    .notNull(),
+  createdBy: text("created_by").notNull(), // -> neon_auth.users_sync.id
   shareToken: varchar("share_token", { length: 128 }).unique().notNull(),
   access: shareAccessEnum("access").default("view").notNull(),
   password: varchar("password", { length: 255 }), // Hashed password for protected links
@@ -403,7 +613,8 @@ export const shareAccess = pgTable("share_access", {
   accessedAt: timestamp("accessed_at", { withTimezone: true }).defaultNow(),
 });
 
-// Export jobs table for tracking export operations
+// ─── Export ──────────────────────────────────────────────────────────────────
+
 export const exportStatusEnum = pgEnum("export_status", [
   "pending",
   "processing",
@@ -423,9 +634,7 @@ export const exportJobs = pgTable("export_jobs", {
   projectId: uuid("project_id")
     .references(() => projects.id)
     .notNull(),
-  userId: uuid("user_id")
-    .references(() => users.id)
-    .notNull(),
+  userId: text("user_id").notNull(), // -> neon_auth.users_sync.id
   format: exportFormatEnum("format").notNull(),
   status: exportStatusEnum("status").default("pending").notNull(),
   filePath: text("file_path"),
@@ -438,10 +647,12 @@ export const exportJobs = pgTable("export_jobs", {
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
 });
-// Audit logs for security and compliance
+
+// ─── Audit logs ──────────────────────────────────────────────────────────────
+
 export const auditLogs = pgTable("audit_logs", {
   id: uuid("id").primaryKey().defaultRandom(),
-  userId: uuid("user_id").references(() => users.id),
+  userId: text("user_id"), // -> neon_auth.users_sync.id (nullable for anonymous/system)
   action: varchar("action", { length: 50 }).notNull(),
   resource: varchar("resource", { length: 100 }).notNull(),
   resourceId: varchar("resource_id", { length: 255 }),

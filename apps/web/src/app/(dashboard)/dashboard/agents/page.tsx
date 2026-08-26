@@ -955,10 +955,11 @@ export default function AgentsPage() {
         <div className={styles.byokNotice}>
           <AlertCircle size={14} className={styles.byokIcon} />
           <p className={styles.byokText}>
-            Free tier (EvoMap) includes <strong>DeepSeek V4 Flash</strong>,{" "}
-            <strong>GLM 5.1</strong>, and <strong>Kimi K2.6</strong>. Add a provider
-            API key below to unlock that provider&apos;s models in every agent select.
-            Keys stay encrypted at rest and are never logged.
+            All agents include access to <strong>Gemini 3.1 Pro</strong>,{" "}
+            <strong>Claude Opus 4.8 / 4.7</strong>, <strong>GLM 5.2</strong>,{" "}
+            <strong>GPT 5.6 Luna / Sol / Terra</strong>, and legacy free models using a
+            shared general API key. Add a provider key below to optionally unlock additional
+            private-tier models. Keys stay encrypted at rest and are never logged.
           </p>
         </div>
 

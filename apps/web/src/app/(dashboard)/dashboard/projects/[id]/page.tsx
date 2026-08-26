@@ -117,7 +117,27 @@ export default function ProjectDetailPage() {
     if (!project) return;
 
     try {
-      const { jobId } = await projectsAPI.startGeneration(project.id);
+      // Read the model the user selected for the Business Analysis agent
+      let aiModel: string | undefined;
+      let aiProvider: string | undefined;
+      try {
+        const raw = localStorage.getItem("promptforge_agent_configs");
+        if (raw) {
+          const configs = JSON.parse(raw) as { id: string; model: string; provider?: string }[];
+          const bizConfig = configs.find((c) => c.id === "biz-analysis");
+          if (bizConfig?.model) {
+            aiModel = bizConfig.model;
+            aiProvider = bizConfig.provider || "evomap";
+          }
+        }
+      } catch {
+        // ignore localStorage errors — API has defaults
+      }
+
+      const { jobId } = await projectsAPI.startGeneration(project.id, {
+        aiProvider: aiProvider || "evomap",
+        aiModel,
+      });
       setGenerationStatus({
         jobId,
         status: "running",

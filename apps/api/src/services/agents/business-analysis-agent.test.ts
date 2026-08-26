@@ -14,15 +14,15 @@ class MockAIProvider implements AIProvider {
     this.mockResponse = response;
   }
 
-  async generate(): Promise<AIGenerateResponse> {
-    return {
+  generate(): Promise<AIGenerateResponse> {
+    return Promise.resolve({
       content: this.mockResponse,
       usage: {
         promptTokens: 200,
         completionTokens: 100,
         totalTokens: 300,
       },
-    };
+    });
   }
 }
 
@@ -212,16 +212,21 @@ describe("BusinessAnalysisAgent", () => {
       expect(result.risks[3]?.severity).toBe("medium"); // defaults to medium
     });
 
-    it("should throw error for invalid JSON", async () => {
-      mockProvider.setMockResponse("This is not JSON");
+    it("should handle non-JSON markdown response gracefully", async () => {
+      // The agent now generates full Markdown which is not JSON — it should parse gracefully
+      const markdownResponse = `# Business Analysis for Test\n\n## 1. Executive Summary\nTest is a project management tool. It streamlines coordination for teams.\n\n## 2. Key Assumptions\n* Target users value productivity tools\n* Teams are distributed across locations\n* Subscription pricing is acceptable for this segment\n* Technology stack can scale to 10k+ users\n\n## 3. Problem Statement\nModern teams struggle with coordinating work across tools and locations. Current solutions lack integration and clarity.\n\n## 4. Target Audience\nProject managers and team leads at small to medium tech companies.\n\n## 5. Market Opportunity\nGrowing remote work creates demand for better coordination tools.\n\n## 6. Competitive Landscape\n* Asana\n* Trello\n* Monday.com\n* ClickUp\n\n## 7. Value Proposition & Differentiation\nStreamlined AI-powered coordination reduces manual overhead. Faster workflows than competitors at competitive price point.\n\n## 8. Business Model\nSubscription-based with per-seat pricing.\n\n## 9. MVP Scope & Validation Focus\nCore task creation, assignment, and progress tracking.\n\n## 10. Risks & Challenges\n* High competition - mitigation: differentiate with AI features\n* Customer acquisition cost - mitigation: inbound marketing\n* Technical scalability - mitigation: cloud native architecture\n* User churn - mitigation: strong onboarding experience\n\n## 11. Success Metrics\n* $20 customer acquisition cost\n* 40% monthly active retention\n* NPS score above 50\n* 85% feature adoption rate\n* 2 second page load time\n\n## 12. Recommended Next Steps\n1. Validate MVP with 10-20 target users.\n2. Measure core workflow completion rates.\n3. Iterate on key pain points before expanding.\n\n## Key Inputs for Downstream Planning\n* **Core Problem:** Team coordination friction\n* **Primary User:** Project managers\n* **Core Value Proposition:** Streamlined coordination\n* **Primary Business Model:** Subscription\n* **MVP Focus:** Task management and tracking\n* **Critical Assumptions:** Users value simplicity\n* **Critical Risks or Constraints:** High competition`;
 
-      await expect(
-        agent.execute(mockProvider, {
-          projectName: "Test",
-          projectDescription: "Test",
-          analyzerOutput: mockAnalyzerOutput,
-        })
-      ).rejects.toThrow("Failed to parse business analysis output");
+      mockProvider.setMockResponse(markdownResponse);
+
+      const result = await agent.execute(mockProvider, {
+        projectName: "Test",
+        projectDescription: "Test",
+        analyzerOutput: mockAnalyzerOutput,
+      });
+
+      expect(result.rawMarkdown).toBeDefined();
+      expect(result.business_goals.length).toBeGreaterThanOrEqual(4);
+      expect(result.risks.length).toBeGreaterThanOrEqual(4);
     });
   });
 
@@ -338,7 +343,7 @@ describe("BusinessAnalysisAgent", () => {
       expect(estimate).toHaveProperty("input");
       expect(estimate).toHaveProperty("output");
       expect(estimate.input).toBeGreaterThan(0);
-      expect(estimate.output).toBe(800);
+      expect(estimate.output).toBeGreaterThanOrEqual(800);
     });
 
     it("should scale estimates with input size", () => {

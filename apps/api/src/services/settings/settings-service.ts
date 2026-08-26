@@ -2,11 +2,10 @@ import bcrypt from "bcrypt";
 import { eq, and } from "drizzle-orm";
 
 import { db } from "../../db";
-import { 
-  userSettings, 
-  userAIProviders, 
-  userModelPreferences,
-  users 
+import {
+  userSettings,
+  userAIProviders,
+  userModelPreferences
 } from "../../db/schema";
 
 import type { 
