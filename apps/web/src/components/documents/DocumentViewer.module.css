@@ -156,6 +156,75 @@ html.dark .viewControls button:not(:last-child) {
   gap: 4px;
 }
 
+/* ── Explicit High-Contrast Button Colors ───────────────────────────────────── */
+.headerTopRight button,
+.toolbarActions button {
+  color: #334155 !important;
+  font-weight: 600 !important;
+  border-radius: 6px !important;
+  transition: all 0.15s ease !important;
+}
+
+.headerTopRight button svg,
+.toolbarActions button svg {
+  color: #475569 !important;
+}
+
+html.dark .headerTopRight button,
+html.dark .toolbarActions button,
+[data-theme="dark"] .headerTopRight button,
+[data-theme="dark"] .toolbarActions button {
+  color: #f1f5f9 !important;
+}
+
+html.dark .headerTopRight button svg,
+html.dark .toolbarActions button svg,
+[data-theme="dark"] .headerTopRight button svg,
+[data-theme="dark"] .toolbarActions button svg {
+  color: #cbd5e1 !important;
+}
+
+.headerTopRight button:hover,
+.toolbarActions button:hover {
+  background: #e2e8f0 !important;
+  color: #0f172a !important;
+}
+
+html.dark .headerTopRight button:hover,
+html.dark .toolbarActions button:hover,
+[data-theme="dark"] .headerTopRight button:hover,
+[data-theme="dark"] .toolbarActions button:hover {
+  background: rgba(255, 255, 255, 0.14) !important;
+  color: #ffffff !important;
+}
+
+/* Primary active buttons */
+.toolbarActions button[class*="button-primary"],
+.toolbarActions button[class*="primary"] {
+  background: #6366f1 !important;
+  color: #ffffff !important;
+}
+
+.toolbarActions button[class*="button-primary"] svg,
+.toolbarActions button[class*="primary"] svg {
+  color: #ffffff !important;
+}
+
+html.dark .toolbarActions button[class*="button-primary"],
+html.dark .toolbarActions button[class*="primary"],
+[data-theme="dark"] .toolbarActions button[class*="button-primary"],
+[data-theme="dark"] .toolbarActions button[class*="primary"] {
+  background: #6366f1 !important;
+  color: #ffffff !important;
+}
+
+html.dark .toolbarActions button[class*="button-primary"] svg,
+html.dark .toolbarActions button[class*="primary"] svg,
+[data-theme="dark"] .toolbarActions button[class*="button-primary"] svg,
+[data-theme="dark"] .toolbarActions button[class*="primary"] svg {
+  color: #ffffff !important;
+}
+
 /* ── Body ───────────────────────────────────────────────────────────────────── */
 .bodyLayout {
   display: flex;
