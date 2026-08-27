@@ -88,7 +88,7 @@ export class BusinessAnalysisAgent {
    * Generate the user prompt for the business analysis agent
    */
   private generateUserPrompt(input: BusinessAnalysisInput): string {
-    const analyzer = input.analyzerOutput || {};
+    const analyzer: any = input.analyzerOutput || {};
     const targetUsers = Array.isArray(analyzer.target_users) ? analyzer.target_users.join(", ") : "";
     const coreFeatures = Array.isArray(analyzer.core_features) ? analyzer.core_features.join(", ") : "";
     const competitors = Array.isArray(analyzer.similar_products) ? analyzer.similar_products.join(", ") : "";

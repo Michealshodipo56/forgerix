@@ -3,7 +3,8 @@ import { eq, and } from "drizzle-orm";
 import { nanoid } from "nanoid";
 
 import { db } from "../../db";
-import { shareLinks, shareAccess, projects, users } from "../../db/schema";
+import { shareLinks, shareAccess, projects } from "../../db/schema";
+import { getUserIdentity } from "../user";
 
 import type { 
   CreateShareLinkOptions, 
@@ -210,11 +211,9 @@ export class ShareService {
       .select({
         shareLinks,
         project: projects,
-        owner: users,
       })
       .from(shareLinks)
       .innerJoin(projects, eq(shareLinks.projectId, projects.id))
-      .innerJoin(users, eq(projects.userId, users.id))
       .where(eq(shareLinks.shareToken, request.shareToken))
       .limit(1);
 
@@ -224,7 +223,9 @@ export class ShareService {
 
     const link = shareLink.shareLinks;
     const project = shareLink.project;
-    const owner = shareLink.owner;
+    // Owner identity is sourced from Neon Auth (users_sync), referenced by
+    // projects.userId — there is no local users table to join against.
+    const owner = await getUserIdentity(project.userId);
 
     // Check if link is active
     if (!link.isActive) {
@@ -278,8 +279,8 @@ export class ShareService {
       projectDescription: project.description,
       access: link.access,
       owner: {
-        name: owner.name,
-        email: owner.email,
+        name: owner?.name ?? null,
+        email: owner?.email ?? null,
       },
       isOwner: false,
       canEdit: link.access === "edit",
@@ -391,11 +392,9 @@ export class ShareService {
       .select({
         shareLinks,
         project: projects,
-        owner: users,
       })
       .from(shareLinks)
       .innerJoin(projects, eq(shareLinks.projectId, projects.id))
-      .innerJoin(users, eq(projects.userId, users.id))
       .where(eq(shareLinks.shareToken, shareToken))
       .limit(1);
 
@@ -405,12 +404,12 @@ export class ShareService {
 
     const link = shareLink.shareLinks;
     const project = shareLink.project;
-    const owner = shareLink.owner;
+    const owner = await getUserIdentity(project.userId);
 
     return {
       projectTitle: project.title,
       projectDescription: project.description,
-      ownerName: owner.name,
+      ownerName: owner?.name ?? "",
       requiresPassword: !!link.password,
       hasEmailRestrictions: (link.allowedEmails as string[]).length > 0,
       isExpired: link.expiresAt ? link.expiresAt < new Date() : false,

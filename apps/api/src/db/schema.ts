@@ -63,6 +63,7 @@ export const userProfiles = pgTable("user_profiles", {
   freeProjectsCompleted: integer("free_projects_completed").default(0).notNull(),
   role: roleEnum("role").default("user").notNull(),
   title: varchar("title", { length: 128 }), // e.g. "Senior AI Architect"
+  avatarUrl: text("avatar_url"), // app-uploaded avatar (Neon Auth holds none)
   twoFactorEnabled: boolean("two_factor_enabled").default(false).notNull(),
   twoFactorSecret: text("two_factor_secret"),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),

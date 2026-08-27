@@ -29,12 +29,16 @@ export interface StartGenerationInput {
   userId: string;
   projectName: string;
   projectDescription: string;
-  techPreferences?: Record<string, any>;
+  techPreferences?: Record<string, unknown>;
   memory?: import("../memory/project-memory").ProjectMemory | null;
   scaleTarget?: string;
   aiProvider: string;
   aiModel?: string;
-  generationOptions?: Record<string, any>;
+  generationOptions?: Record<string, unknown>;
+  /** Agent IDs that should run. Omit to run all. */
+  enabledAgents?: AgentType[];
+  /** Per-agent model overrides e.g. { business_analysis: "Claude Opus 4.8" } */
+  agentModels?: Partial<Record<AgentType, string>>;
 }
 
 export type ProgressCallback = (data: ProgressUpdate) => void;
@@ -78,7 +82,20 @@ export class PipelineOrchestrator {
     }
 
     // Build initial context
-    const context = contextBuilder.buildInitialContext(input);
+    const context = contextBuilder.buildInitialContext({
+      projectId: input.projectId,
+      userId: input.userId,
+      projectName: input.projectName,
+      projectDescription: input.projectDescription,
+      techPreferences: input.techPreferences,
+      memory: input.memory,
+      scaleTarget: input.scaleTarget,
+      aiProvider: input.aiProvider,
+      aiModel: input.aiModel,
+      generationOptions: input.generationOptions,
+      enabledAgents: input.enabledAgents,
+      agentModels: input.agentModels,
+    });
 
     // Validate context
     const validation = contextBuilder.validateContext(context);
@@ -127,13 +144,35 @@ export class PipelineOrchestrator {
         const completedAgents = (job.completedAgents as AgentType[]) || [];
         const failedAgents = (job.failedAgents as AgentType[]) || [];
 
+        // Get next agent — respecting enabledAgents whitelist
+        // Mark disabled agents as completed so their dependents can still run
+        const enabledAgents = context.enabledAgents;
+        if (enabledAgents && enabledAgents.length > 0) {
+          // Auto-skip all non-enabled agents by marking them completed (skip data store step)
+          for (const agent of agentScheduler.getAllAgents()) {
+            if (
+              !enabledAgents.includes(agent) &&
+              !completedAgents.includes(agent) &&
+              !failedAgents.includes(agent)
+            ) {
+              await queueManager.addCompletedAgent(jobId, agent);
+              completedAgents.push(agent);
+            }
+          }
+        }
+
         // Get next agent
         const nextAgent = agentScheduler.getNextAgent(completedAgents, failedAgents);
         
         if (!nextAgent) {
-          // No more agents to execute
-          if (agentScheduler.isComplete(completedAgents)) {
-            // All agents completed successfully
+          // No more agents to execute — check if enabled subset is done
+          const effectiveAgents = enabledAgents && enabledAgents.length > 0
+            ? enabledAgents
+            : agentScheduler.getAllAgents();
+          const allDone = effectiveAgents.every(
+            (a) => completedAgents.includes(a) || failedAgents.includes(a)
+          );
+          if (allDone) {
             await queueManager.completeJob(jobId, job.projectId);
             this.emitProgress(jobId, "completed", "Generation completed successfully");
             break;
@@ -231,13 +270,19 @@ export class PipelineOrchestrator {
 
     while (retryCount < MAX_RETRY_COUNT) {
       try {
-        // Create execution tracker
+        // Create execution tracker — use per-agent model if configured
+        const agentModel = context.agentModels?.[agentType] ?? context.aiModel;
         const execution = await agentExecutionTracker.createExecution({
           jobId,
           agentType,
           aiProvider: context.aiProvider,
-          aiModel: context.aiModel,
+          aiModel: agentModel,
         });
+
+        // Build a per-agent context that overrides the model for this agent
+        const agentContext: ProjectContext = agentModel !== context.aiModel
+          ? { ...context, aiModel: agentModel }
+          : context;
 
         if (!execution) {
           throw new Error("Failed to create execution tracker");
@@ -266,7 +311,7 @@ export class PipelineOrchestrator {
               techPreferences: context.techPreferences,
               scaleTarget: context.scaleTarget,
             },
-            context
+            agentContext
           );
           
           // Estimate tokens
@@ -292,7 +337,7 @@ export class PipelineOrchestrator {
               analyzerOutput,
               scaleTarget: context.scaleTarget,
             },
-            context
+            agentContext
           );
 
           // Estimate tokens
@@ -323,7 +368,7 @@ export class PipelineOrchestrator {
               analyzerOutput,
               businessAnalysisOutput,
             },
-            context
+            agentContext
           );
 
           // Estimate tokens
@@ -359,7 +404,7 @@ export class PipelineOrchestrator {
               businessAnalysisOutput,
               prdOutput,
             },
-            context
+            agentContext
           );
 
           // Estimate tokens
@@ -402,7 +447,7 @@ export class PipelineOrchestrator {
               userStoriesOutput,
               scaleTarget: context.scaleTarget,
             },
-            context
+            agentContext
           );
 
           // Estimate tokens
@@ -446,7 +491,7 @@ export class PipelineOrchestrator {
               userStoriesOutput,
               architectureOutput,
             },
-            context
+            agentContext
           );
 
           // Estimate tokens
@@ -494,7 +539,7 @@ export class PipelineOrchestrator {
               databaseOutput,
               userStoriesOutput,
             },
-            context
+            agentContext
           );
 
           // Estimate tokens
@@ -540,7 +585,7 @@ export class PipelineOrchestrator {
               architectureOutput,
               backendOutput,
             },
-            context
+            agentContext
           );
 
           // Estimate tokens
@@ -579,7 +624,7 @@ export class PipelineOrchestrator {
               databaseOutput,
               backendOutput,
             },
-            context
+            agentContext
           );
 
           const estimate = apiAgent.getTokenEstimate({
@@ -630,7 +675,7 @@ export class PipelineOrchestrator {
               backendOutput,
               apiOutput,
             },
-            context
+            agentContext
           );
 
           const estimate = securityAgent.getTokenEstimate({
@@ -689,7 +734,7 @@ export class PipelineOrchestrator {
               backendOutput,
               frontendOutput,
             },
-            context
+            agentContext
           );
 
           const estimate = roadmapAgent.getTokenEstimate({
@@ -746,7 +791,7 @@ export class PipelineOrchestrator {
               prdOutput: context.documents.prd,
               securityOutput: context.documents.security,
             },
-            context
+            agentContext
           );
 
           const estimate = promptGeneratorAgent.getTokenEstimate({
@@ -827,7 +872,7 @@ export class PipelineOrchestrator {
               securityOutput,
               roadmapOutput,
             },
-            context
+            agentContext
           );
 
           const estimate = validationAgent.getTokenEstimate({

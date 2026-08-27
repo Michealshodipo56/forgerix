@@ -43,6 +43,7 @@ import {
   providerForModel,
   type ModelProvider,
 } from "@/lib/agentModels";
+import { getApiOrigin } from "@/lib/api/base-url";
 import {
   activityPercent,
   buildActivitySlices,
@@ -58,7 +59,7 @@ import {
 import styles from "./page.module.css";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
-type KeyProvider = Exclude<ModelProvider, "evomap">;
+type KeyProvider = Exclude<ModelProvider, "evomap"> | "general";
 type ConnectionStatus = "connected" | "invalid" | "unset";
 
 interface AgentConfig {
@@ -84,6 +85,7 @@ interface ApiKey {
 
 const AGENTS_STORAGE_KEY = "promptforge_agent_configs";
 const KEYS_STORAGE_KEY = "promptforge_api_keys";
+const AVAILABLE_MODELS_STORAGE_KEY = "promptforge_available_models";
 
 // ── Static Data ───────────────────────────────────────────────────────────────
 const INITIAL_AGENTS: AgentConfig[] = [
@@ -201,6 +203,14 @@ const INITIAL_AGENTS: AgentConfig[] = [
 
 const INITIAL_KEYS: ApiKey[] = [
   {
+    provider: "general",
+    name: "General Key",
+    logoColor: "#f43f5e",
+    description: "Add any compatible API key (EvoMap, OpenRouter, OpenAI, Anthropic, etc.). PromptForge will detect the provider and populate the model list automatically.",
+    key: "",
+    status: "unset",
+  },
+  {
     provider: "openai",
     name: "OpenAI",
     logoColor: "#10a37f",
@@ -291,6 +301,21 @@ function persistKeys(keys: ApiKey[]) {
   }
 }
 
+function loadPersistedAvailableModels(): string[] {
+  try {
+    const raw = localStorage.getItem(AVAILABLE_MODELS_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
+  }
+}
+
+function persistAvailableModels(models: string[]) {
+  try {
+    localStorage.setItem(AVAILABLE_MODELS_STORAGE_KEY, JSON.stringify(models));
+  } catch { /* ignore */ }
+}
+
 // ── Variants ──────────────────────────────────────────────────────────────────
 const containerVariants: Variants = {
   hidden: { opacity: 0 },
@@ -342,11 +367,58 @@ export default function AgentsPage() {
   const periodRef = useRef<HTMLDivElement>(null);
   const [savedKeys, setSavedKeys] = useState<Set<KeyProvider>>(new Set());
   const [activeSlice, setActiveSlice] = useState<string | null>(null);
+  const [dynamicModels, setDynamicModels] = useState<string[]>([]);
+
+  const fetchDynamicModels = useCallback(async (key: string) => {
+    try {
+      const res = await fetch(`${getApiOrigin()}/api/v1/models/detect`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ apiKey: key }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.models && data.models.length > 0) {
+          const fetchedModels = data.models.map((m: any) => m.name || m.id);
+          setDynamicModels(fetchedModels);
+          persistAvailableModels(fetchedModels);
+          return true; // success
+        }
+      }
+    } catch {
+      // ignore
+    }
+    return false;
+  }, []);
 
   useEffect(() => {
-    setAgents(loadPersistedAgents());
-    setApiKeys(loadPersistedKeys());
-    setHydrated(true);
+    const hydrate = async () => {
+      setAgents(loadPersistedAgents());
+      setApiKeys(loadPersistedKeys());
+
+      const persisted = loadPersistedAvailableModels();
+      if (persisted.length > 0) {
+        setDynamicModels(persisted);
+      } else {
+        // No user key yet — load the platform's free-tier models automatically
+        try {
+          const res = await fetch(`${getApiOrigin()}/api/v1/models/general`);
+          if (res.ok) {
+            const data = await res.json();
+            if (data.models && data.models.length > 0) {
+              const names = data.models.map((m: { name?: string; id: string }) => m.name || m.id);
+              setDynamicModels(names);
+              // Don't persist here — these are server defaults, not user-provided
+            }
+          }
+        } catch {
+          // Server may not be running — use static fallback models from agentModels.ts
+        }
+      }
+
+      setHydrated(true);
+    };
+    void hydrate();
   }, []);
 
   useEffect(() => {
@@ -375,10 +447,13 @@ export default function AgentsPage() {
     [apiKeys],
   );
 
-  const availableModels = useMemo(
-    () => getAvailableModels(connectedProviders),
-    [connectedProviders],
-  );
+  const availableModels = useMemo(() => {
+    const staticModels = getAvailableModels(connectedProviders);
+    if (dynamicModels.length > 0) {
+      return Array.from(new Set([...dynamicModels, ...staticModels]));
+    }
+    return staticModels;
+  }, [connectedProviders, dynamicModels]);
 
   // Clamp agent models when keys change (e.g. key removed)
   useEffect(() => {
@@ -457,8 +532,10 @@ export default function AgentsPage() {
     });
   };
 
-  const handleKeySave = (provider: KeyProvider) => {
+  const handleKeySave = async (provider: KeyProvider) => {
     const newKey = editingKey[provider] ?? "";
+    
+    // Set immediate status
     setApiKeys((prev) =>
       prev.map((k) =>
         k.provider === provider
@@ -471,6 +548,16 @@ export default function AgentsPage() {
           : k,
       ),
     );
+
+    if (provider === "general") {
+      if (newKey.length > 0) {
+        await fetchDynamicModels(newKey);
+      } else {
+        setDynamicModels([]);
+        persistAvailableModels([]);
+      }
+    }
+
     setSavedKeys((prev) => new Set([...prev, provider]));
     setTimeout(() => {
       setSavedKeys((prev) => {
@@ -1018,7 +1105,11 @@ export default function AgentsPage() {
                           <input
                             type={isVisible ? "text" : "password"}
                             className={styles.keyInput}
-                            placeholder={`sk-... (${keyEntry.name} API key)`}
+                            placeholder={
+                              keyEntry.provider === "general"
+                                ? "Paste any API key — sk-evomap-..., sk-or-..., sk-..., AIza..."
+                                : `sk-... (${keyEntry.name} API key)`
+                            }
                             value={draft}
                             onChange={(e) =>
                               setEditingKey((prev) => ({ ...prev, [keyEntry.provider]: e.target.value }))
@@ -1066,15 +1157,30 @@ export default function AgentsPage() {
                               ? "https://platform.openai.com/api-keys"
                               : keyEntry.provider === "anthropic"
                               ? "https://console.anthropic.com/keys"
-                              : "https://aistudio.google.com/app/apikey"
+                              : keyEntry.provider === "google"
+                              ? "https://aistudio.google.com/app/apikey"
+                              : "https://openrouter.ai/keys"
                           }
                           className={styles.keySecAction}
                           target="_blank"
                           rel="noopener noreferrer"
                         >
-                          <ExternalLink size={12} /> Get key
+                          <ExternalLink size={12} />
+                          {keyEntry.provider === "general" ? "Get a key" : "Get key"}
                         </a>
                       </div>
+
+                      {/* Models detected feedback — only for general key */}
+                      {keyEntry.provider === "general" && dynamicModels.length > 0 && (
+                        <p style={{ margin: "8px 0 0", fontSize: 12, color: "#10b981" }}>
+                          ✓ {dynamicModels.length} models detected — available in all agent dropdowns
+                        </p>
+                      )}
+                      {keyEntry.provider === "general" && keyEntry.status === "connected" && dynamicModels.length === 0 && (
+                        <p style={{ margin: "8px 0 0", fontSize: 12, color: "#f59e0b" }}>
+                          ⚠ No models detected — key may be invalid or provider unreachable
+                        </p>
+                      )}
                     </motion.div>
                   )}
                 </AnimatePresence>

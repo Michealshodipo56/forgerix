@@ -7,9 +7,9 @@ import {
   subscriptionPlans,
   userSubscriptions,
   userPaymentMethods,
-  userUsage,
-  users
+  userUsage
 } from "../../db/schema";
+import { getUserIdentity } from "../user";
 
 import type {
   SubscriptionPlan,
@@ -167,11 +167,7 @@ export class BillingService {
     }
 
     // Get or create Stripe customer
-    const [user] = await db
-      .select()
-      .from(users)
-      .where(eq(users.id, userId))
-      .limit(1);
+    const user = await getUserIdentity(userId);
 
     if (!user) {
       throw new Error("User not found");
@@ -186,8 +182,8 @@ export class BillingService {
     } else {
       // Create Stripe customer
       const customer = await this.stripe.customers.create({
-        email: user.email,
-        name: user.name,
+        email: user.email ?? undefined,
+        name: user.name ?? undefined,
         metadata: {
           userId,
         },

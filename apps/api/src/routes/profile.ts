@@ -1,7 +1,5 @@
 import fs from "fs/promises";
 
-import { compare } from "bcrypt";
-import { eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 
@@ -16,12 +14,9 @@ import {
 const updateProfileSchema = z.object({
   name: z.string().min(2).max(128).optional(),
   email: z.string().email().optional(),
+  title: z.string().max(128).optional(),
 });
 
-const changePasswordSchema = z.object({
-  currentPassword: z.string().min(1),
-  newPassword: z.string().min(8),
-});
 
 async function requireAuth(request: FastifyRequest): Promise<string> {
   await request.jwtVerify();
@@ -86,18 +81,17 @@ export default async function profileRoutes(server: FastifyInstance) {
   });
 
   await server.post("/auth/change-password", async (request, reply) => {
+    // Credentials are owned by Neon Auth; changing a password must go through the
+    // Neon Auth client on the web (authClient), not this API.
     try {
-      const userId = await requireAuth(request);
-      const { currentPassword, newPassword } = changePasswordSchema.parse(
-        request.body,
-      );
-      await profileService.changePassword(userId, currentPassword, newPassword);
-      return reply.send({ success: true });
-    } catch (error) {
-      const message =
-        error instanceof Error ? error.message : "Failed to change password";
-      return reply.status(400).send({ error: message });
+      await requireAuth(request);
+    } catch {
+      return reply.status(401).send({ error: "Unauthorized" });
     }
+    return reply.status(400).send({
+      error:
+        "Password changes are managed by your account provider. Update your password from account settings.",
+    });
   });
 
   await server.post("/auth/avatar", async (request, reply) => {

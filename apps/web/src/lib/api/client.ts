@@ -24,11 +24,32 @@ export function clearAuthToken(): void {
   localStorage.removeItem("authToken");
 }
 
+/**
+ * The API verifies Neon Auth access tokens (EdDSA/JWKS). The bearer we send must
+ * therefore be the current Neon Auth access token. We dynamically import the
+ * client-only auth module so this file stays importable from any context, and
+ * fall back to a legacy localStorage token if Neon Auth is unavailable.
+ */
+async function getNeonAccessToken(): Promise<string | null> {
+  if (typeof window === "undefined") return null;
+  try {
+    const { authClient } = await import("../auth/client");
+    const result = await authClient.getAccessToken();
+    return result?.accessToken ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export async function getBearerToken(): Promise<string | null> {
+  return (await getNeonAccessToken()) ?? getAuthToken();
+}
+
 export async function apiCall<T>(
   endpoint: string,
   options: RequestInit = {},
 ): Promise<T> {
-  const token = getAuthToken();
+  const token = await getBearerToken();
 
   let response: Response;
   try {

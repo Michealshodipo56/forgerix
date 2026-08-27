@@ -117,13 +117,43 @@ export default function ProjectDetailPage() {
     if (!project) return;
 
     try {
-      // Read the model the user selected for the Business Analysis agent
+      // Read the model and toggles from localStorage
       let aiModel: string | undefined;
       let aiProvider: string | undefined;
+      const enabledAgents: string[] = [];
+      const agentModels: Record<string, string> = {};
+
+      const frontendToBackendMap: Record<string, string> = {
+        "biz-analysis": "business_analysis",
+        "prd": "prd",
+        "sys-arch": "architecture",
+        "db-design": "database",
+        "frontend-bp": "frontend",
+        "backend-bp": "backend",
+        "api-spec": "api",
+        "security": "security",
+        "scalability": "scalability", // Might map to something else, but we send it forward
+        "testing": "testing",
+        "devops": "devops"
+      };
+
       try {
         const raw = localStorage.getItem("promptforge_agent_configs");
         if (raw) {
-          const configs = JSON.parse(raw) as { id: string; model: string; provider?: string }[];
+          const configs = JSON.parse(raw) as { id: string; model: string; provider?: string; active?: boolean }[];
+          
+          for (const conf of configs) {
+            const backendType = frontendToBackendMap[conf.id];
+            if (backendType) {
+              if (conf.active ?? true) {
+                enabledAgents.push(backendType);
+              }
+              if (conf.model) {
+                agentModels[backendType] = conf.model;
+              }
+            }
+          }
+
           const bizConfig = configs.find((c) => c.id === "biz-analysis");
           if (bizConfig?.model) {
             aiModel = bizConfig.model;
@@ -137,6 +167,8 @@ export default function ProjectDetailPage() {
       const { jobId } = await projectsAPI.startGeneration(project.id, {
         aiProvider: aiProvider || "evomap",
         aiModel,
+        enabledAgents,
+        agentModels,
       });
       setGenerationStatus({
         jobId,

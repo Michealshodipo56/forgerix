@@ -27,17 +27,26 @@ interface OpenRouterRequestBody {
   response_format?: { type: "json_object" };
 }
 
+function resolveBaseUrl(apiKey: string): string {
+  if (apiKey.startsWith("sk-evomap-")) {
+    return process.env.EVOMAP_BASE_URL || "https://api.evomap.ai/v1";
+  }
+  return process.env.OPENROUTER_BASE_URL || "https://openrouter.ai/api/v1";
+}
+
 export class OpenRouterProvider implements AIProvider {
   readonly name = "openrouter";
   private apiKey: string;
-  private defaultModel = "meta-llama/llama-3-70b-instruct";
+  private baseUrl: string;
+  private defaultModel = "Gemini 3.1 Pro";
 
   constructor(apiKey?: string) {
-    const key = apiKey || process.env.OPENROUTER_API_KEY;
+    const key = apiKey || process.env.OPENROUTER_API_KEY || process.env.GENERAL_API_KEY;
     if (!key) {
-      throw new Error("OpenRouter API key is missing. Please set OPENROUTER_API_KEY environment variable.");
+      throw new Error("API key is missing. Please set OPENROUTER_API_KEY or GENERAL_API_KEY in your environment variables.");
     }
     this.apiKey = key;
+    this.baseUrl = resolveBaseUrl(key);
   }
 
   async generate(messages: AIMessage[], options?: AIGenerateOptions): Promise<AIGenerateResponse> {
@@ -54,7 +63,7 @@ export class OpenRouterProvider implements AIProvider {
     }
 
     try {
-      const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+      const response = await fetch(`${this.baseUrl}/chat/completions`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -78,12 +87,12 @@ export class OpenRouterProvider implements AIProvider {
 
         const status = response.status;
         if (status === 429) {
-          throw new Error(`OpenRouter API Rate Limit Exceeded: ${errorMsg}`);
+          throw new Error(`API Rate Limit Exceeded: ${errorMsg}`);
         }
         if (status === 401) {
-          throw new Error(`OpenRouter API Unauthorized / Invalid Key: ${errorMsg}`);
+          throw new Error(`API Unauthorized / Invalid Key: ${errorMsg}`);
         }
-        throw new Error(`OpenRouter API error (HTTP ${status}): ${errorMsg}`);
+        throw new Error(`API error (HTTP ${status}): ${errorMsg}`);
       }
 
       const data = (await response.json()) as OpenRouterResponse;
@@ -98,11 +107,37 @@ export class OpenRouterProvider implements AIProvider {
 
       return { content, usage };
     } catch (e: unknown) {
-      if (e instanceof Error && e.message.includes("OpenRouter API")) {
+      if (e instanceof Error && (e.message.includes("API Rate") || e.message.includes("API Unauthorized") || e.message.includes("API error"))) {
         throw e;
       }
       const errorMsg = e instanceof Error ? e.message : String(e);
-      throw new Error(`OpenRouter request failed: ${errorMsg}`);
+      throw new Error(`Request failed: ${errorMsg}`);
+    }
+  }
+
+  /**
+   * List models available for this API key
+   */
+  async listModels(): Promise<{ id: string; name: string }[]> {
+    try {
+      const response = await fetch(`${this.baseUrl}/models`, {
+        headers: {
+          Authorization: `Bearer ${this.apiKey}`,
+          "Content-Type": "application/json",
+        },
+      });
+
+      if (!response.ok) {
+        return [];
+      }
+
+      const data = await response.json() as { data?: { id: string; name?: string }[] };
+      return (data.data || []).map((m) => ({
+        id: m.id,
+        name: m.name || m.id,
+      }));
+    } catch {
+      return [];
     }
   }
 }

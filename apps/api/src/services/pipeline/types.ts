@@ -38,6 +38,10 @@ export interface ProjectContext {
   aiProvider: string;
   aiModel?: string;
   generationOptions?: Record<string, any>;
+  /** Which agents to run — if empty/undefined, ALL agents run */
+  enabledAgents?: AgentType[];
+  /** Per-agent model overrides: { business_analysis: "Claude Opus 4.8", ... } */
+  agentModels?: Partial<Record<AgentType, string>>;
   documents: Record<AgentType, any>;
   metadata: Record<string, any>;
 }

@@ -1,5 +1,10 @@
 export { profileService, type UserProfile } from "./profile-service";
 export {
+  getUserIdentity,
+  ensureUserProfile,
+  type UserIdentity,
+} from "./identity-service";
+export {
   createSession,
   touchSession,
   updateSessionRefreshToken,

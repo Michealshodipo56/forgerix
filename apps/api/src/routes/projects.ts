@@ -53,9 +53,13 @@ const addFactSchema = z.object({
 });
 
 const generateSchema = z.object({
-  aiProvider: z.string().optional().default("openai"),
+  aiProvider: z.string().optional().default("evomap"),
   aiModel: z.string().optional(),
   generationOptions: z.record(z.any()).optional(),
+  /** List of backend agent IDs to run (e.g. 'business_analysis'). Empty = all run. */
+  enabledAgents: z.array(z.string()).optional(),
+  /** Per-agent model overrides keyed by backend agent type. */
+  agentModels: z.record(z.string()).optional(),
 });
 
 async function getOwnedProject(id: string, userId: string) {
@@ -347,12 +351,14 @@ export default async function projectRoutes(server: FastifyInstance) {
         userId: user.sub,
         projectName: project.title,
         projectDescription: project.description,
-        techPreferences: (project.techPreferences as Record<string, any>) || {},
+        techPreferences: (project.techPreferences as Record<string, unknown>) || {},
         memory,
         scaleTarget: project.scaleTarget || "medium",
         aiProvider: body.aiProvider,
         aiModel: body.aiModel,
         generationOptions: body.generationOptions,
+        enabledAgents: body.enabledAgents as import("../services/pipeline/types").AgentType[] | undefined,
+        agentModels: body.agentModels as Partial<Record<import("../services/pipeline/types").AgentType, string>> | undefined,
       });
 
       await db

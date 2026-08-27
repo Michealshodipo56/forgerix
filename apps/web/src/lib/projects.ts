@@ -49,7 +49,8 @@ export interface ProjectDocument {
   updatedAt: string;
 }
 
-import { getApiBaseUrl } from "@/lib/api/base-url";
+import { getApiBaseUrl } from "./api/base-url";
+import { getBearerToken } from "./api/client";
 
 // API base URL
 const API_BASE_URL = getApiBaseUrl();
@@ -100,8 +101,8 @@ const cache = new SimpleCache();
 
 class ProjectsAPI {
   private async request<T = unknown>(endpoint: string, options: RequestInit = {}): Promise<T> {
-    const token = localStorage.getItem("auth_token");
-    
+    const token = await getBearerToken();
+
     const response = await fetch(`${API_BASE_URL}${endpoint}`, {
       ...options,
       headers: {
@@ -178,7 +179,15 @@ class ProjectsAPI {
     return result;
   }
 
-  async startGeneration(id: string, options?: { aiProvider?: string; aiModel?: string }): Promise<{ jobId: string }> {
+  async startGeneration(
+    id: string,
+    options?: {
+      aiProvider?: string;
+      aiModel?: string;
+      enabledAgents?: string[];
+      agentModels?: Record<string, string>;
+    }
+  ): Promise<{ jobId: string }> {
     return this.request<{ jobId: string }>(`/projects/${id}/generate`, {
       method: "POST",
       body: JSON.stringify(options || {}),

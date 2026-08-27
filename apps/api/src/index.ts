@@ -1,11 +1,11 @@
 import cookie from "@fastify/cookie";
 import cors from "@fastify/cors";
-import jwt from "@fastify/jwt";
 import multipart from "@fastify/multipart";
 import { config } from "dotenv";
 import Fastify from "fastify";
 
 import { db } from "./db";
+import { registerNeonAuth } from "./lib/auth/neon-auth";
 import { initSentry, captureApiError } from "./lib/sentry";
 import { auditLogger } from "./middleware/audit-log";
 import { globalRateLimit, authRateLimit } from "./middleware/rate-limit";
@@ -16,9 +16,9 @@ import documentRoutes from "./routes/documents";
 import exportRoutes from "./routes/export";
 import generationRoutes from "./routes/generation";
 import healthRoutes from "./routes/health";
-import oauthRoutes from "./routes/oauth";
 import profileRoutes from "./routes/profile";
 import projectRoutes from "./routes/projects";
+import modelsRoutes from "./routes/models";
 import settingsRoutes from "./routes/settings";
 import shareRoutes from "./routes/share";
 
@@ -85,9 +85,9 @@ const start = async () => {
       credentials: true,
     });
 
-    await server.register(jwt, {
-      secret: process.env.JWT_SECRET || "super-secret-key-change-in-production",
-    });
+    // Neon Auth verifies bearer access tokens (JWKS/EdDSA) and decorates
+    // request.user / request.jwtVerify(). The web app owns the auth lifecycle.
+    registerNeonAuth(server);
 
     await server.register(cookie, {
       secret: process.env.COOKIE_SECRET || "super-secret-cookie-key",
@@ -104,7 +104,6 @@ const start = async () => {
 
     // Register routes
     await server.register(authRoutes, { prefix: "/api/v1" });
-    await server.register(oauthRoutes, { prefix: "/api/v1" });
     await server.register(profileRoutes, { prefix: "/api/v1" });
     await server.register(projectRoutes, { prefix: "/api/v1" });
     await server.register(generationRoutes, { prefix: "/api/v1" });
@@ -113,6 +112,7 @@ const start = async () => {
     await server.register(shareRoutes, { prefix: "/api/v1" });
     await server.register(settingsRoutes, { prefix: "/api/v1" });
     await server.register(billingRoutes, { prefix: "/api/v1" });
+    await server.register(modelsRoutes, { prefix: "/api/v1" });
     await server.register(healthRoutes);
 
     const port = parseInt(process.env.PORT || "3001", 10);

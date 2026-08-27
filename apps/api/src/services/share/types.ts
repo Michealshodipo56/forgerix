@@ -25,8 +25,8 @@ export interface ShareAccessInfo {
   projectDescription: string;
   access: "view" | "comment" | "edit";
   owner: {
-    name: string;
-    email: string;
+    name: string | null;
+    email: string | null;
   };
   isOwner: boolean;
   canEdit: boolean;

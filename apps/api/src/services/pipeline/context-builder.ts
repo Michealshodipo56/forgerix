@@ -11,12 +11,16 @@ export interface BuildContextInput {
   userId: string;
   projectName: string;
   projectDescription: string;
-  techPreferences?: Record<string, any>;
+  techPreferences?: Record<string, unknown>;
   memory?: ProjectMemory | null;
   scaleTarget?: string;
   aiProvider: string;
   aiModel?: string;
-  generationOptions?: Record<string, any>;
+  generationOptions?: Record<string, unknown>;
+  /** Agent IDs that are enabled — undefined means all */
+  enabledAgents?: AgentType[];
+  /** Per-agent model override map */
+  agentModels?: Partial<Record<AgentType, string>>;
 }
 
 /**
@@ -50,6 +54,8 @@ export class ContextBuilder {
       aiProvider: input.aiProvider,
       aiModel: input.aiModel,
       generationOptions: input.generationOptions || {},
+      enabledAgents: input.enabledAgents,
+      agentModels: input.agentModels,
       documents: {} as Record<AgentType, any>,
       metadata: {
         createdAt: new Date().toISOString(),
