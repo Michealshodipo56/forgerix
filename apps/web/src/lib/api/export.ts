@@ -33,12 +33,12 @@ export interface ExportResult {
 }
 
 import { getApiBaseUrl } from "./base-url";
-import { getAuthToken } from "./client";
+import { getBearerToken } from "./client";
 
 const API_BASE = getApiBaseUrl();
 
 async function apiCall(endpoint: string, options: RequestInit = {}) {
-  const token = getAuthToken();
+  const token = await getBearerToken();
   
   const response = await fetch(`${API_BASE}${endpoint}`, {
     ...options,
@@ -79,7 +79,7 @@ export const exportApi = {
    * Download exported file
    */
   async downloadExport(jobId: string): Promise<Blob> {
-    const token = getAuthToken();
+    const token = await getBearerToken();
     
     const response = await fetch(`${API_BASE}/exports/${jobId}/download`, {
       headers: {

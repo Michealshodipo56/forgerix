@@ -33,6 +33,7 @@ import Link from "next/link";
 import React, { useState, useRef, useEffect } from "react";
 
 import { useProjects, ProjectLimitError, type UserProject } from "@/context/ProjectsContext";
+import { DocumentViewer } from "@/components/documents/DocumentViewer";
 
 import styles from "./page.module.css";
 
@@ -901,7 +902,22 @@ export default function NewProjectPage() {
       {/* ── Document Viewer Modal ── */}
       <AnimatePresence>
         {selectedDoc && (
-          <DocModal doc={selectedDoc} onClose={() => setSelectedDoc(null)} />
+          <DocumentViewer
+            document={{
+              id: selectedDoc.id,
+              projectId: createdProject?.id || "preview",
+              documentType: selectedDoc.id,
+              title: selectedDoc.title,
+              content: selectedDoc.content,
+              version: 1,
+              isActive: true,
+              createdAt: new Date().toISOString(),
+              updatedAt: new Date().toISOString(),
+            }}
+            isOpen={!!selectedDoc}
+            onClose={() => setSelectedDoc(null)}
+            readOnly
+          />
         )}
       </AnimatePresence>
     </div>
