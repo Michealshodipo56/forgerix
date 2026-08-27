@@ -12,7 +12,7 @@ import {
   Globe,
   ExternalLink,
   FileText,
-  Map,
+  Map as MapIcon,
   BookOpen,
   Code2,
   Users,
@@ -47,6 +47,7 @@ interface ProjectDocument {
   status: DocStatus;
   content: string;
   color: string;
+  aiModel?: string;
 }
 
 interface Domain {
@@ -57,11 +58,13 @@ interface Domain {
 }
 
 // ── Dynamic Documents Generator ────────────────────────────────────────────────
-function generateBusinessAnalysisContent(idea: string): string {
+function generateBusinessAnalysisContent(idea: string, modelName: string): string {
   const cleanIdea = idea.trim();
   const title = cleanIdea.split(" ").slice(0, 4).join(" ");
   return `# Business Analysis Document
 ## ${title}
+
+> **Agent Execution Model:** \`${modelName}\`
 
 ## 1. Executive Summary
 This document provides a comprehensive business analysis for ${cleanIdea}. The product addresses a critical gap in the market by automating complex workflows and empowering users with intelligent, strategic capabilities. Our primary recommendation is to deploy a targeted MVP to validate core user engagement and retention before scaling infrastructure.
@@ -132,20 +135,30 @@ The market demand for AI-driven planning and automated productivity platforms is
 function generateDocuments(idea: string): ProjectDocument[] {
   const name = idea.split(" ").slice(0, 3).join("").replace(/[^a-zA-Z]/g, "");
 
-  // Read enabled agents from localStorage
+  // Read enabled agents and per-agent assigned models from localStorage
   let activeAgentIds: Set<string> | null = null;
+  const agentModelsMap = new Map<string, string>();
+
   try {
     const raw = typeof window !== "undefined" ? localStorage.getItem("promptforge_agent_configs") : null;
     if (raw) {
-      const configs = JSON.parse(raw) as { id: string; active?: boolean }[];
+      const configs = JSON.parse(raw) as { id: string; active?: boolean; model?: string }[];
       const activeList = configs.filter((c) => c.active !== false).map((c) => c.id);
       if (activeList.length > 0) {
         activeAgentIds = new Set(activeList);
       }
+      for (const c of configs) {
+        if (c.model) {
+          agentModelsMap.set(c.id, c.model);
+        }
+      }
     }
   } catch {
-    // fallback to all
+    // fallback
   }
+
+  const getModelForAgent = (agentId: string) =>
+    agentModelsMap.get(agentId) || "meta-llama/llama-3.3-70b-instruct";
 
   const allPossibleDocs: { agentId: string; doc: ProjectDocument }[] = [
     {
@@ -153,10 +166,11 @@ function generateDocuments(idea: string): ProjectDocument[] {
       doc: {
         id: "biz-analysis",
         title: "Business Analysis Document",
-        icon: <Map size={16} />,
+        icon: <MapIcon size={16} />,
         status: "ready",
         color: "#059669",
-        content: generateBusinessAnalysisContent(idea),
+        aiModel: getModelForAgent("biz-analysis"),
+        content: generateBusinessAnalysisContent(idea, getModelForAgent("biz-analysis")),
       },
     },
     {
@@ -167,7 +181,8 @@ function generateDocuments(idea: string): ProjectDocument[] {
         icon: <FileText size={16} />,
         status: "ready",
         color: "#5b42f3",
-        content: `# Product Requirements Document\n## ${idea}\n\n### Overview\nThis PRD outlines the product vision, objectives, and detailed requirements for ${idea}.\n\n### Problem Statement\nUsers currently face challenges with existing solutions. This product will address these gaps through intelligent automation and intuitive UX.\n\n### Goals & Objectives\n- Deliver a seamless user experience with <2s page load times\n- Achieve 99.9% uptime SLA for production deployment\n- Support horizontal scaling to 100k+ concurrent users\n\n### User Stories\n1. As a user, I can sign up and onboard within 60 seconds\n2. As a user, I can access core features without friction\n3. As an admin, I can monitor system health via a dashboard\n\n### Success Metrics\n- Monthly Active Users (MAU) growth of 20% MoM\n- Net Promoter Score (NPS) > 50\n- Core feature adoption rate > 70%`,
+        aiModel: getModelForAgent("prd"),
+        content: `# Product Requirements Document\n## ${idea}\n\n> **Agent Execution Model:** \`${getModelForAgent("prd")}\` \n\n### Overview\nThis PRD outlines the product vision, objectives, and detailed requirements for ${idea}.\n\n### Problem Statement\nUsers currently face challenges with existing solutions. This product will address these gaps through intelligent automation and intuitive UX.\n\n### Goals & Objectives\n- Deliver a seamless user experience with <2s page load times\n- Achieve 99.9% uptime SLA for production deployment\n- Support horizontal scaling to 100k+ concurrent users\n\n### User Stories\n1. As a user, I can sign up and onboard within 60 seconds\n2. As a user, I can access core features without friction\n3. As an admin, I can monitor system health via a dashboard\n\n### Success Metrics\n- Monthly Active Users (MAU) growth of 20% MoM\n- Net Promoter Score (NPS) > 50\n- Core feature adoption rate > 70%`,
       },
     },
     {
@@ -178,7 +193,8 @@ function generateDocuments(idea: string): ProjectDocument[] {
         icon: <Layers size={16} />,
         status: "ready",
         color: "#0891b2",
-        content: `# Architecture Blueprint\n## ${idea}\n\n### System Overview\nThis document describes the high-level architecture for ${idea}, including infrastructure, services, and data flows.\n\n### Architecture Pattern\n- **Style**: Microservices + Event-driven\n- **Deployment**: Kubernetes on AWS EKS\n- **API Gateway**: Kong / AWS API Gateway\n\n### Core Services\n\`\`\`\n┌─────────────────────────────────────────┐\n│            API Gateway (Kong)           │\n└──────┬──────────┬───────────┬───────────┘\n       │          │           │\n  Auth Svc   Core Svc    Notif Svc\n       │          │           │\n  PostgreSQL  MongoDB    Redis + SQS\n\`\`\`\n\n### Data Flow\n1. Client → API Gateway → Load Balancer\n2. Auth Service validates JWT tokens\n3. Core Service processes business logic\n4. Events published to message queue\n5. Notification service consumes events`,
+        aiModel: getModelForAgent("sys-arch"),
+        content: `# Architecture Blueprint\n## ${idea}\n\n> **Agent Execution Model:** \`${getModelForAgent("sys-arch")}\` \n\n### System Overview\nThis document describes the high-level architecture for ${idea}, including infrastructure, services, and data flows.`,
       },
     },
     {
@@ -189,7 +205,8 @@ function generateDocuments(idea: string): ProjectDocument[] {
         icon: <Layers size={16} />,
         status: "ready",
         color: "#4f46e5",
-        content: `# Database Schema Blueprint\n## ${idea}\n\n### Database Engine\nPostgreSQL 16 with Row-Level Security (RLS)\n\n### ERD / Table Schema\n\`\`\`sql\nCREATE TABLE users (\n  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),\n  email VARCHAR(255) UNIQUE NOT NULL,\n  created_at TIMESTAMPTZ DEFAULT NOW()\n);\n\nCREATE TABLE projects (\n  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),\n  user_id UUID REFERENCES users(id) ON DELETE CASCADE,\n  name VARCHAR(255) NOT NULL,\n  description TEXT,\n  created_at TIMESTAMPTZ DEFAULT NOW()\n);\n\`\`\``,
+        aiModel: getModelForAgent("db-design"),
+        content: `# Database Schema Blueprint\n## ${idea}\n\n> **Agent Execution Model:** \`${getModelForAgent("db-design")}\` \n\n### Database Engine\nPostgreSQL 16 with Row-Level Security (RLS)`,
       },
     },
     {
@@ -200,7 +217,8 @@ function generateDocuments(idea: string): ProjectDocument[] {
         icon: <Code2 size={16} />,
         status: "ready",
         color: "#d97706",
-        content: `# API Schema\n## ${idea} — REST API v1\n\n### Base URL\n\`https://api.${name.toLowerCase()}.com/v1\`\n\n### Authentication\nBearer token via JWT (15min expiry + refresh token)\n\n### Endpoints\n\n\`\`\`yaml\nPOST   /auth/register      # Create account\nPOST   /auth/login         # Get tokens\nGET    /projects           # List projects\nPOST   /projects           # Create project\nGET    /projects/:id       # Get project\n\`\`\``,
+        aiModel: getModelForAgent("api-spec"),
+        content: `# API Schema\n## ${idea} — REST API v1\n\n> **Agent Execution Model:** \`${getModelForAgent("api-spec")}\` \n\n### Base URL\n\`https://api.${name.toLowerCase()}.com/v1\``,
       },
     },
     {
@@ -211,7 +229,8 @@ function generateDocuments(idea: string): ProjectDocument[] {
         icon: <Users size={16} />,
         status: "ready",
         color: "#7c3aed",
-        content: `# UX Research Report\n## ${idea}\n\n### Executive Summary\nUser research conducted across target users reveals key pain points and opportunities for ${idea}.\n\n### Recommendations\n- Limit onboarding to 2 steps max\n- Implement global search as hero feature\n- Progressive disclosure for advanced features`,
+        aiModel: getModelForAgent("frontend-bp"),
+        content: `# UX Research Report\n## ${idea}\n\n> **Agent Execution Model:** \`${getModelForAgent("frontend-bp")}\``,
       },
     },
     {
@@ -222,7 +241,8 @@ function generateDocuments(idea: string): ProjectDocument[] {
         icon: <Shield size={16} />,
         status: "ready",
         color: "#dc2626",
-        content: `# Security Specification\n## ${idea}\n\n### Security Model\nZero-trust architecture with defense in depth strategy.\n\n### Compliance\n- AES-256 encryption at rest\n- TLS 1.3 enforced for all traffic`,
+        aiModel: getModelForAgent("security"),
+        content: `# Security Specification\n## ${idea}\n\n> **Agent Execution Model:** \`${getModelForAgent("security")}\``,
       },
     },
     {
@@ -233,7 +253,8 @@ function generateDocuments(idea: string): ProjectDocument[] {
         icon: <BarChart3 size={16} />,
         status: "ready",
         color: "#0284c7",
-        content: `# Analytics Strategy\n## ${idea}\n\n### Tracking Philosophy\nPrivacy-first analytics with explicit consent and anonymized data.\n\n### Key Metrics\n- Activation Rate (% completing core action within 24h)\n- D30 Retention`,
+        aiModel: getModelForAgent("backend-bp"),
+        content: `# Analytics Strategy\n## ${idea}\n\n> **Agent Execution Model:** \`${getModelForAgent("backend-bp")}\``,
       },
     },
     {
@@ -244,7 +265,8 @@ function generateDocuments(idea: string): ProjectDocument[] {
         icon: <GitBranch size={16} />,
         status: "ready",
         color: "#e11d48",
-        content: `# DevOps & CI/CD Blueprint\n## ${idea}\n\n### Pipeline Overview\nGitHub Actions → Docker Build → Cloud Deploy`,
+        aiModel: getModelForAgent("devops"),
+        content: `# DevOps & CI/CD Blueprint\n## ${idea}\n\n> **Agent Execution Model:** \`${getModelForAgent("devops")}\``,
       },
     },
   ];
@@ -257,7 +279,6 @@ function generateDocuments(idea: string): ProjectDocument[] {
     .filter((item) => activeAgentIds!.has(item.agentId))
     .map((item) => item.doc);
 
-  // Fallback: if user disabled everything, return at least the business analysis or first active
   return filtered.length > 0 ? filtered : [allPossibleDocs[0].doc];
 }
 
@@ -404,15 +425,26 @@ function DocCard({
         >
           {doc.icon}
         </div>
-        <div
-          className={`${styles.docStatusBadge} ${doc.status === "generating" ? styles.docStatusGen : ""}`}
-        >
-          {doc.status === "generating" ? (
-            <Loader2 size={10} className={styles.spin} />
-          ) : (
-            <Check size={10} />
+        <div className={styles.docBadgeContainer}>
+          {doc.aiModel && (
+            <span
+              className={styles.modelBadge}
+              title={`Generated using model: ${doc.aiModel}`}
+            >
+              <Cpu size={10} />
+              {doc.aiModel.split("/").pop() || doc.aiModel}
+            </span>
           )}
-          <span>{doc.status === "generating" ? "Generating" : "Ready"}</span>
+          <div
+            className={`${styles.docStatusBadge} ${doc.status === "generating" ? styles.docStatusGen : ""}`}
+          >
+            {doc.status === "generating" ? (
+              <Loader2 size={10} className={styles.spin} />
+            ) : (
+              <Check size={10} />
+            )}
+            <span>{doc.status === "generating" ? "Generating" : "Ready"}</span>
+          </div>
         </div>
       </div>
       <h3 className={styles.docCardTitle}>{doc.title}</h3>
