@@ -44,7 +44,7 @@ export const spaceMono = localFont({
   display: "swap",
   preload: true,
   fallback: ["ui-monospace", "SFMono-Regular", "Menlo", "monospace"],
-  adjustFontFallback: "Courier New",
+  adjustFontFallback: false,
 });
 
 export const outfit = Outfit({
