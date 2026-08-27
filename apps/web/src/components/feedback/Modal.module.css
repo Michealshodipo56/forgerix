@@ -17,8 +17,8 @@
   box-shadow: var(--shadow-xl);
   border: 1px solid var(--border-subtle);
   width: 100%;
-  max-width: var(--layout-modal-md);
-  max-height: 90vh;
+  max-width: min(900px, 95vw);
+  max-height: 92vh;
   overflow-y: auto;
   z-index: var(--z-modal);
   position: relative;
@@ -37,7 +37,7 @@
   color: var(--text-muted);
 }
 .body {
-  padding: var(--spacing-5);
+  padding: 0;
 }
 .footer {
   padding: var(--spacing-5);

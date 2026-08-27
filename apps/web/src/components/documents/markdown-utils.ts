@@ -127,7 +127,16 @@ export function renderMarkdown(
       continue;
     }
 
-    const bulletMatch = line.match(/^\*\s+(.+)$/);
+    const blockquoteMatch = line.match(/^>\s+(.+)$/);
+    if (blockquoteMatch) {
+      closeList();
+      let formatted = applyInlineFormatting(blockquoteMatch[1]);
+      if (searchQuery) formatted = highlightSearch(formatted, searchQuery);
+      htmlParts.push(`<blockquote>${formatted}</blockquote>`);
+      continue;
+    }
+
+    const bulletMatch = line.match(/^[*-]\s+(.+)$/);
     if (bulletMatch) {
       if (!listOpen) {
         htmlParts.push("<ul>");

@@ -266,54 +266,72 @@ export function DocumentViewer({
       className={`${styles.modal} ${isFullscreen ? styles.fullscreen : ""}`}
     >
       <div className={styles.container}>
-        <div className={styles.header}>
-          <div className={styles.headerLeft}>
-            <div className={styles.titleSection}>
-              <h2 className={styles.title}>{displayedDoc.title}</h2>
-              <div className={styles.metadata}>
-                <Badge
-                  variant="default"
-                  className={styles.typeBadge}
-                  style={{
-                    backgroundColor: `var(--color-${getDocumentTypeColor(displayedDoc.documentType)}-100)`,
-                    color: `var(--color-${getDocumentTypeColor(displayedDoc.documentType)}-700)`,
-                  }}
-                >
-                  <FileText size={12} />
-                  {displayedDoc.documentType
-                    .replace(/_/g, " ")
-                    .replace(/\b\w/g, (l) => l.toUpperCase())}
+        {/* Top Header Bar */}
+        <div className={styles.headerTop}>
+          <div className={styles.titleSection}>
+            <h2 className={styles.title}>{displayedDoc.title}</h2>
+            <div className={styles.metadata}>
+              <Badge
+                variant="default"
+                className={styles.typeBadge}
+                style={{
+                  backgroundColor: `var(--color-${getDocumentTypeColor(displayedDoc.documentType)}-100)`,
+                  color: `var(--color-${getDocumentTypeColor(displayedDoc.documentType)}-700)`,
+                }}
+              >
+                <FileText size={12} />
+                {(displayedDoc.documentType || "Document")
+                  .replace(/_/g, " ")
+                  .replace(/\b\w/g, (l) => l.toUpperCase())}
+              </Badge>
+              <span className={styles.version}>v{displayedDoc.version || 1}</span>
+              {displayedDoc.isActive !== false ? (
+                <Badge variant="success" className={styles.activeBadge}>
+                  Active
                 </Badge>
-                <span className={styles.version}>v{displayedDoc.version}</span>
-                {displayedDoc.isActive ? (
-                  <Badge variant="success" className={styles.activeBadge}>
-                    Active
-                  </Badge>
-                ) : (
-                  <Badge variant="default" className={styles.inactiveBadge}>
-                    Historical Version
-                  </Badge>
-                )}
+              ) : (
+                <Badge variant="default" className={styles.inactiveBadge}>
+                  Historical Version
+                </Badge>
+              )}
+              {displayedDoc.updatedAt && (
                 <span className={styles.date}>
                   Updated {formatDate(displayedDoc.updatedAt)}
                 </span>
-              </div>
+              )}
             </div>
           </div>
 
-          <div className={styles.headerActions}>
-            {!isEditing && (
-              <DocumentSearch
-                query={searchQuery}
-                matchCount={matchCount}
-                currentMatch={matchCount === 0 ? 0 : currentMatchIndex + 1}
-                onQueryChange={setSearchQuery}
-                onNext={handleSearchNext}
-                onPrevious={handleSearchPrevious}
-                onClear={() => setSearchQuery("")}
-              />
-            )}
+          <div className={styles.headerTopRight}>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setIsFullscreen(!isFullscreen)}
+              title={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
+            >
+              {isFullscreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+            </Button>
+            <Button variant="ghost" size="sm" onClick={onClose} title="Close">
+              <X size={18} />
+            </Button>
+          </div>
+        </div>
 
+        {/* Toolbar Bar */}
+        <div className={styles.headerToolbar}>
+          {!isEditing && (
+            <DocumentSearch
+              query={searchQuery}
+              matchCount={matchCount}
+              currentMatch={matchCount === 0 ? 0 : currentMatchIndex + 1}
+              onQueryChange={setSearchQuery}
+              onNext={handleSearchNext}
+              onPrevious={handleSearchPrevious}
+              onClear={() => setSearchQuery("")}
+            />
+          )}
+
+          <div className={styles.toolbarActions}>
             <div className={styles.viewControls}>
               <Button
                 variant={viewMode === "preview" ? "primary" : "ghost"}
@@ -321,7 +339,7 @@ export function DocumentViewer({
                 onClick={() => setViewMode("preview")}
                 disabled={isEditing}
               >
-                <Eye size={16} />
+                <Eye size={14} />
                 Preview
               </Button>
               <Button
@@ -330,26 +348,18 @@ export function DocumentViewer({
                 onClick={() => setViewMode("raw")}
                 disabled={isEditing}
               >
-                <Code size={16} />
+                <Code size={14} />
                 Raw
               </Button>
             </div>
 
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setIsFullscreen(!isFullscreen)}
-            >
-              {isFullscreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
-            </Button>
-
             <Button variant="ghost" size="sm" onClick={handleCopyContent}>
-              <Copy size={16} />
+              <Copy size={14} />
               Copy
             </Button>
 
             <Button variant="ghost" size="sm" onClick={handleDownload}>
-              <Download size={16} />
+              <Download size={14} />
               Download
             </Button>
 
@@ -359,7 +369,7 @@ export function DocumentViewer({
               onClick={() => setShowHistory(!showHistory)}
               disabled={isEditing}
             >
-              <History size={16} />
+              <History size={14} />
               History
             </Button>
 
@@ -373,17 +383,17 @@ export function DocumentViewer({
                       onClick={handleCancel}
                       disabled={saving}
                     >
-                      <X size={16} />
+                      <X size={14} />
                       Cancel
                     </Button>
                     <Button size="sm" onClick={handleSave} disabled={saving}>
-                      <Save size={16} />
+                      <Save size={14} />
                       {saving ? "Saving..." : "Save"}
                     </Button>
                   </div>
                 ) : (
                   <Button size="sm" onClick={() => setIsEditing(true)}>
-                    <Edit3 size={16} />
+                    <Edit3 size={14} />
                     Edit
                   </Button>
                 )}
