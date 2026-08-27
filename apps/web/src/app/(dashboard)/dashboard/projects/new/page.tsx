@@ -55,75 +55,209 @@ interface Domain {
   tld: string;
 }
 
-// ── Mock Documents Generator ───────────────────────────────────────────────────
+// ── Dynamic Documents Generator ────────────────────────────────────────────────
+function generateBusinessAnalysisContent(idea: string): string {
+  const cleanIdea = idea.trim();
+  const title = cleanIdea.split(" ").slice(0, 4).join(" ");
+  return `# Business Analysis Document
+## ${title}
+
+## 1. Executive Summary
+This document provides a comprehensive business analysis for ${cleanIdea}. The product addresses a critical gap in the market by automating complex workflows and empowering users with intelligent, strategic capabilities. Our primary recommendation is to deploy a targeted MVP to validate core user engagement and retention before scaling infrastructure.
+
+## 2. Key Assumptions
+- **Target Audience Adoption:** Target users are seeking a streamlined, modern alternative to fragmented manual workflows.
+- **Willingness to Pay:** Users and organizations will pay for automated efficiency, time savings, and higher quality outputs.
+- **Technical Feasibility:** Modern cloud APIs and scalable database architectures can support low-latency generations and interactions.
+
+## 3. Problem Statement
+Users attempting to execute "${cleanIdea}" currently suffer from high cognitive overhead, manual coordination across multiple tools, and lack of standardized best practices. This leads to wasted time, inconsistent quality, and delayed execution.
+
+## 4. Target Audience
+- **Primary Users:** Founders, product managers, and developers building early-stage or enterprise software products.
+- **Secondary Users:** Consultants, agency teams, and business analysts seeking accelerated discovery and planning.
+- **User Context:** High-velocity environments where speed-to-market and strategic clarity directly impact success.
+
+## 5. Market Opportunity
+The market demand for AI-driven planning and automated productivity platforms is experiencing rapid expansion. Current market solutions are either too rigid or lack deep domain awareness, creating a strong market opportunity for specialized solutions built around ${cleanIdea}.
+
+## 6. Competitive Landscape
+- **Direct Alternatives:** Generic AI chat assistants (require manual prompting and lack structured multi-agent coordination).
+- **Indirect Alternatives:** Legacy consulting tools and manual template spreadsheets.
+- **Differentiation:** ${title} provides structured, pipeline-governed outputs specifically tailored to the domain with zero prompt engineering required by the end user.
+
+## 7. Value Proposition & Differentiation
+- **Speed to Execution:** Reduces planning time from weeks to minutes.
+- **Standardized Quality:** Enforces industry best-practice structures across all outputs.
+- **Integrated Workflow:** Ensures seamless handoffs between strategic planning and downstream implementation.
+
+## 8. Business Model
+- **Primary Model:** Value-based SaaS subscription with tiered usage limits.
+- **Secondary Model:** Usage-based credits for high-volume enterprise generations.
+- **Monetization Trigger:** Access to advanced model suites and collaborative team workspaces.
+
+## 9. MVP Scope & Validation Focus
+- **Must-Have for MVP:** Core generation engine for ${cleanIdea}, document export, and essential project settings.
+- **Defer Until Later:** Multi-user team permissions, custom domain integration, and automated third-party webhooks.
+- **Core Validation Question:** Do users regularly return to generate and export secondary phase blueprints for their projects?
+
+## 10. Risks & Challenges
+1. **Model Rate Limits & Latency:** High load may impact response times. *Mitigation:* Multi-provider fallback architecture.
+2. **User Retention:** Users might generate once and abandon. *Mitigation:* Introduce persistent memory, version history, and interactive iteration.
+3. **Data Security:** Enterprise users require strict data isolation. *Mitigation:* Zero-retention privacy policies and KMS encryption.
+
+## 11. Success Metrics
+- **Activation Rate:** > 65% of signups generating a full blueprint within 24 hours.
+- **D30 Retention:** > 30% monthly active user retention.
+- **Export Rate:** > 80% of generated documents downloaded or copied.
+
+## 12. Recommended Next Steps
+1. Conduct 10 structured interviews with target users to validate problem severity.
+2. Deploy the MVP targeting a single core persona segment.
+3. Establish key analytics events to monitor activation and drop-off points.
+
+---
+
+## Key Inputs for Downstream Planning
+* **Core Problem:** Manual, fragmented planning workflows causing execution delays.
+* **Primary User:** Founders and product builders executing on ${cleanIdea}.
+* **Core Value Proposition:** Automated, end-to-end strategic blueprint synthesis.
+* **Primary Business Model:** Tiered SaaS Subscription.
+* **MVP Focus:** Core blueprint generation and document export.
+* **Critical Assumptions:** Users prefer structured outputs over generic chat prompts.
+* **Critical Risks or Constraints:** AI provider latency and rate-limiting.`;
+}
+
 function generateDocuments(idea: string): ProjectDocument[] {
   const name = idea.split(" ").slice(0, 3).join("").replace(/[^a-zA-Z]/g, "");
-  return [
+
+  // Read enabled agents from localStorage
+  let activeAgentIds: Set<string> | null = null;
+  try {
+    const raw = typeof window !== "undefined" ? localStorage.getItem("promptforge_agent_configs") : null;
+    if (raw) {
+      const configs = JSON.parse(raw) as { id: string; active?: boolean }[];
+      const activeList = configs.filter((c) => c.active !== false).map((c) => c.id);
+      if (activeList.length > 0) {
+        activeAgentIds = new Set(activeList);
+      }
+    }
+  } catch {
+    // fallback to all
+  }
+
+  const allPossibleDocs: { agentId: string; doc: ProjectDocument }[] = [
     {
-      id: "prd",
-      title: "Product Requirements Document",
-      icon: <FileText size={16} />,
-      status: "ready",
-      color: "#5b42f3",
-      content: `# Product Requirements Document\n## ${idea}\n\n### Overview\nThis PRD outlines the product vision, objectives, and detailed requirements for ${idea}.\n\n### Problem Statement\nUsers currently face challenges with existing solutions. This product will address these gaps through intelligent automation and intuitive UX.\n\n### Goals & Objectives\n- Deliver a seamless user experience with <2s page load times\n- Achieve 99.9% uptime SLA for production deployment\n- Support horizontal scaling to 100k+ concurrent users\n\n### User Stories\n1. As a user, I can sign up and onboard within 60 seconds\n2. As a user, I can access core features without friction\n3. As an admin, I can monitor system health via a dashboard\n\n### Success Metrics\n- Monthly Active Users (MAU) growth of 20% MoM\n- Net Promoter Score (NPS) > 50\n- Core feature adoption rate > 70%`,
+      agentId: "biz-analysis",
+      doc: {
+        id: "biz-analysis",
+        title: "Business Analysis Document",
+        icon: <Map size={16} />,
+        status: "ready",
+        color: "#059669",
+        content: generateBusinessAnalysisContent(idea),
+      },
     },
     {
-      id: "arch",
-      title: "Architecture Blueprint",
-      icon: <Layers size={16} />,
-      status: "ready",
-      color: "#0891b2",
-      content: `# Architecture Blueprint\n## ${idea}\n\n### System Overview\nThis document describes the high-level architecture for ${idea}, including infrastructure, services, and data flows.\n\n### Architecture Pattern\n- **Style**: Microservices + Event-driven\n- **Deployment**: Kubernetes on AWS EKS\n- **API Gateway**: Kong / AWS API Gateway\n\n### Core Services\n\`\`\`\n┌─────────────────────────────────────────┐\n│            API Gateway (Kong)           │\n└──────┬──────────┬───────────┬───────────┘\n       │          │           │\n  Auth Svc   Core Svc    Notif Svc\n       │          │           │\n  PostgreSQL  MongoDB    Redis + SQS\n\`\`\`\n\n### Data Flow\n1. Client → API Gateway → Load Balancer\n2. Auth Service validates JWT tokens\n3. Core Service processes business logic\n4. Events published to message queue\n5. Notification service consumes events`,
+      agentId: "prd",
+      doc: {
+        id: "prd",
+        title: "Product Requirements Document",
+        icon: <FileText size={16} />,
+        status: "ready",
+        color: "#5b42f3",
+        content: `# Product Requirements Document\n## ${idea}\n\n### Overview\nThis PRD outlines the product vision, objectives, and detailed requirements for ${idea}.\n\n### Problem Statement\nUsers currently face challenges with existing solutions. This product will address these gaps through intelligent automation and intuitive UX.\n\n### Goals & Objectives\n- Deliver a seamless user experience with <2s page load times\n- Achieve 99.9% uptime SLA for production deployment\n- Support horizontal scaling to 100k+ concurrent users\n\n### User Stories\n1. As a user, I can sign up and onboard within 60 seconds\n2. As a user, I can access core features without friction\n3. As an admin, I can monitor system health via a dashboard\n\n### Success Metrics\n- Monthly Active Users (MAU) growth of 20% MoM\n- Net Promoter Score (NPS) > 50\n- Core feature adoption rate > 70%`,
+      },
     },
     {
-      id: "roadmap",
-      title: "Product Roadmap",
-      icon: <Map size={16} />,
-      status: "ready",
-      color: "#059669",
-      content: `# Product Roadmap\n## ${idea}\n\n### Phase 1 — Foundation (Weeks 1–6)\n- [ ] Core infrastructure setup\n- [ ] Authentication & authorization\n- [ ] Basic CRUD operations\n- [ ] CI/CD pipeline\n\n### Phase 2 — MVP (Weeks 7–14)\n- [ ] Feature set A implementation\n- [ ] Feature set B implementation\n- [ ] Beta testing with 50 users\n- [ ] Performance optimization\n\n### Phase 3 — Growth (Weeks 15–24)\n- [ ] Analytics integration\n- [ ] Payment processing\n- [ ] Mobile app (if applicable)\n- [ ] Marketing integrations\n\n### Phase 4 — Scale (Month 6+)\n- [ ] Enterprise features\n- [ ] Multi-region deployment\n- [ ] Advanced AI features\n- [ ] Partner API program`,
+      agentId: "sys-arch",
+      doc: {
+        id: "arch",
+        title: "Architecture Blueprint",
+        icon: <Layers size={16} />,
+        status: "ready",
+        color: "#0891b2",
+        content: `# Architecture Blueprint\n## ${idea}\n\n### System Overview\nThis document describes the high-level architecture for ${idea}, including infrastructure, services, and data flows.\n\n### Architecture Pattern\n- **Style**: Microservices + Event-driven\n- **Deployment**: Kubernetes on AWS EKS\n- **API Gateway**: Kong / AWS API Gateway\n\n### Core Services\n\`\`\`\n┌─────────────────────────────────────────┐\n│            API Gateway (Kong)           │\n└──────┬──────────┬───────────┬───────────┘\n       │          │           │\n  Auth Svc   Core Svc    Notif Svc\n       │          │           │\n  PostgreSQL  MongoDB    Redis + SQS\n\`\`\`\n\n### Data Flow\n1. Client → API Gateway → Load Balancer\n2. Auth Service validates JWT tokens\n3. Core Service processes business logic\n4. Events published to message queue\n5. Notification service consumes events`,
+      },
     },
     {
-      id: "api",
-      title: "API Schema",
-      icon: <Code2 size={16} />,
-      status: "ready",
-      color: "#d97706",
-      content: `# API Schema\n## ${idea} — REST API v1\n\n### Base URL\n\`https://api.${name.toLowerCase()}.com/v1\`\n\n### Authentication\nBearer token via JWT (15min expiry + refresh token)\n\n### Endpoints\n\n\`\`\`yaml\nPOST   /auth/register      # Create account\nPOST   /auth/login         # Get tokens\nPOST   /auth/refresh       # Refresh access token\nGET    /users/me           # Get current user\nPATCH  /users/me           # Update profile\nGET    /projects           # List projects\nPOST   /projects           # Create project\nGET    /projects/:id       # Get project\nPATCH  /projects/:id       # Update project\nDELETE /projects/:id       # Delete project\n\`\`\`\n\n### Response Format\n\`\`\`json\n{\n  "success": true,\n  "data": {},\n  "meta": { "page": 1, "total": 100 },\n  "error": null\n}\n\`\`\``,
+      agentId: "db-design",
+      doc: {
+        id: "db-design",
+        title: "Database Schema Blueprint",
+        icon: <Layers size={16} />,
+        status: "ready",
+        color: "#4f46e5",
+        content: `# Database Schema Blueprint\n## ${idea}\n\n### Database Engine\nPostgreSQL 16 with Row-Level Security (RLS)\n\n### ERD / Table Schema\n\`\`\`sql\nCREATE TABLE users (\n  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),\n  email VARCHAR(255) UNIQUE NOT NULL,\n  created_at TIMESTAMPTZ DEFAULT NOW()\n);\n\nCREATE TABLE projects (\n  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),\n  user_id UUID REFERENCES users(id) ON DELETE CASCADE,\n  name VARCHAR(255) NOT NULL,\n  description TEXT,\n  created_at TIMESTAMPTZ DEFAULT NOW()\n);\n\`\`\``,
+      },
     },
     {
-      id: "ux",
-      title: "UX Research Report",
-      icon: <Users size={16} />,
-      status: "ready",
-      color: "#7c3aed",
-      content: `# UX Research Report\n## ${idea}\n\n### Executive Summary\nUser research conducted across 3 rounds of interviews (n=24) reveals key pain points and opportunities for ${idea}.\n\n### Key Findings\n1. **Onboarding friction** — 68% of users drop off during sign-up if > 3 steps\n2. **Search is critical** — 89% of users rely on search as primary navigation\n3. **Mobile-first** — 72% access similar tools via mobile devices\n\n### User Personas\n\n**Primary: The Power User**\n- Age: 28–40, tech-savvy professional\n- Goal: Efficiency and automation\n- Pain: Too many manual steps\n\n**Secondary: The Casual User**  \n- Age: 20–35, non-technical\n- Goal: Simple, quick outcomes\n- Pain: Overwhelming complexity\n\n### Recommendations\n- Limit onboarding to 2 steps max\n- Implement global search as hero feature\n- Progressive disclosure for advanced features`,
+      agentId: "api-spec",
+      doc: {
+        id: "api",
+        title: "API Schema",
+        icon: <Code2 size={16} />,
+        status: "ready",
+        color: "#d97706",
+        content: `# API Schema\n## ${idea} — REST API v1\n\n### Base URL\n\`https://api.${name.toLowerCase()}.com/v1\`\n\n### Authentication\nBearer token via JWT (15min expiry + refresh token)\n\n### Endpoints\n\n\`\`\`yaml\nPOST   /auth/register      # Create account\nPOST   /auth/login         # Get tokens\nGET    /projects           # List projects\nPOST   /projects           # Create project\nGET    /projects/:id       # Get project\n\`\`\``,
+      },
     },
     {
-      id: "security",
-      title: "Security Specification",
-      icon: <Shield size={16} />,
-      status: "ready",
-      color: "#dc2626",
-      content: `# Security Specification\n## ${idea}\n\n### Security Model\nZero-trust architecture with defense in depth strategy.\n\n### Authentication & Authorization\n- OAuth 2.0 + OIDC for federated identity\n- JWT with RS256 signing (15min access, 7day refresh)\n- Role-based access control (RBAC) with 4 permission tiers\n- MFA required for admin accounts\n\n### Data Protection\n- AES-256 encryption at rest (AWS KMS managed keys)\n- TLS 1.3 enforced for all traffic\n- PII data hashing (bcrypt, cost factor 12)\n- GDPR-compliant data handling with audit trail\n\n### Infrastructure Security\n- WAF with OWASP ruleset enabled\n- DDoS protection via Cloudflare\n- Private VPC with no public subnet access\n- Secrets managed via AWS Secrets Manager\n\n### Compliance\n- SOC 2 Type II roadmap\n- GDPR & CCPA compliance built-in\n- Penetration testing scheduled quarterly`,
+      agentId: "frontend-bp",
+      doc: {
+        id: "ux",
+        title: "UX Research Report",
+        icon: <Users size={16} />,
+        status: "ready",
+        color: "#7c3aed",
+        content: `# UX Research Report\n## ${idea}\n\n### Executive Summary\nUser research conducted across target users reveals key pain points and opportunities for ${idea}.\n\n### Recommendations\n- Limit onboarding to 2 steps max\n- Implement global search as hero feature\n- Progressive disclosure for advanced features`,
+      },
     },
     {
-      id: "analytics",
-      title: "Analytics Strategy",
-      icon: <BarChart3 size={16} />,
-      status: "ready",
-      color: "#0284c7",
-      content: `# Analytics Strategy\n## ${idea}\n\n### Tracking Philosophy\nPrivacy-first analytics with explicit consent and anonymized data.\n\n### Key Metrics (North Star)\n- **Activation Rate**: % users completing core action within 24h\n- **Retention D7/D30**: User retention at 7 and 30 days\n- **Feature Adoption**: % of MAU using each core feature\n\n### Tool Stack\n- **Product Analytics**: PostHog (self-hosted)\n- **Error Tracking**: Sentry\n- **Infrastructure**: Datadog APM\n- **Business**: Metabase on PostgreSQL\n\n### Event Schema\n\`\`\`json\n{\n  "event": "project_created",\n  "userId": "anon_xyz",\n  "properties": {\n    "scale": "medium",\n    "source": "dashboard"\n  },\n  "timestamp": "2026-08-03T14:00:00Z"\n}\n\`\`\``,
+      agentId: "security",
+      doc: {
+        id: "security",
+        title: "Security Specification",
+        icon: <Shield size={16} />,
+        status: "ready",
+        color: "#dc2626",
+        content: `# Security Specification\n## ${idea}\n\n### Security Model\nZero-trust architecture with defense in depth strategy.\n\n### Compliance\n- AES-256 encryption at rest\n- TLS 1.3 enforced for all traffic`,
+      },
     },
     {
-      id: "devops",
-      title: "DevOps & CI/CD Blueprint",
-      icon: <GitBranch size={16} />,
-      status: "ready",
-      color: "#e11d48",
-      content: `# DevOps & CI/CD Blueprint\n## ${idea}\n\n### Pipeline Overview\nGitHub Actions → Docker Build → ECR → EKS Rolling Deploy\n\n### Git Strategy\n- **Trunk-based development** with short-lived feature branches\n- Protected \`main\` branch (2x code review required)\n- Semantic versioning (SemVer 2.0)\n- Conventional commits enforced via commit-lint\n\n### CI Steps\n1. Lint (ESLint + Prettier)\n2. Type check (tsc --noEmit)\n3. Unit tests (Vitest)\n4. Integration tests (Playwright)\n5. Security scan (Snyk + Trivy)\n6. Docker build & push to ECR\n\n### CD Strategy\n- **Staging**: Auto-deploy on merge to \`main\`\n- **Production**: Blue/green deployment with 5% canary\n- **Rollback**: Automated on P99 latency > 500ms\n\n### Infrastructure as Code\n- Terraform for AWS resources\n- Helm charts for Kubernetes workloads\n- ArgoCD for GitOps deployment`,
+      agentId: "backend-bp",
+      doc: {
+        id: "analytics",
+        title: "Analytics Strategy",
+        icon: <BarChart3 size={16} />,
+        status: "ready",
+        color: "#0284c7",
+        content: `# Analytics Strategy\n## ${idea}\n\n### Tracking Philosophy\nPrivacy-first analytics with explicit consent and anonymized data.\n\n### Key Metrics\n- Activation Rate (% completing core action within 24h)\n- D30 Retention`,
+      },
+    },
+    {
+      agentId: "devops",
+      doc: {
+        id: "devops",
+        title: "DevOps & CI/CD Blueprint",
+        icon: <GitBranch size={16} />,
+        status: "ready",
+        color: "#e11d48",
+        content: `# DevOps & CI/CD Blueprint\n## ${idea}\n\n### Pipeline Overview\nGitHub Actions → Docker Build → Cloud Deploy`,
+      },
     },
   ];
+
+  if (!activeAgentIds) {
+    return allPossibleDocs.map((item) => item.doc);
+  }
+
+  const filtered = allPossibleDocs
+    .filter((item) => activeAgentIds!.has(item.agentId))
+    .map((item) => item.doc);
+
+  // Fallback: if user disabled everything, return at least the business analysis or first active
+  return filtered.length > 0 ? filtered : [allPossibleDocs[0].doc];
 }
 
 // ── Mock Domains ──────────────────────────────────────────────────────────────

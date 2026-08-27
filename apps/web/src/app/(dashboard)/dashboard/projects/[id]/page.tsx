@@ -59,7 +59,6 @@ export default function ProjectDetailPage() {
   const loadProject = useCallback(async () => {
     try {
       const data = await projectsAPI.getProject(params.id as string);
-      // API may return { project } or a bare project depending on client mapping
       const projectData =
         data && typeof data === "object" && "project" in (data as object)
           ? ((data as unknown as { project: Project }).project)
@@ -74,15 +73,51 @@ export default function ProjectDetailPage() {
         progress: projectData.progress ?? 0,
       };
       setProject(normalized);
-      
-      // Set initial generation status based on project status
       setGenerationStatus({
         status: normalized.status === "generating" ? "running" : 
                 normalized.status === "completed" ? "completed" :
                 normalized.status === "failed" ? "failed" : "idle",
         progress: normalized.progress,
       });
-    } catch (error) {
+    } catch {
+      // Fallback to localStorage project
+      try {
+        const saved = typeof window !== "undefined" ? localStorage.getItem("promptforge_projects") : null;
+        if (saved) {
+          const list = JSON.parse(saved) as {
+            id: string;
+            title?: string;
+            name?: string;
+            description?: string;
+            status?: "draft" | "generating" | "completed" | "failed";
+            progress?: number;
+            createdAt?: string;
+            updatedAt?: string;
+            documents?: { id: string; title: string; content: string; status?: string }[];
+          }[];
+          const found = list.find((p) => p.id === params.id);
+          if (found) {
+            setProject({
+              id: found.id,
+              userId: "local",
+              name: found.title || found.name || "Untitled",
+              description: found.description || "",
+              status: found.status || "completed",
+              progress: found.progress ?? 100,
+              createdAt: found.createdAt || new Date().toISOString(),
+              updatedAt: found.updatedAt || new Date().toISOString(),
+              documentsCount: found.documents?.length || 0,
+            });
+            setGenerationStatus({
+              status: found.status === "generating" ? "running" : "completed",
+              progress: found.progress ?? 100,
+            });
+            return;
+          }
+        }
+      } catch {
+        // ignore
+      }
       showToast("Failed to load project", "error");
       router.push("/dashboard");
     } finally {
@@ -93,9 +128,40 @@ export default function ProjectDetailPage() {
   const loadDocuments = useCallback(async () => {
     try {
       const data = await projectsAPI.getProjectDocuments(params.id as string);
-      setDocuments(data);
-    } catch (error) {
-      console.error("Failed to load documents:", error);
+      if (Array.isArray(data) && data.length > 0) {
+        setDocuments(data);
+        return;
+      }
+    } catch {
+      // fallback
+    }
+
+    // Try reading documents from localStorage project
+    try {
+      const saved = typeof window !== "undefined" ? localStorage.getItem("promptforge_projects") : null;
+      if (saved) {
+        const list = JSON.parse(saved) as {
+          id: string;
+          documents?: { id: string; title: string; content: string; status?: string }[];
+        }[];
+        const found = list.find((p) => p.id === params.id);
+        if (found && found.documents) {
+          const mapped: ProjectDocument[] = found.documents.map((d, index) => ({
+            id: d.id || `doc_${index}`,
+            projectId: params.id as string,
+            documentType: d.id,
+            title: d.title,
+            content: d.content,
+            version: 1,
+            isActive: true,
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+          }));
+          setDocuments(mapped);
+        }
+      }
+    } catch {
+      // ignore
     }
   }, [params.id]);
 
