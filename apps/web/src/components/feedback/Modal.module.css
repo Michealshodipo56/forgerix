@@ -4,55 +4,109 @@
   left: 0;
   right: 0;
   bottom: 0;
-  background: var(--bg-overlay);
+  background: rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
   z-index: var(--z-modal-backdrop);
   display: flex;
   align-items: center;
   justify-content: center;
   padding: var(--spacing-4);
+  animation: fadeIn 0.15s ease;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 .modal {
-  background: var(--bg-surface);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-xl);
-  border: 1px solid var(--border-subtle);
+  background: #ffffff;
+  border-radius: 14px;
+  box-shadow: 0 32px 64px -12px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(0,0,0,0.08);
   width: 100%;
   max-width: min(900px, 95vw);
   max-height: 92vh;
   overflow-y: auto;
   z-index: var(--z-modal);
   position: relative;
+  animation: slideUp 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+html.dark .modal {
+  background: #1e293b;
+  box-shadow: 0 32px 64px -12px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255,255,255,0.08);
+}
+
+@keyframes slideUp {
+  from { transform: translateY(10px) scale(0.98); opacity: 0; }
+  to { transform: translateY(0) scale(1); opacity: 1; }
 }
 .header {
   padding: var(--spacing-5);
-  border-bottom: 1px solid var(--border-subtle);
+  border-bottom: 1px solid #e2e8f0;
 }
+
+html.dark .header {
+  border-bottom-color: rgba(255, 255, 255, 0.08);
+}
+
 .title {
   font-size: var(--text-xl);
   font-weight: var(--font-weight-semibold);
   margin-bottom: var(--spacing-1);
+  color: #0f172a;
 }
+
+html.dark .title {
+  color: #f1f5f9;
+}
+
 .description {
   font-size: var(--text-sm);
-  color: var(--text-muted);
+  color: #64748b;
 }
+
+html.dark .description {
+  color: #94a3b8;
+}
+
 .body {
   padding: 0;
 }
+
 .footer {
   padding: var(--spacing-5);
-  border-top: 1px solid var(--border-subtle);
+  border-top: 1px solid #e2e8f0;
   display: flex;
   justify-content: flex-end;
   gap: var(--spacing-3);
 }
+
+html.dark .footer {
+  border-top-color: rgba(255, 255, 255, 0.08);
+}
+
 .close {
   position: absolute;
   top: var(--spacing-4);
   right: var(--spacing-4);
-  color: var(--text-muted);
+  color: #64748b;
   cursor: pointer;
+  padding: 4px;
+  border-radius: 6px;
+  transition: all 0.15s ease;
 }
+
 .close:hover {
-  color: var(--text-primary);
+  color: #0f172a;
+  background: #f1f5f9;
+}
+
+html.dark .close {
+  color: #94a3b8;
+}
+
+html.dark .close:hover {
+  color: #f1f5f9;
+  background: rgba(255, 255, 255, 0.1);
 }
