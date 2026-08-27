@@ -3,7 +3,7 @@ export const FREE_TIER = {
   id: "free",
   name: "Free",
   providerLabel: "EvoMap",
-  maxProjects: 2,
+  maxProjects: 999,
   monthlyTokens: 5_000_000,
 } as const;
 
