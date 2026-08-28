@@ -455,24 +455,28 @@ export default function DashboardPage() {
             </button>
           </div>
 
-          {/* Feature Tags Row */}
-          <div className={styles.heroTagsRow}>
-            <span className={styles.heroTagItem}>
-              <Sparkles size={13} className={styles.heroTagIcon} />
-              <span>11 AI Agents</span>
-            </span>
-            <span className={styles.heroTagItem}>
-              <Plus size={13} className={styles.heroTagIcon} />
-              <span>End-to-end Planning</span>
-            </span>
-            <span className={styles.heroTagItem}>
-              <ArrowRight size={13} className={styles.heroTagIcon} />
-              <span>Export in Multiple Formats</span>
-            </span>
-            <span className={styles.heroTagItem}>
-              <Play size={13} className={styles.heroTagIcon} />
-              <span>Developer Ready</span>
-            </span>
+          {/* Feature Tags (Two Explicit Rows to Match Target Design) */}
+          <div className={styles.heroTagsContainer}>
+            <div className={styles.heroTagsRow}>
+              <span className={styles.heroTagItem}>
+                <Sparkles size={13} className={styles.heroTagIcon} />
+                <span>11 AI Agents</span>
+              </span>
+              <span className={styles.heroTagItem}>
+                <Plus size={13} className={styles.heroTagIcon} />
+                <span>End-to-end Planning</span>
+              </span>
+              <span className={styles.heroTagItem}>
+                <ArrowRight size={13} className={styles.heroTagIcon} />
+                <span>Export in Multiple Formats</span>
+              </span>
+            </div>
+            <div className={styles.heroTagsRow}>
+              <span className={styles.heroTagItem}>
+                <Play size={13} className={styles.heroTagIcon} />
+                <span>Developer Ready</span>
+              </span>
+            </div>
           </div>
         </div>
 

@@ -135,13 +135,17 @@
   color: #5b42f3;
 }
 
+.heroTagsContainer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+
 .heroTagsRow {
   display: flex;
   align-items: center;
-  row-gap: 8px;
-  column-gap: 14px;
-  margin-top: 10px;
-  flex-wrap: wrap;
+  gap: 16px;
 }
 
 .heroTagItem {
