@@ -28,7 +28,7 @@
   padding: 36px 40px;
   box-shadow: 0 20px 60px rgba(91, 66, 243, 0.08);
   display: grid;
-  grid-template-columns: 1fr 520px;
+  grid-template-columns: minmax(0, 1fr) 480px;
   gap: 24px;
   align-items: center;
   position: relative;
@@ -138,7 +138,8 @@
 .heroTagsRow {
   display: flex;
   align-items: center;
-  gap: 18px;
+  row-gap: 8px;
+  column-gap: 14px;
   margin-top: 10px;
   flex-wrap: wrap;
 }
@@ -146,10 +147,11 @@
 .heroTagItem {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   font-size: 12px;
   font-weight: 600;
   color: #64748b;
+  white-space: nowrap;
 }
 
 .heroTagIcon {

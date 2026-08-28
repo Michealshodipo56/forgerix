@@ -162,8 +162,6 @@ function HeroRichDiagram() {
 
   return (
     <div className={styles.diagramWrapper}>
-
-      {/* SVG Background with Center Convergence at (260, 140) */}
       <svg
         viewBox="0 0 520 320"
         fill="none"
@@ -183,29 +181,69 @@ function HeroRichDiagram() {
           </radialGradient>
         </defs>
 
-        {/* Soft Radial Light Ground Glow */}
-        <ellipse cx="260" cy="235" rx="125" ry="24" fill="url(#groundGlowRadial)" filter="blur(14px)" />
-        <ellipse cx="260" cy="235" rx="70" ry="12" fill="#5b42f3" fillOpacity="0.2" filter="blur(8px)" />
+        <ellipse
+          cx="260"
+          cy="235"
+          rx="125"
+          ry="24"
+          fill="url(#groundGlowRadial)"
+          filter="blur(14px)"
+        />
+        <ellipse
+          cx="260"
+          cy="235"
+          rx="70"
+          ry="12"
+          fill="#5b42f3"
+          fillOpacity="0.2"
+          filter="blur(8px)"
+        />
 
-        {/* Center Ambient Light Halo */}
         <circle cx="260" cy="140" r="75" fill="url(#centerLogoHalo)" />
 
-        {/* Connecting Dotted Ray Lines - Converging exactly at (260, 140) */}
-        {/* Top-Left: PRD */}
-        <path d="M 125 35 L 260 140" stroke="#7c3aed" strokeWidth="1.5" strokeDasharray="4 4" opacity="0.4" />
-        {/* Mid-Left: Database */}
-        <path d="M 120 140 L 260 140" stroke="#0284c7" strokeWidth="1.5" strokeDasharray="4 4" opacity="0.4" />
-        {/* Bottom-Left: Backend */}
-        <path d="M 135 245 L 260 140" stroke="#4f46e5" strokeWidth="1.5" strokeDasharray="4 4" opacity="0.4" />
+        <path
+          d="M 125 35 L 260 140"
+          stroke="#7c3aed"
+          strokeWidth="1.5"
+          strokeDasharray="4 4"
+          opacity="0.4"
+        />
+        <path
+          d="M 120 140 L 260 140"
+          stroke="#0284c7"
+          strokeWidth="1.5"
+          strokeDasharray="4 4"
+          opacity="0.4"
+        />
+        <path
+          d="M 135 245 L 260 140"
+          stroke="#4f46e5"
+          strokeWidth="1.5"
+          strokeDasharray="4 4"
+          opacity="0.4"
+        />
+        <path
+          d="M 395 45 L 260 140"
+          stroke="#7c3aed"
+          strokeWidth="1.5"
+          strokeDasharray="4 4"
+          opacity="0.4"
+        />
+        <path
+          d="M 400 140 L 260 140"
+          stroke="#059669"
+          strokeWidth="1.5"
+          strokeDasharray="4 4"
+          opacity="0.4"
+        />
+        <path
+          d="M 385 245 L 260 140"
+          stroke="#d97706"
+          strokeWidth="1.5"
+          strokeDasharray="4 4"
+          opacity="0.4"
+        />
 
-        {/* Top-Right: Architecture */}
-        <path d="M 395 45 L 260 140" stroke="#7c3aed" strokeWidth="1.5" strokeDasharray="4 4" opacity="0.4" />
-        {/* Mid-Right: API */}
-        <path d="M 400 140 L 260 140" stroke="#059669" strokeWidth="1.5" strokeDasharray="4 4" opacity="0.4" />
-        {/* Bottom-Right: Frontend */}
-        <path d="M 385 245 L 260 140" stroke="#d97706" strokeWidth="1.5" strokeDasharray="4 4" opacity="0.4" />
-
-        {/* Scattered Sparkle Accent Stars */}
         <g fill="#7c3aed" opacity="0.65">
           <path d="M 160 20 L 162 25 L 167 27 L 162 29 L 160 34 L 158 29 L 153 27 L 158 25 Z" />
           <path d="M 360 260 L 361 264 L 365 265 L 361 266 L 360 270 L 359 266 L 355 265 L 359 264 Z" />
@@ -213,7 +251,6 @@ function HeroRichDiagram() {
         </g>
       </svg>
 
-      {/* Outer static div fixes the center position — Framer Motion on inner only */}
       <div className={styles.centerLogoWrapper}>
         <motion.div
           className={styles.centerLogoContainer}
@@ -233,7 +270,6 @@ function HeroRichDiagram() {
         </motion.div>
       </div>
 
-      {/* 6 Whole Glass Document Cards Floating Continuously */}
       {cards.map((card, i) => {
         const Icon = card.icon;
         return (
