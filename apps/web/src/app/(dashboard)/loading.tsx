@@ -5,7 +5,7 @@ import styles from "./layout.module.css";
 export default function DashboardLoading() {
   return (
     <div className={styles.loadingContainer}>
-      <Spinner size="lg" />
+      <Spinner size="lg" label="Loading..." />
     </div>
   );
 }

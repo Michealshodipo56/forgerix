@@ -29,10 +29,8 @@ export function ProtectedRoute({ children, fallback }: ProtectedRouteProps) {
         justifyContent: 'center',
         minHeight: '100vh',
         flexDirection: 'column',
-        gap: 'var(--spacing-4)'
       }}>
-        <Spinner size="lg" />
-        <p>Loading...</p>
+        <Spinner size="lg" label="Loading..." />
       </div>
     );
   }
