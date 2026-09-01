@@ -1,71 +1,86 @@
 "use client";
 
-import { ChevronDown } from "lucide-react";
+import { Plus, Minus, ArrowRight } from "lucide-react";
 import { useState } from "react";
 
 import { Reveal } from "./Reveal";
-import { RevealItem, RevealStagger } from "./RevealStagger";
 import styles from "./sections.module.css";
 
 const faqs = [
   {
-    q: "Is PromptForge a code generator?",
-    a: "No — it is a planning platform. You get PRDs, architecture, schemas, API specs, and Cursor prompts before writing code.",
+    q: "What is PromptForge?",
+    a: "PromptForge is an AI-powered project planner that turns your idea into PRDs, architecture, database schemas, API specs, and Cursor-ready prompts in minutes.",
   },
   {
-    q: "How long does a full blueprint take?",
-    a: "Most projects complete in under 5 minutes. Eleven specialized agents run in parallel where possible.",
+    q: "How does the AI pipeline work?",
+    a: "Eleven specialized AI agents run in structured stages — analyzing requirements, creating architecture blueprints, modeling schemas, and exporting IDE-ready prompt packs.",
   },
   {
-    q: "Can I use my own AI provider?",
-    a: "Yes. Connect OpenAI, Anthropic, or OpenRouter in settings. Your keys stay encrypted.",
+    q: "What documents can I export?",
+    a: "You can export Markdown, PDF, JSON, and bundled ZIP packages containing all blueprints and Cursor task prompts.",
   },
   {
-    q: "What can I export?",
-    a: "Markdown, PDF, JSON, and bundled ZIP exports — ready for Notion, GitHub, or your IDE.",
+    q: "Can I use my own API keys?",
+    a: "Yes! You can connect your OpenAI, Anthropic, Gemini, or OpenRouter keys in settings for full control.",
   },
   {
-    q: "Do I need a credit card to start?",
-    a: "No. The free tier includes 3 projects and core agents so you can validate the workflow first.",
+    q: "Is my data secure?",
+    a: "Absolutely. All API keys and project drafts are encrypted at rest and in transit. Your prompts and code remain private.",
+  },
+  {
+    q: "Do you offer refunds?",
+    a: "Yes, we offer a 14-day money-back guarantee for all Pro and Team plans if you are not completely satisfied.",
   },
 ];
 
 export function LandingFAQ() {
-  const [open, setOpen] = useState<number | null>(0);
+  const [openIndex, setOpenIndex] = useState<number | null>(0);
 
   return (
     <section className={styles.section} id="faq">
-      <Reveal className={styles.faqHead}>
-        <span className={styles.index}>◇ 05 — FAQ</span>
-        <span className={styles.eyebrow}>Questions</span>
-        <h2 className={styles.title}>
-          Before you <span className={styles.titleAccent}>forge</span>
-        </h2>
-      </Reveal>
+      <div className={styles.faqSectionGrid}>
+        {/* Left side label */}
+        <Reveal variant="left" className={styles.faqSideCopy}>
+          <span className={styles.eyebrow}>FAQ</span>
+        </Reveal>
 
-      <RevealStagger className={styles.faqList} stagger={0.07}>
-        {faqs.map((item, i) => (
-          <RevealItem key={item.q}>
-            <div
-              className={`${styles.faqItem} ${open === i ? styles.faqItemOpen : ""}`}
-              data-cursor-hover
-            >
-              <button
-                type="button"
-                className={styles.faqQuestion}
-                onClick={() => setOpen(open === i ? null : i)}
-                aria-expanded={open === i}
-              >
-                {item.q}
-                <ChevronDown size={18} className={styles.faqChevron} />
-              </button>
-              <div className={styles.faqAnswer}>
-                <p>{item.a}</p>
-              </div>
-            </div>
-          </RevealItem>
-        ))}
-      </RevealStagger>
+        {/* Right side accordion */}
+        <Reveal variant="right" delay={80} className={styles.faqListWrap}>
+          <div className={styles.faqAccordionList}>
+            {faqs.map((item, i) => {
+              const isOpen = openIndex === i;
+              return (
+                <div
+                  key={item.q}
+                  className={`${styles.faqAccordionItem} ${isOpen ? styles.faqAccordionOpen : ""}`}
+                >
+                  <button
+                    type="button"
+                    className={styles.faqAccordionQuestion}
+                    onClick={() => setOpenIndex(isOpen ? null : i)}
+                  >
+                    <span>{item.q}</span>
+                    <span className={styles.faqToggleIcon}>
+                      {isOpen ? <Minus size={14} /> : <Plus size={14} />}
+                    </span>
+                  </button>
+                  {isOpen && (
+                    <div className={styles.faqAccordionAnswer}>
+                      <p>{item.a}</p>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          <div className={styles.faqBottomLinkRow}>
+            <a href="#faq" className={styles.faqBottomLink}>
+              View all FAQs <ArrowRight size={13} />
+            </a>
+          </div>
+        </Reveal>
+      </div>
     </section>
   );
 }

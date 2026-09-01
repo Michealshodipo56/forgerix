@@ -6,21 +6,19 @@ import { CustomCursor } from "./CustomCursor";
 import { GlassRail } from "./GlassRail";
 import styles from "./landing.module.css";
 import { LandingDashboard } from "./LandingDashboard";
-import { LandingDocs } from "./LandingDocs";
+import { LandingOutputs } from "./LandingOutputs";
+import { LandingHowItWorks } from "./LandingHowItWorks";
 import { LandingFAQ } from "./LandingFAQ";
 import { LandingFeatures } from "./LandingFeatures";
+import { LandingComparison } from "./LandingComparison";
+import { LandingTrustModels } from "./LandingTrustModels";
 import { LandingFooter } from "./LandingFooter";
 import { LandingHero } from "./LandingHero";
 import { LandingLoader } from "./LandingLoader";
-import { LandingMarquee } from "./LandingMarquee";
 import { LandingNavbar } from "./LandingNavbar";
-import { LandingOutputs } from "./LandingOutputs";
 import { LandingPricing } from "./LandingPricing";
-import { LandingProduct } from "./LandingProduct";
 import { LandingStats } from "./LandingStats";
-import { LandingWordmark } from "./LandingWordmark";
 import { ScrollProgress } from "./ScrollProgress";
-import { SectionBackground } from "./SectionBackground";
 import sectionStyles from "./sections.module.css";
 
 export function LandingPage() {
@@ -43,18 +41,16 @@ export function LandingPage() {
         </div>
 
         <div className={sectionStyles.shell}>
-          <SectionBackground />
           <div className={sectionStyles.inner}>
-            <LandingMarquee />
-            <LandingDashboard />
-            <LandingProduct />
+            <LandingHowItWorks />
             <LandingOutputs />
+            <LandingDashboard />
             <LandingFeatures />
+            <LandingComparison />
+            <LandingTrustModels />
             <LandingPricing />
             <LandingFAQ />
-            <LandingDocs />
             <LandingFooter />
-            <LandingWordmark />
           </div>
         </div>
       </div>

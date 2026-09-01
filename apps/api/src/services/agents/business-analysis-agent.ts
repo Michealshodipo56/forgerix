@@ -1,10 +1,8 @@
-import fs from "fs";
-import path from "path";
-
 import type { AIProvider } from "../ai/types";
 import type { ProjectContext } from "../pipeline/types";
 
 import type { AnalyzerOutput } from "./analyzer-agent";
+import { loadAgentPrompt } from "./load-agent-prompt";
 
 export interface BusinessAnalysisInput {
   projectName: string;
@@ -36,17 +34,9 @@ export interface BusinessAnalysisOutput {
 }
 
 function loadSystemPromptRule(): string {
-  try {
-    const promptPath = path.resolve(process.cwd(), "AgentPrompt", "Business_analysis");
-    if (fs.existsSync(promptPath)) {
-      return fs.readFileSync(promptPath, "utf-8");
-    }
-    const altPath = path.resolve(process.cwd(), "..", "..", "AgentPrompt", "Business_analysis");
-    if (fs.existsSync(altPath)) {
-      return fs.readFileSync(altPath, "utf-8");
-    }
-  } catch (_err) {
-    // Ignore error and return fallback
+  const fromFile = loadAgentPrompt("Business_analysis");
+  if (fromFile?.trim()) {
+    return fromFile.trim();
   }
 
   return `You are PromptForge's Business Analysis Agent: a senior business analyst and startup strategist.
@@ -138,7 +128,7 @@ Begin your business analysis immediately in Markdown:`;
       {
         model: context?.aiModel,
         temperature: 0.7,
-        maxTokens: 4000,
+        maxTokens: 8192,
       }
     );
 

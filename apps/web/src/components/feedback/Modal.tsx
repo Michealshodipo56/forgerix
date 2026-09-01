@@ -14,6 +14,7 @@ interface ModalProps {
   footer?: React.ReactNode;
   className?: string;
   size?: "sm" | "md" | "lg";
+  showCloseButton?: boolean;
 }
 export function Modal({
   isOpen,
@@ -24,6 +25,7 @@ export function Modal({
   footer,
   className,
   size: _size,
+  showCloseButton = true,
 }: ModalProps) {
   useEffect(() => {
     const handleEscape = (e: KeyboardEvent) => {
@@ -47,9 +49,11 @@ export function Modal({
         className={cn(styles.modal, className)}
         onClick={(e) => e.stopPropagation()}
       >
-        <button className={styles.close} onClick={onClose}>
-          <X size={20} />
-        </button>
+        {showCloseButton && (
+          <button className={styles.close} onClick={onClose} aria-label="Close">
+            <X size={20} />
+          </button>
+        )}
         {(title || description) && (
           <div className={styles.header}>
             {title && <h2 className={styles.title}>{title}</h2>}

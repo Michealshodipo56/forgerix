@@ -1,158 +1,175 @@
 "use client";
 
 import {
-  LayoutDashboard,
-  FolderKanban,
-  FileText,
   Sparkles,
   CheckCircle2,
+  Clock,
+  FileText,
+  Cpu,
+  Database,
+  Webhook,
+  MapPin,
+  Terminal,
+  Plus,
+  Share2,
+  MoreHorizontal,
   ArrowUpRight,
+  Check,
 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
-import { CardHover } from "./CardHover";
-import { Counter } from "./Counter";
 import { Reveal } from "./Reveal";
-import { RevealItem, RevealStagger } from "./RevealStagger";
 import styles from "./sections.module.css";
 
-const tabs = ["Overview", "Documents", "Generate"] as const;
+const hubPoints = [
+  "Real-time project workspace",
+  "Organized document library",
+  "Version history & changes",
+  "Team collaboration",
+  "Secure & private by default",
+];
 
-const docRows = [
-  { name: "Product Requirements", status: "Complete", progress: 100 },
-  { name: "System Architecture", status: "Complete", progress: 100 },
-  { name: "Database Schema", status: "Complete", progress: 100 },
-  { name: "API Specification", status: "In progress", progress: 72 },
+const mockDocs = [
+  { name: "PRD Document", file: "prd.md", icon: FileText, color: "#6366f1" },
+  { name: "Architecture", file: "architecture.md", icon: Cpu, color: "#8b5cf6" },
+  { name: "Database Schema", file: "schema.sql", icon: Database, color: "#3b82f6" },
+  { name: "API Specification", file: "openapi.json", icon: Webhook, color: "#059669" },
+  { name: "Roadmap", file: "roadmap.md", icon: MapPin, color: "#d97706" },
+  { name: "Cursor Prompts", file: "prompts.md", icon: Terminal, color: "#ec4899" },
+];
+
+const progressSteps = [
+  { name: "Analysis", status: "Completed", color: "#059669" },
+  { name: "Document Generation", status: "Completed", color: "#059669" },
+  { name: "Review & Refine", status: "In Progress", color: "#5b42f3" },
+  { name: "Export", status: "Pending", color: "#94a3b8" },
 ];
 
 export function LandingDashboard() {
-  const [activeTab, setActiveTab] = useState<(typeof tabs)[number]>("Overview");
+  const [activeTab, setActiveTab] = useState("Overview");
 
   return (
-    <section className={styles.section} id="platform">
-      <RevealStagger className={styles.sectionIntro} stagger={0.08}>
-        <RevealItem>
-          <span className={styles.index}>◇ 00 — Platform</span>
-        </RevealItem>
-        <RevealItem>
-          <span className={styles.eyebrow}>Live workspace</span>
-        </RevealItem>
-        <RevealItem>
+    <section className={styles.section} id="workspace">
+      <div className={styles.hubGrid}>
+        {/* Left side copy */}
+        <Reveal variant="left" className={styles.hubCopy}>
+          <span className={styles.eyebrow}>YOUR CENTRAL HUB</span>
           <h2 className={styles.title}>
-            Your{" "}
-            <span className={styles.titlePhrase}>
-              command <span className={styles.titleAccent}>center</span>
-            </span>
+            Everything in one <br />
+            beautiful <span className={styles.titleAccent}>workspace</span>
           </h2>
-        </RevealItem>
-        <RevealItem>
           <p className={styles.lead}>
-            Projects, documents, and AI generation in one glass workspace —
-            built for builders who plan before they ship.
+            Manage projects, collaborate with your team, and keep every document organized.
           </p>
-        </RevealItem>
-      </RevealStagger>
 
-      <Reveal delay={320} variant="scale">
-        <CardHover>
-          <div className={styles.dashboardShell} data-cursor-hover>
-            <div className={styles.dashboardChrome}>
-            <div className={styles.dashboardDots}>
-              <span /><span /><span />
-            </div>
-              <span className={styles.dashboardUrl}>app.promptforge.io / projects</span>
-              <Link href="/register" className={styles.dashboardLaunch}>
-                Open app <ArrowUpRight size={14} />
-              </Link>
-            </div>
+          <ul className={styles.hubChecklist}>
+            {hubPoints.map((pt) => (
+              <li key={pt}>
+                <span className={styles.hubCheckIcon}>
+                  <Check size={12} strokeWidth={3} />
+                </span>
+                {pt}
+              </li>
+            ))}
+          </ul>
 
-            <div className={styles.dashboardBody}>
-              <aside className={styles.dashboardAside}>
-                <div className={styles.dashboardLogo}>
-                  <Sparkles size={16} />
-                  PromptForge
+          <div className={styles.hubCtaWrap}>
+            <Link href="/register" className={styles.hubCtaBtn}>
+              EXPLORE WORKSPACE
+            </Link>
+          </div>
+        </Reveal>
+
+        {/* Right side mockup card */}
+        <Reveal variant="right" delay={100} className={styles.hubMockupWrap}>
+          <div className={styles.hubMockupCard} data-cursor-hover>
+            {/* Top header bar */}
+            <div className={styles.hubMockupHeader}>
+              <div className={styles.hubMockupTitleRow}>
+                <div className={styles.hubMockupLogo}>
+                  <Sparkles size={14} color="#5b42f3" />
+                  <span>PromptForge</span>
                 </div>
-                {[
-                  { icon: LayoutDashboard, label: "Dashboard", active: true },
-                  { icon: FolderKanban, label: "Projects" },
-                  { icon: FileText, label: "Documents" },
-                ].map(({ icon: Icon, label, active }) => (
-                  <div
-                    key={label}
-                    className={`${styles.dashboardNavItem} ${active ? styles.dashboardNavActive : ""}`}
+                <div className={styles.hubMockupProjectBadge}>
+                  <strong>SaaS Billing Platform</strong>
+                  <span className={styles.hubActiveTag}>Active</span>
+                </div>
+                <div className={styles.hubMockupActions}>
+                  <div className={styles.hubAvatars}>
+                    <span className={styles.hubAvatar}>A</span>
+                    <span className={styles.hubAvatar}>B</span>
+                  </div>
+                  <button type="button" className={styles.hubShareBtn}>
+                    <Share2 size={11} /> Share
+                  </button>
+                  <button type="button" className={styles.hubMoreBtn}>
+                    <MoreHorizontal size={14} />
+                  </button>
+                </div>
+              </div>
+
+              {/* Tabs */}
+              <div className={styles.hubMockupNavTabs}>
+                {["Overview", "Documents", "Agents", "Activity"].map((tab) => (
+                  <button
+                    key={tab}
+                    type="button"
+                    className={activeTab === tab ? styles.hubTabActive : styles.hubTab}
+                    onClick={() => setActiveTab(tab)}
                   >
-                    <Icon size={15} />
-                    {label}
-                  </div>
+                    {tab}
+                  </button>
                 ))}
-                <div className={styles.dashboardUsage}>
-                  <span>Generation quota</span>
-                  <div className={styles.dashboardUsageBar}>
-                    <div className={styles.dashboardUsageFill} />
-                  </div>
-                </div>
-              </aside>
+              </div>
+            </div>
 
-              <div className={styles.dashboardMain}>
-                <div className={styles.dashboardTabs}>
-                  {tabs.map((tab) => (
-                    <button
-                      key={tab}
-                      type="button"
-                      className={`${styles.dashboardTab} ${activeTab === tab ? styles.dashboardTabActive : ""}`}
-                      onClick={() => setActiveTab(tab)}
-                    >
-                      {tab}
-                    </button>
+            {/* Content body split */}
+            <div className={styles.hubMockupBody}>
+              {/* Left docs grid */}
+              <div className={styles.hubMockupDocsGrid}>
+                {mockDocs.map((doc) => {
+                  const Icon = doc.icon;
+                  return (
+                    <div key={doc.name} className={styles.hubDocItem}>
+                      <div className={styles.hubDocIcon} style={{ color: doc.color }}>
+                        <Icon size={14} />
+                      </div>
+                      <div>
+                        <div className={styles.hubDocName}>{doc.name}</div>
+                        <div className={styles.hubDocFile}>{doc.file}</div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Right progress sidebar */}
+              <div className={styles.hubMockupProgressPanel}>
+                <div className={styles.hubProgressTitle}>Project Progress</div>
+                <div className={styles.hubProgressPercent}>87%</div>
+                <div className={styles.hubProgressBar}>
+                  <div className={styles.hubProgressFill} style={{ width: "87%" }} />
+                </div>
+
+                <div className={styles.hubProgressSteps}>
+                  {progressSteps.map((s) => (
+                    <div key={s.name} className={styles.hubProgressStepRow}>
+                      <span className={styles.hubStepDot} style={{ background: s.color }} />
+                      <div className={styles.hubStepText}>
+                        <div className={styles.hubStepName}>{s.name}</div>
+                        <div className={styles.hubStepStatus} style={{ color: s.color }}>
+                          {s.status}
+                        </div>
+                      </div>
+                    </div>
                   ))}
                 </div>
-
-                {activeTab === "Overview" && (
-                  <div className={styles.dashboardGrid}>
-                    {[
-                      { label: "Active projects", value: "12" },
-                      { label: "Documents", value: "84" },
-                      { label: "Agents run", value: "11" },
-                      { label: "Avg. time", value: "4.2m" },
-                    ].map((stat) => (
-                      <div key={stat.label} className={styles.dashboardStat}>
-                        <div className={styles.dashboardStatValue}>
-                          <Counter value={stat.value} />
-                        </div>
-                        <div className={styles.dashboardStatLabel}>{stat.label}</div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                {activeTab === "Documents" && (
-                  <div className={styles.dashboardTable}>
-                    {docRows.map((row) => (
-                      <div key={row.name} className={styles.dashboardRow}>
-                        <span>{row.name}</span>
-                        <span className={styles.dashboardRowStatus}>{row.status}</span>
-                        <div className={styles.dashboardRowBar}>
-                          <div style={{ width: `${row.progress}%` }} />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                {activeTab === "Generate" && (
-                  <div className={styles.dashboardGenerate}>
-                    <div className={styles.dashboardGeneratePulse} />
-                    <CheckCircle2 size={28} className={styles.dashboardGenerateIcon} />
-                    <p>11 agents orchestrating your blueprint…</p>
-                    <span>PRD → Architecture → API → Cursor prompts</span>
-                  </div>
-                )}
               </div>
             </div>
           </div>
-        </CardHover>
-      </Reveal>
+        </Reveal>
+      </div>
     </section>
   );
 }

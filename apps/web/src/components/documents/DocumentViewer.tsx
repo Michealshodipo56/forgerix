@@ -262,7 +262,7 @@ export function DocumentViewer({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title=""
+      showCloseButton={false}
       className={`${styles.modal} ${isFullscreen ? styles.fullscreen : ""}`}
     >
       <div className={styles.container}>

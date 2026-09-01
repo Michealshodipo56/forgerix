@@ -28,12 +28,16 @@ import {
   Cpu,
   Layers,
   GitBranch,
+  Terminal,
 } from "lucide-react";
 import Link from "next/link";
 import React, { useState, useRef, useEffect } from "react";
 
 import { useProjects, ProjectLimitError, type UserProject } from "@/context/ProjectsContext";
 import { DocumentViewer } from "@/components/documents/DocumentViewer";
+import GenerationProgress from "@/components/GenerationProgress/GenerationProgress";
+import { readAgentGenerationOptions } from "@/lib/agentPipeline";
+import { projectsAPI, type ProjectDocument as ApiProjectDocument } from "@/lib/projects";
 
 import styles from "./page.module.css";
 
@@ -57,229 +61,45 @@ interface Domain {
   tld: string;
 }
 
-// ── Dynamic Documents Generator ────────────────────────────────────────────────
-function generateBusinessAnalysisContent(idea: string, modelName: string): string {
-  const cleanIdea = idea.trim();
-  const title = cleanIdea.split(" ").slice(0, 4).join(" ");
-  return `# Business Analysis Document
-## ${title}
+// ── Document display helpers ───────────────────────────────────────────────────
+const DOC_TYPE_META: Record<string, { color: string; icon: React.ReactNode }> = {
+  business_analysis: { color: "#059669", icon: <MapIcon size={16} /> },
+  prd: { color: "#5b42f3", icon: <FileText size={16} /> },
+  architecture: { color: "#0891b2", icon: <Layers size={16} /> },
+  database_schema: { color: "#4f46e5", icon: <Layers size={16} /> },
+  api_spec: { color: "#d97706", icon: <Code2 size={16} /> },
+  frontend_spec: { color: "#7c3aed", icon: <Users size={16} /> },
+  security_spec: { color: "#dc2626", icon: <Shield size={16} /> },
+  backend_spec: { color: "#0284c7", icon: <BarChart3 size={16} /> },
+  roadmap: { color: "#e11d48", icon: <GitBranch size={16} /> },
+  cursor_prompt: { color: "#ec4899", icon: <Terminal size={16} /> },
+  user_stories: { color: "#6366f1", icon: <Users size={16} /> },
+};
 
-> **Agent Execution Model:** \`${modelName}\`
+function mapApiDocumentToUi(doc: ApiProjectDocument): ProjectDocument {
+  const meta = DOC_TYPE_META[doc.documentType] || {
+    color: "#5b42f3",
+    icon: <FileText size={16} />,
+  };
 
-## 1. Executive Summary
-This document provides a comprehensive business analysis for ${cleanIdea}. The product addresses a critical gap in the market by automating complex workflows and empowering users with intelligent, strategic capabilities. Our primary recommendation is to deploy a targeted MVP to validate core user engagement and retention before scaling infrastructure.
-
-## 2. Key Assumptions
-- **Target Audience Adoption:** Target users are seeking a streamlined, modern alternative to fragmented manual workflows.
-- **Willingness to Pay:** Users and organizations will pay for automated efficiency, time savings, and higher quality outputs.
-- **Technical Feasibility:** Modern cloud APIs and scalable database architectures can support low-latency generations and interactions.
-
-## 3. Problem Statement
-Users attempting to execute "${cleanIdea}" currently suffer from high cognitive overhead, manual coordination across multiple tools, and lack of standardized best practices. This leads to wasted time, inconsistent quality, and delayed execution.
-
-## 4. Target Audience
-- **Primary Users:** Founders, product managers, and developers building early-stage or enterprise software products.
-- **Secondary Users:** Consultants, agency teams, and business analysts seeking accelerated discovery and planning.
-- **User Context:** High-velocity environments where speed-to-market and strategic clarity directly impact success.
-
-## 5. Market Opportunity
-The market demand for AI-driven planning and automated productivity platforms is experiencing rapid expansion. Current market solutions are either too rigid or lack deep domain awareness, creating a strong market opportunity for specialized solutions built around ${cleanIdea}.
-
-## 6. Competitive Landscape
-- **Direct Alternatives:** Generic AI chat assistants (require manual prompting and lack structured multi-agent coordination).
-- **Indirect Alternatives:** Legacy consulting tools and manual template spreadsheets.
-- **Differentiation:** ${title} provides structured, pipeline-governed outputs specifically tailored to the domain with zero prompt engineering required by the end user.
-
-## 7. Value Proposition & Differentiation
-- **Speed to Execution:** Reduces planning time from weeks to minutes.
-- **Standardized Quality:** Enforces industry best-practice structures across all outputs.
-- **Integrated Workflow:** Ensures seamless handoffs between strategic planning and downstream implementation.
-
-## 8. Business Model
-- **Primary Model:** Value-based SaaS subscription with tiered usage limits.
-- **Secondary Model:** Usage-based credits for high-volume enterprise generations.
-- **Monetization Trigger:** Access to advanced model suites and collaborative team workspaces.
-
-## 9. MVP Scope & Validation Focus
-- **Must-Have for MVP:** Core generation engine for ${cleanIdea}, document export, and essential project settings.
-- **Defer Until Later:** Multi-user team permissions, custom domain integration, and automated third-party webhooks.
-- **Core Validation Question:** Do users regularly return to generate and export secondary phase blueprints for their projects?
-
-## 10. Risks & Challenges
-1. **Model Rate Limits & Latency:** High load may impact response times. *Mitigation:* Multi-provider fallback architecture.
-2. **User Retention:** Users might generate once and abandon. *Mitigation:* Introduce persistent memory, version history, and interactive iteration.
-3. **Data Security:** Enterprise users require strict data isolation. *Mitigation:* Zero-retention privacy policies and KMS encryption.
-
-## 11. Success Metrics
-- **Activation Rate:** > 65% of signups generating a full blueprint within 24 hours.
-- **D30 Retention:** > 30% monthly active user retention.
-- **Export Rate:** > 80% of generated documents downloaded or copied.
-
-## 12. Recommended Next Steps
-1. Conduct 10 structured interviews with target users to validate problem severity.
-2. Deploy the MVP targeting a single core persona segment.
-3. Establish key analytics events to monitor activation and drop-off points.
-
----
-
-## Key Inputs for Downstream Planning
-* **Core Problem:** Manual, fragmented planning workflows causing execution delays.
-* **Primary User:** Founders and product builders executing on ${cleanIdea}.
-* **Core Value Proposition:** Automated, end-to-end strategic blueprint synthesis.
-* **Primary Business Model:** Tiered SaaS Subscription.
-* **MVP Focus:** Core blueprint generation and document export.
-* **Critical Assumptions:** Users prefer structured outputs over generic chat prompts.
-* **Critical Risks or Constraints:** AI provider latency and rate-limiting.`;
+  return {
+    id: doc.id,
+    title: doc.title,
+    icon: meta.icon,
+    status: "ready",
+    content: doc.content,
+    color: meta.color,
+  };
 }
 
-function generateDocuments(idea: string): ProjectDocument[] {
-  const name = idea.split(" ").slice(0, 3).join("").replace(/[^a-zA-Z]/g, "");
-
-  // Read enabled agents and per-agent assigned models from localStorage
-  let activeAgentIds: Set<string> | null = null;
-  const agentModelsMap = new Map<string, string>();
-
-  try {
-    const raw = typeof window !== "undefined" ? localStorage.getItem("promptforge_agent_configs") : null;
-    if (raw) {
-      const configs = JSON.parse(raw) as { id: string; active?: boolean; model?: string }[];
-      const activeList = configs.filter((c) => c.active !== false).map((c) => c.id);
-      if (activeList.length > 0) {
-        activeAgentIds = new Set(activeList);
-      }
-      for (const c of configs) {
-        if (c.model) {
-          agentModelsMap.set(c.id, c.model);
-        }
-      }
-    }
-  } catch {
-    // fallback
-  }
-
-  const getModelForAgent = (agentId: string) =>
-    agentModelsMap.get(agentId) || "meta-llama/llama-3.3-70b-instruct";
-
-  const allPossibleDocs: { agentId: string; doc: ProjectDocument }[] = [
-    {
-      agentId: "biz-analysis",
-      doc: {
-        id: "biz-analysis",
-        title: "Business Analysis Document",
-        icon: <MapIcon size={16} />,
-        status: "ready",
-        color: "#059669",
-        aiModel: getModelForAgent("biz-analysis"),
-        content: generateBusinessAnalysisContent(idea, getModelForAgent("biz-analysis")),
-      },
-    },
-    {
-      agentId: "prd",
-      doc: {
-        id: "prd",
-        title: "Product Requirements Document",
-        icon: <FileText size={16} />,
-        status: "ready",
-        color: "#5b42f3",
-        aiModel: getModelForAgent("prd"),
-        content: `# Product Requirements Document\n## ${idea}\n\n> **Agent Execution Model:** \`${getModelForAgent("prd")}\` \n\n### Overview\nThis PRD outlines the product vision, objectives, and detailed requirements for ${idea}.\n\n### Problem Statement\nUsers currently face challenges with existing solutions. This product will address these gaps through intelligent automation and intuitive UX.\n\n### Goals & Objectives\n- Deliver a seamless user experience with <2s page load times\n- Achieve 99.9% uptime SLA for production deployment\n- Support horizontal scaling to 100k+ concurrent users\n\n### User Stories\n1. As a user, I can sign up and onboard within 60 seconds\n2. As a user, I can access core features without friction\n3. As an admin, I can monitor system health via a dashboard\n\n### Success Metrics\n- Monthly Active Users (MAU) growth of 20% MoM\n- Net Promoter Score (NPS) > 50\n- Core feature adoption rate > 70%`,
-      },
-    },
-    {
-      agentId: "sys-arch",
-      doc: {
-        id: "arch",
-        title: "Architecture Blueprint",
-        icon: <Layers size={16} />,
-        status: "ready",
-        color: "#0891b2",
-        aiModel: getModelForAgent("sys-arch"),
-        content: `# Architecture Blueprint\n## ${idea}\n\n> **Agent Execution Model:** \`${getModelForAgent("sys-arch")}\` \n\n### System Overview\nThis document describes the high-level architecture for ${idea}, including infrastructure, services, and data flows.`,
-      },
-    },
-    {
-      agentId: "db-design",
-      doc: {
-        id: "db-design",
-        title: "Database Schema Blueprint",
-        icon: <Layers size={16} />,
-        status: "ready",
-        color: "#4f46e5",
-        aiModel: getModelForAgent("db-design"),
-        content: `# Database Schema Blueprint\n## ${idea}\n\n> **Agent Execution Model:** \`${getModelForAgent("db-design")}\` \n\n### Database Engine\nPostgreSQL 16 with Row-Level Security (RLS)`,
-      },
-    },
-    {
-      agentId: "api-spec",
-      doc: {
-        id: "api",
-        title: "API Schema",
-        icon: <Code2 size={16} />,
-        status: "ready",
-        color: "#d97706",
-        aiModel: getModelForAgent("api-spec"),
-        content: `# API Schema\n## ${idea} — REST API v1\n\n> **Agent Execution Model:** \`${getModelForAgent("api-spec")}\` \n\n### Base URL\n\`https://api.${name.toLowerCase()}.com/v1\``,
-      },
-    },
-    {
-      agentId: "frontend-bp",
-      doc: {
-        id: "ux",
-        title: "UX Research Report",
-        icon: <Users size={16} />,
-        status: "ready",
-        color: "#7c3aed",
-        aiModel: getModelForAgent("frontend-bp"),
-        content: `# UX Research Report\n## ${idea}\n\n> **Agent Execution Model:** \`${getModelForAgent("frontend-bp")}\``,
-      },
-    },
-    {
-      agentId: "security",
-      doc: {
-        id: "security",
-        title: "Security Specification",
-        icon: <Shield size={16} />,
-        status: "ready",
-        color: "#dc2626",
-        aiModel: getModelForAgent("security"),
-        content: `# Security Specification\n## ${idea}\n\n> **Agent Execution Model:** \`${getModelForAgent("security")}\``,
-      },
-    },
-    {
-      agentId: "backend-bp",
-      doc: {
-        id: "analytics",
-        title: "Analytics Strategy",
-        icon: <BarChart3 size={16} />,
-        status: "ready",
-        color: "#0284c7",
-        aiModel: getModelForAgent("backend-bp"),
-        content: `# Analytics Strategy\n## ${idea}\n\n> **Agent Execution Model:** \`${getModelForAgent("backend-bp")}\``,
-      },
-    },
-    {
-      agentId: "devops",
-      doc: {
-        id: "devops",
-        title: "DevOps & CI/CD Blueprint",
-        icon: <GitBranch size={16} />,
-        status: "ready",
-        color: "#e11d48",
-        aiModel: getModelForAgent("devops"),
-        content: `# DevOps & CI/CD Blueprint\n## ${idea}\n\n> **Agent Execution Model:** \`${getModelForAgent("devops")}\``,
-      },
-    },
-  ];
-
-  if (!activeAgentIds) {
-    return allPossibleDocs.map((item) => item.doc);
-  }
-
-  const filtered = allPossibleDocs
-    .filter((item) => activeAgentIds!.has(item.agentId))
-    .map((item) => item.doc);
-
-  return filtered.length > 0 ? filtered : [allPossibleDocs[0].doc];
+function projectTitleFromIdea(idea: string): string {
+  const raw = idea
+    .trim()
+    .split(" ")
+    .slice(0, 4)
+    .join(" ")
+    .replace(/[^a-zA-Z0-9\s]/g, "");
+  return raw ? raw.charAt(0).toUpperCase() + raw.slice(1) : "New AI Blueprint";
 }
 
 // ── Mock Domains ──────────────────────────────────────────────────────────────
@@ -511,25 +331,12 @@ function DomainRow({ domain }: { domain: Domain }) {
 }
 
 // ── Generating Animation ───────────────────────────────────────────────────────
-const GENERATION_STEPS = [
-  "Analyzing your idea...",
-  "Crafting PRD & Requirements...",
-  "Designing Architecture Blueprint...",
-  "Building Product Roadmap...",
-  "Generating API Schema...",
-  "Compiling UX Research...",
-  "Writing Security Specification...",
-  "Finalizing DevOps Blueprint...",
-  "Matching domain names...",
-  "Blueprint complete ✓",
-];
-
-// ── Main Page ─────────────────────────────────────────────────────────────────
 export default function NewProjectPage() {
   const { addProject, projectLimitReached, maxProjects, projects } = useProjects();
   const [idea, setIdea] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
-  const [generationStep, setGenerationStep] = useState(0);
+  const [generationJobId, setGenerationJobId] = useState<string | null>(null);
+  const [apiProjectId, setApiProjectId] = useState<string | null>(null);
   const [generated, setGenerated] = useState(false);
   const [createdProject, setCreatedProject] = useState<UserProject | null>(null);
   const [documents, setDocuments] = useState<ProjectDocument[]>([]);
@@ -537,6 +344,7 @@ export default function NewProjectPage() {
   const [selectedDoc, setSelectedDoc] = useState<ProjectDocument | null>(null);
   const [showDomains, setShowDomains] = useState(true);
   const [limitError, setLimitError] = useState<string | null>(null);
+  const [generationError, setGenerationError] = useState<string | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   const PROMPT_EXAMPLES = [
@@ -547,6 +355,47 @@ export default function NewProjectPage() {
   ];
 
   const [exampleIdx, setExampleIdx] = useState(0);
+
+  const handleGenerationComplete = async () => {
+    if (!apiProjectId) {
+      setIsGenerating(false);
+      setGenerationJobId(null);
+      return;
+    }
+
+    try {
+      const apiDocs = await projectsAPI.getProjectDocuments(apiProjectId);
+      const generatedDocs = apiDocs.map(mapApiDocumentToUi);
+      const generatedDomains = generateDomains(idea);
+
+      setDocuments(generatedDocs);
+      setDomains(generatedDomains);
+
+      const newProj = addProject({
+        idea,
+        projectId: apiProjectId,
+        documents: generatedDocs.map((d) => ({
+          id: d.id,
+          title: d.title,
+          iconName: d.id,
+          status: d.status,
+          content: d.content,
+          color: d.color,
+        })),
+        domains: generatedDomains,
+      });
+
+      setCreatedProject({ ...newProj, id: apiProjectId });
+      setGenerated(true);
+    } catch (err) {
+      setGenerationError(
+        err instanceof Error ? err.message : "Failed to load generated documents.",
+      );
+    } finally {
+      setIsGenerating(false);
+      setGenerationJobId(null);
+    }
+  };
 
   const handleGenerate = async () => {
     if (!idea.trim() || isGenerating) return;
@@ -559,45 +408,43 @@ export default function NewProjectPage() {
     }
 
     setLimitError(null);
+    setGenerationError(null);
     setIsGenerating(true);
-    setGenerationStep(0);
-
-    // Simulate step-by-step generation
-    for (let i = 0; i < GENERATION_STEPS.length; i++) {
-      await new Promise((r) => setTimeout(r, 420));
-      setGenerationStep(i);
-    }
-
-    const generatedDocs = generateDocuments(idea);
-    const generatedDomains = generateDomains(idea);
-
-    setDocuments(generatedDocs);
-    setDomains(generatedDomains);
+    setGenerated(false);
+    setDocuments([]);
+    setGenerationJobId(null);
+    setApiProjectId(null);
 
     try {
-      // Save project into ProjectsContext
-      const newProj = addProject({
-        idea,
-        documents: generatedDocs.map((d) => ({
-          id: d.id,
-          title: d.title,
-          iconName: d.id,
-          status: d.status,
-          content: d.content,
-          color: d.color,
-        })),
-        domains: generatedDomains,
+      const title = projectTitleFromIdea(idea);
+      const genOptions = readAgentGenerationOptions();
+
+      const project = await projectsAPI.createProject({
+        name: title,
+        description: idea.trim(),
+        scaleTarget: "medium",
       });
 
-      setCreatedProject(newProj);
-      setGenerated(true);
+      setApiProjectId(project.id);
+
+      const { jobId } = await projectsAPI.startGeneration(project.id, {
+        aiProvider: genOptions.aiProvider,
+        aiModel: genOptions.aiModel,
+        enabledAgents: genOptions.enabledAgents,
+        agentModels: genOptions.agentModels,
+      });
+
+      setGenerationJobId(jobId);
     } catch (err) {
       if (err instanceof ProjectLimitError) {
         setLimitError(err.message);
       } else {
-        setLimitError("Could not create project. Please try again.");
+        setGenerationError(
+          err instanceof Error
+            ? err.message
+            : "Generation failed. Check that you are signed in and the API is running.",
+        );
       }
-    } finally {
       setIsGenerating(false);
     }
   };
@@ -715,6 +562,10 @@ export default function NewProjectPage() {
           <p className={styles.limitError}>{limitError}</p>
         )}
 
+        {generationError && (
+          <p className={styles.limitError}>{generationError}</p>
+        )}
+
         {/* ── Idea Input Box ── */}
         <motion.div
           className={styles.promptBox}
@@ -781,7 +632,7 @@ export default function NewProjectPage() {
 
       {/* ── Generation Progress ── */}
       <AnimatePresence>
-        {isGenerating && (
+        {isGenerating && generationJobId && (
           <motion.div
             className={styles.generationProgress}
             initial={{ opacity: 0, height: 0 }}
@@ -789,22 +640,17 @@ export default function NewProjectPage() {
             exit={{ opacity: 0, height: 0 }}
           >
             <div className={styles.genProgressInner}>
-              <div className={styles.genBar}>
-                <motion.div
-                  className={styles.genBarFill}
-                  animate={{
-                    width: `${((generationStep + 1) / GENERATION_STEPS.length) * 100}%`,
-                  }}
-                  transition={{ duration: 0.4 }}
-                />
-              </div>
-              <div className={styles.genStepRow}>
-                <Loader2 size={14} className={styles.spin} />
-                <span>{GENERATION_STEPS[generationStep]}</span>
-                <span className={styles.genPercent}>
-                  {Math.round(((generationStep + 1) / GENERATION_STEPS.length) * 100)}%
-                </span>
-              </div>
+              <GenerationProgress
+                jobId={generationJobId}
+                onComplete={() => {
+                  void handleGenerationComplete();
+                }}
+                onError={(message) => {
+                  setGenerationError(message);
+                  setIsGenerating(false);
+                  setGenerationJobId(null);
+                }}
+              />
             </div>
           </motion.div>
         )}

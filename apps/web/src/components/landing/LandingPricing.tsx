@@ -3,7 +3,6 @@
 import { Check, Sparkles } from "lucide-react";
 import Link from "next/link";
 
-import { CardHover } from "./CardHover";
 import { Reveal } from "./Reveal";
 import { RevealItem, RevealStagger } from "./RevealStagger";
 import styles from "./sections.module.css";
@@ -12,46 +11,65 @@ const plans = [
   {
     name: "Free",
     price: "$0",
-    period: "forever",
-    desc: "For exploring your first idea.",
-    cta: "Start free",
+    period: "/mo",
+    desc: "For getting started",
+    cta: "GET STARTED",
     href: "/register",
+    featured: false,
     features: [
-      "3 projects",
-      "Core blueprint agents",
-      "PRD + architecture docs",
-      "Markdown export",
+      "1 Project",
+      "3 AI Generations",
+      "Basic Templates",
+      "Community Support",
     ],
   },
   {
     name: "Pro",
-    price: "$29",
-    period: "/ month",
-    desc: "For builders shipping real products.",
-    cta: "Get Pro",
+    price: "$19",
+    period: "/mo",
+    desc: "For individual builders",
+    cta: "START PRO TRIAL",
     href: "/register",
-    featured: true,
+    featured: false,
     features: [
-      "Unlimited projects",
-      "All 11 specialized agents",
-      "Cursor-ready prompt export",
-      "Security & scalability review",
-      "Priority generation queue",
+      "Unlimited Projects",
+      "Unlimited Generations",
+      "All Templates",
+      "Export All Formats",
+      "Priority Support",
     ],
   },
   {
     name: "Team",
-    price: "$79",
-    period: "/ month",
-    desc: "For teams planning together.",
-    cta: "Contact sales",
+    price: "$49",
+    period: "/mo",
+    desc: "For growing teams",
+    cta: "START TEAM TRIAL",
     href: "/register",
+    featured: true,
+    badge: "Most Popular",
     features: [
       "Everything in Pro",
-      "5 team seats included",
-      "Shared workspace & history",
-      "SSO & role permissions",
-      "Dedicated support",
+      "Team Workspace",
+      "Collaboration Tools",
+      "Revision History",
+      "Advanced Permissions",
+    ],
+  },
+  {
+    name: "Enterprise",
+    price: "Custom",
+    period: "",
+    desc: "For large organizations",
+    cta: "TALK TO SALES",
+    href: "mailto:sales@promptforge.app",
+    featured: false,
+    features: [
+      "Everything in Team",
+      "SSO & SAML",
+      "Custom Integrations",
+      "Dedicated Support",
+      "SLA & Compliance",
     ],
   },
 ];
@@ -59,67 +77,58 @@ const plans = [
 export function LandingPricing() {
   return (
     <section id="pricing" className={styles.section}>
-      <div className={`${styles.glow} ${styles.glowRight}`} aria-hidden />
-
-      <Reveal className={styles.pricingHead}>
-        <span className={styles.index}>◇ 04 — Plans</span>
-        <span className={styles.eyebrow}>Pricing</span>
+      <Reveal className={styles.pricingHeadCenter}>
+        <span className={styles.eyebrow}>SIMPLE, TRANSPARENT PRICING</span>
         <h2 className={styles.title}>
-          Scale as <span className={styles.titleAccent}>you grow</span>
+          Choose the plan that&apos;s right for you
         </h2>
-        <p className={styles.lead}>
-          Start free, upgrade when your ideas outgrow the plan. No credit card
-          required to begin.
-        </p>
       </Reveal>
 
-      <RevealStagger className={styles.pricingGrid} stagger={0.08}>
-        {plans.map((plan) => {
-          const card = (
-            <article
-              className={`${styles.priceCard} ${
-                plan.featured ? styles.priceFeatured : ""
+      <RevealStagger className={styles.pricingFourGrid} stagger={0.06}>
+        {plans.map((plan) => (
+          <RevealItem key={plan.name}>
+            <div
+              className={`${styles.newPriceCard} ${
+                plan.featured ? styles.newPriceFeatured : ""
               }`}
               data-cursor-hover
             >
-              {plan.featured && (
-                <span className={styles.priceBadge}>
-                  <Sparkles size={11} /> Most popular
-                </span>
+              {plan.badge && (
+                <div className={styles.newPriceBadge}>
+                  <Sparkles size={10} /> {plan.badge}
+                </div>
               )}
-              <span className={styles.priceTier}>{plan.name}</span>
-              <div className={styles.priceAmount}>{plan.price}</div>
-              <div className={styles.pricePeriod}>{plan.period}</div>
-              <p className={styles.priceBlurb}>{plan.desc}</p>
-              <ul className={styles.priceList}>
+              <div className={styles.newPriceTier}>{plan.name}</div>
+              <div className={styles.newPriceAmountRow}>
+                <span className={styles.newPriceAmount}>{plan.price}</span>
+                <span className={styles.newPricePeriod}>{plan.period}</span>
+              </div>
+              <div className={styles.newPriceBlurb}>{plan.desc}</div>
+
+              <ul className={styles.newPriceList}>
                 {plan.features.map((f) => (
                   <li key={f}>
-                    <span className={styles.priceCheck}>
+                    <span className={styles.newPriceCheck}>
                       <Check size={11} strokeWidth={3} />
                     </span>
                     {f}
                   </li>
                 ))}
               </ul>
+
               <Link
                 href={plan.href}
                 className={
                   plan.featured
-                    ? `${styles.priceBtn} ${styles.priceBtnPrimary}`
-                    : `${styles.priceBtn} ${styles.priceBtnGhost}`
+                    ? `${styles.newPriceBtn} ${styles.newPriceBtnPrimary}`
+                    : `${styles.newPriceBtn} ${styles.newPriceBtnGhost}`
                 }
               >
                 {plan.cta}
               </Link>
-            </article>
-          );
-
-          return (
-            <RevealItem key={plan.name}>
-              {plan.featured ? <CardHover max={2.5}>{card}</CardHover> : card}
-            </RevealItem>
-          );
-        })}
+            </div>
+          </RevealItem>
+        ))}
       </RevealStagger>
     </section>
   );

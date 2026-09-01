@@ -1,49 +1,30 @@
 "use client";
 
-import {
-  Github,
-  Instagram,
-  Linkedin,
-  Twitter,
-} from "lucide-react";
-import Image from "next/image";
-import Link from "next/link";
+import { Sparkles, Twitter, Github, Linkedin, Disc as Discord, ArrowRight, ArrowUp } from "lucide-react";
 
 import styles from "./sections.module.css";
 
-function scrollTo(e: React.MouseEvent<HTMLAnchorElement>, id: string) {
-  e.preventDefault();
-  document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
-}
-
 const socials = [
-  { label: "X", href: "https://x.com", Icon: Twitter },
-  { label: "Instagram", href: "https://instagram.com", Icon: Instagram },
-  { label: "LinkedIn", href: "https://linkedin.com", Icon: Linkedin },
+  { label: "Twitter", href: "https://x.com", Icon: Twitter },
   { label: "GitHub", href: "https://github.com", Icon: Github },
-] as const;
+  { label: "Discord", href: "https://discord.com", Icon: Discord },
+  { label: "LinkedIn", href: "https://linkedin.com", Icon: Linkedin },
+];
 
 export function LandingFooter() {
   return (
-    <footer className={styles.footer}>
-      <div className={styles.footerInner}>
-        <div className={styles.footerGrid}>
-          <div className={styles.footerBrandBlock}>
-            <Link href="/" className={styles.footerBrand}>
-              <Image
-                src="/landing/logo.png"
-                alt=""
-                width={28}
-                height={28}
-                className={styles.footerLogo}
-              />
-              <span>PromptForge</span>
-            </Link>
-            <p className={styles.footerTag}>
-              PromptForge helps developers plan before they build — describe
-              your idea and get the documents your project needs.
+    <footer className={styles.darkFooter}>
+      <div className={styles.darkFooterInner}>
+        <div className={styles.darkFooterGrid}>
+          <div className={styles.darkFooterBrandCol}>
+            <div className={styles.darkFooterLogo}>
+              <Sparkles size={18} color="#8b5cf6" />
+              <span>PROMPTFORGE</span>
+            </div>
+            <p className={styles.darkFooterTag}>
+              An AI project planner built for developers and teams.
             </p>
-            <div className={styles.footerSocials}>
+            <div className={styles.darkFooterSocials}>
               {socials.map(({ label, href, Icon }) => (
                 <a
                   key={label}
@@ -51,66 +32,69 @@ export function LandingFooter() {
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label={label}
-                  className={styles.footerSocial}
+                  className={styles.darkFooterSocial}
                 >
-                  <Icon size={18} strokeWidth={1.75} />
+                  <Icon size={15} />
                 </a>
               ))}
             </div>
           </div>
 
-          <div className={styles.footerCols}>
-            <div className={styles.footerCol}>
+          <div className={styles.darkFooterLinkCols}>
+            <div className={styles.darkFooterCol}>
               <h4>Product</h4>
-              <a href="#features" onClick={(e) => scrollTo(e, "features")}>
-                Features
-              </a>
-              <a href="#pricing" onClick={(e) => scrollTo(e, "pricing")}>
-                Pricing
-              </a>
-              <a href="#platform" onClick={(e) => scrollTo(e, "platform")}>
-                Platform
-              </a>
-              <a href="#product" onClick={(e) => scrollTo(e, "product")}>
-                How it works
-              </a>
+              <a href="#how-it-works">Features</a>
+              <a href="#how-it-works">How it Works</a>
+              <a href="#documents">Templates</a>
+              <a href="#how-it-works">Changelog</a>
             </div>
 
-            <div className={styles.footerCol}>
-              <h4>Resources</h4>
-              <a href="#docs" onClick={(e) => scrollTo(e, "docs")}>
-                Documentation
-              </a>
-              <a href="#faq" onClick={(e) => scrollTo(e, "faq")}>
-                FAQ
-              </a>
-              <Link href="/register">Get started</Link>
-              <Link href="/login">Sign in</Link>
-            </div>
-
-            <div className={styles.footerCol}>
+            <div className={styles.darkFooterCol}>
               <h4>Company</h4>
-              <a href="#platform" onClick={(e) => scrollTo(e, "platform")}>
-                About
-              </a>
+              <a href="#workspace">About</a>
+              <a href="#workspace">Blog</a>
+              <a href="#workspace">Careers</a>
               <a href="mailto:hello@promptforge.app">Contact</a>
-              <Link href="/register">Start free</Link>
-              <a href="#pricing" onClick={(e) => scrollTo(e, "pricing")}>
-                Plans
-              </a>
             </div>
+
+            <div className={styles.darkFooterCol}>
+              <h4>Resources</h4>
+              <a href="#documents">Documentation</a>
+              <a href="#documents">API Reference</a>
+              <a href="#trust">Community</a>
+            </div>
+
+            <div className={styles.darkFooterCol}>
+              <h4>Legal</h4>
+              <a href="#privacy">Privacy Policy</a>
+              <a href="#terms">Terms of Service</a>
+              <a href="#security">Security</a>
+              <a href="#status">Status</a>
+            </div>
+          </div>
+
+          <div className={styles.darkFooterSubscribeCol}>
+            <h4>Stay in the loop</h4>
+            <p>Get product updates and AI engineering insights straight to your inbox.</p>
+            <form onSubmit={(e) => e.preventDefault()} className={styles.darkFooterForm}>
+              <input type="email" placeholder="Enter your email" className={styles.darkFooterInput} />
+              <button type="submit" className={styles.darkFooterSubmit} aria-label="Subscribe">
+                <ArrowRight size={14} />
+              </button>
+            </form>
           </div>
         </div>
 
-        <div className={styles.footerBar}>
-          <span>
-            © {new Date().getFullYear()} PromptForge. All rights reserved.
-          </span>
-          <div className={styles.footerLegal}>
-            <a href="#privacy">Privacy Policy</a>
-            <a href="#terms">Terms of Service</a>
-            <a href="#cookies">Cookies Settings</a>
-          </div>
+        <div className={styles.darkFooterBottom}>
+          <span>© 2024 PromptForge</span>
+          <button
+            type="button"
+            className={styles.darkFooterBackTop}
+            onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+            aria-label="Back to top"
+          >
+            <ArrowUp size={14} />
+          </button>
         </div>
       </div>
     </footer>

@@ -44,6 +44,7 @@ export interface CreateProjectParams {
   idea: string;
   documents: ProjectDocumentItem[];
   domains: DomainItem[];
+  projectId?: string;
   scaleTarget?: "Starter" | "Medium" | "Enterprise";
   aiModel?: string;
 }
@@ -132,7 +133,9 @@ export function ProjectsProvider({ children }: { children: React.ReactNode }) {
         .replace(/[^a-zA-Z0-9\s]/g, "");
       const title = rawTitle ? rawTitle.charAt(0).toUpperCase() + rawTitle.slice(1) : "New AI Blueprint";
 
-      const id = `proj_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+      const id =
+        params.projectId ||
+        `proj_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
       const subId = `ID: PF-${Math.floor(100 + Math.random() * 900)}`;
 
       const newProject: UserProject = {

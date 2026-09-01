@@ -34,7 +34,7 @@ export interface CreateProjectInput {
   name: string;
   description: string;
   techPreferences?: Record<string, unknown>;
-  scaleTarget?: string;
+  scaleTarget?: "small" | "medium" | "large" | "enterprise";
 }
 
 export interface ProjectDocument {
@@ -141,13 +141,20 @@ class ProjectsAPI {
   }
 
   async createProject(data: CreateProjectInput): Promise<Project> {
-    const result = await this.request<Project>("/projects", {
+    const result = await this.request<{ project: Project } | Project>("/projects", {
       method: "POST",
-      body: JSON.stringify(data),
+      body: JSON.stringify({
+        title: data.name,
+        description: data.description,
+        techPreferences: data.techPreferences,
+        scaleTarget: data.scaleTarget,
+      }),
     });
-    // Invalidate projects list cache
-    cache.invalidate('projects:list');
-    return result;
+    cache.invalidate("projects:list");
+    if (result && typeof result === "object" && "project" in result) {
+      return result.project;
+    }
+    return result as Project;
   }
 
   async updateProject(id: string, data: Partial<CreateProjectInput>): Promise<Project> {
@@ -226,9 +233,12 @@ class ProjectsAPI {
     const cached = cache.get<ProjectDocument[]>(cacheKey);
     if (cached) return cached;
     
-    const data = await this.request<ProjectDocument[]>(`/projects/${id}/documents`);
-    cache.set(cacheKey, data);
-    return data;
+    const data = await this.request<{ data?: ProjectDocument[] } | ProjectDocument[]>(
+      `/projects/${id}/documents`,
+    );
+    const documents = Array.isArray(data) ? data : data.data ?? [];
+    cache.set(cacheKey, documents);
+    return documents;
   }
 
   async getDocument(projectId: string, documentId: string): Promise<ProjectDocument> {

@@ -1,117 +1,102 @@
 "use client";
 
-import {
-  FileText,
-  Network,
-  Database,
-  Webhook,
-  Terminal,
-  FileDown,
-} from "lucide-react";
-import { useState } from "react";
+import { FileText, Cpu, Database, Webhook, MapPin, Terminal, ArrowRight } from "lucide-react";
 
-import { OutputPreviewVisual } from "./OutputPreviewVisual";
-import { Reveal } from "./Reveal";
+import { RevealItem, RevealStagger } from "./RevealStagger";
 import styles from "./sections.module.css";
 
-const outputs = [
+const docCards = [
   {
-    id: "prd",
     icon: FileText,
-    title: "PRD & user stories",
-    hint: "Goals, scope, acceptance criteria",
+    title: "PRD Document",
+    points: ["Goals & Overview", "User Stories", "Requirements", "Acceptance Criteria"],
+    file: "prd.md",
+    color: "#6366f1",
+    bg: "rgba(99, 102, 241, 0.1)",
   },
   {
-    id: "arch",
-    icon: Network,
-    title: "System architecture",
-    hint: "Services, flows, tradeoffs",
+    icon: Cpu,
+    title: "Architecture",
+    points: ["System Design", "Component Diagram", "Data Flow", "Tech Stack"],
+    file: "architecture.md",
+    color: "#8b5cf6",
+    bg: "rgba(139, 92, 246, 0.1)",
   },
   {
-    id: "db",
     icon: Database,
-    title: "Database schema",
-    hint: "Models, relations, indexes",
+    title: "Database Schema",
+    points: ["Tables & Relations", "Indexes", "Constraints", "ER Diagram"],
+    file: "schema.sql",
+    color: "#3b82f6",
+    bg: "rgba(59, 130, 246, 0.1)",
   },
   {
-    id: "api",
     icon: Webhook,
-    title: "API specification",
-    hint: "Endpoints and contracts",
+    title: "API Specification",
+    points: ["Endpoints", "Parameters", "Responses", "Auth & Errors"],
+    file: "openapi.yaml",
+    color: "#059669",
+    bg: "rgba(5, 150, 105, 0.1)",
   },
   {
-    id: "cursor",
-    icon: Terminal,
-    title: "Cursor-ready prompts",
-    hint: "Task prompts for your IDE",
+    icon: MapPin,
+    title: "Roadmap & Tasks",
+    points: ["Milestones", "Tasks", "Timeline", "Dependencies"],
+    file: "roadmap.pdf",
+    color: "#d97706",
+    bg: "rgba(217, 119, 6, 0.1)",
   },
-] as const;
-
-const exports = ["Markdown", "PDF", "JSON", "ZIP"];
+  {
+    icon: Terminal,
+    title: "Cursor Prompts",
+    points: ["AI Prompts Pack", "Code Generation", "Best Practices", "Review Checklist"],
+    file: "prompts.txt",
+    color: "#ec4899",
+    bg: "rgba(236, 72, 153, 0.1)",
+  },
+];
 
 export function LandingOutputs() {
-  const [active, setActive] = useState<(typeof outputs)[number]["id"]>("prd");
-  const current = outputs.find((o) => o.id === active) ?? outputs[0];
-
   return (
-    <section id="outputs" className={`${styles.section} ${styles.saasSection}`}>
-      <Reveal className={styles.saasIntro}>
-        <span className={styles.index}>◇ 02 — Deliverables</span>
-        <span className={styles.eyebrow}>What you get</span>
-        <h2 className={styles.saasTitle}>
-          Production-ready <span className={styles.titleAccent}>artifacts</span>
-        </h2>
-        <p className={styles.saasLead}>
-          Structured docs you can edit, share, and export — the same layers a
-          senior team would write before coding.
-        </p>
-      </Reveal>
-
-      <Reveal delay={60}>
-        <div className={styles.workspace}>
-          <aside className={styles.workspaceNav} aria-label="Deliverable types">
-            <p className={styles.workspaceNavLabel}>Documents</p>
-            <div className={styles.outputTabs}>
-              {outputs.map(({ id, icon: Icon, title, hint }) => (
-                <button
-                  key={id}
-                  type="button"
-                  className={`${styles.outputTab} ${active === id ? styles.outputTabActive : ""}`}
-                  onClick={() => setActive(id)}
-                  data-cursor-hover
-                >
-                  <span className={styles.outputTabIcon}>
-                    <Icon size={15} strokeWidth={1.75} />
-                  </span>
-                  <span className={styles.outputTabText}>
-                    <span className={styles.outputTabTitle}>{title}</span>
-                    <span className={styles.outputTabHint}>{hint}</span>
-                  </span>
-                </button>
-              ))}
-            </div>
-            <div className={styles.exportRow}>
-              {exports.map((fmt) => (
-                <span key={fmt} className={styles.exportChip}>
-                  <FileDown size={11} />
-                  {fmt}
-                </span>
-              ))}
-            </div>
-          </aside>
-
-          <div className={styles.workspacePreview}>
-            <div className={styles.previewPanel}>
-              <div className={styles.previewHeader}>
-                <current.icon size={16} strokeWidth={1.75} />
-                <span>{current.title}</span>
-                <span className={styles.previewLive}>Live preview</span>
-              </div>
-              <OutputPreviewVisual id={current.id} />
-            </div>
-          </div>
+    <section className={`${styles.section} ${styles.sectionAlt}`} id="documents">
+      <div className={styles.outputsHeader}>
+        <div>
+          <span className={styles.eyebrow}>EVERYTHING YOU NEED</span>
+          <h2 className={styles.title}>
+            All the <span className={styles.titleAccent}>documents</span> your project needs
+          </h2>
         </div>
-      </Reveal>
+        <a href="#documents" className={styles.outputsViewAllLink}>
+          View all document types <ArrowRight size={14} />
+        </a>
+      </div>
+
+      <RevealStagger className={styles.outputsGrid} stagger={0.06}>
+        {docCards.map((card) => {
+          const Icon = card.icon;
+          return (
+            <RevealItem key={card.title}>
+              <div className={styles.outputCard} data-cursor-hover>
+                <div className={styles.outputCardHeader}>
+                  <div
+                    className={styles.outputIconBox}
+                    style={{ background: card.bg, color: card.color }}
+                  >
+                    <Icon size={16} />
+                  </div>
+                  <h3 className={styles.outputTitle}>{card.title}</h3>
+                </div>
+                <ul className={styles.outputPoints}>
+                  {card.points.map((p) => (
+                    <li key={p}>{p}</li>
+                  ))}
+                </ul>
+                <div className={styles.outputFileChip}>{card.file}</div>
+              </div>
+            </RevealItem>
+          );
+        })}
+      </RevealStagger>
     </section>
   );
 }
