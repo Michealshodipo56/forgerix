@@ -3,6 +3,17 @@ const DEFAULT_FALLBACK_ORIGIN = "https://forgerix-cvvp.onrender.com";
 
 const FAILOVER_KEY = "pf_api_failover_active";
 
+function useDevApiProxy(): boolean {
+  if (typeof window === "undefined") {
+    return process.env.NEXT_PUBLIC_USE_API_PROXY === "true";
+  }
+  return (
+    process.env.NEXT_PUBLIC_USE_API_PROXY === "true" ||
+    (process.env.NODE_ENV === "development" &&
+      window.location.hostname === "localhost")
+  );
+}
+
 // ─── helpers ──────────────────────────────────────────────────────────────────
 
 function stripTrailingSlash(s: string) {
@@ -47,6 +58,13 @@ function isFailoverActive(): boolean {
  * Returns the fallback origin when failover is active.
  */
 export function getApiOrigin(): string {
+  if (useDevApiProxy()) {
+    if (typeof window !== "undefined") {
+      return window.location.origin;
+    }
+    return "http://localhost:3000";
+  }
+
   return isFailoverActive()
     ? toOrigin(getFallbackOriginRaw())
     : toOrigin(getPrimaryOriginRaw());
@@ -54,12 +72,15 @@ export function getApiOrigin(): string {
 
 /** REST base URL — always ends with /api/v1 */
 export function getApiBaseUrl(): string {
+  if (useDevApiProxy()) {
+    return "/api/v1";
+  }
   return `${getApiOrigin()}/api/v1`;
 }
 
 // ─── Global fetch interceptor (client-side only) ──────────────────────────────
 
-if (typeof window !== "undefined") {
+if (typeof window !== "undefined" && !useDevApiProxy()) {
   const primaryBase = stripTrailingSlash(getPrimaryOriginRaw()); // e.g. https://api.app.com/api/v1
   const fallbackBase = stripTrailingSlash(getFallbackOriginRaw());
 

@@ -50,16 +50,16 @@ export function LandingDashboard() {
   const [activeTab, setActiveTab] = useState("Overview");
 
   return (
-    <section className={styles.section} id="workspace">
-      <div className={styles.hubGrid}>
+    <section className={styles.saasSection} id="workspace">
+      <div className={styles.saasLayout}>
         {/* Left side copy */}
-        <Reveal variant="left" className={styles.hubCopy}>
+        <Reveal variant="left" className={styles.saasCopy}>
           <span className={styles.eyebrow}>YOUR CENTRAL HUB</span>
-          <h2 className={styles.title}>
+          <h2 className={styles.saasTitle}>
             Everything in one <br />
             beautiful <span className={styles.titleAccent}>workspace</span>
           </h2>
-          <p className={styles.lead}>
+          <p className={styles.saasLead}>
             Manage projects, collaborate with your team, and keep every document organized.
           </p>
 
@@ -82,7 +82,7 @@ export function LandingDashboard() {
         </Reveal>
 
         {/* Right side mockup card */}
-        <Reveal variant="right" delay={100} className={styles.hubMockupWrap}>
+        <Reveal variant="right" delay={100} className={styles.saasVisual}>
           <div className={styles.hubMockupCard} data-cursor-hover>
             {/* Top header bar */}
             <div className={styles.hubMockupHeader}>

@@ -47,9 +47,11 @@ export function LandingTrustModels() {
               </div>
             </div>
           </div>
+        </Reveal>
 
+        <Reveal className={styles.trustMiddle}>
           <div className={styles.modelsCard}>
-            <span className={styles.modelsCardTag}>POWERED WITH THE BEST MODELS.</span>
+            <span className={styles.modelsCardTag}>WORKS WITH OUR BEST MODELS.</span>
             <div className={styles.modelsGrid}>
               {models.map((m) => (
                 <div key={m.name} className={styles.modelChip}>

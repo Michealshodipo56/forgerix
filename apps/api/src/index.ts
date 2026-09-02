@@ -1,7 +1,7 @@
+import "./load-env";
 import cookie from "@fastify/cookie";
 import cors from "@fastify/cors";
 import multipart from "@fastify/multipart";
-import { config } from "dotenv";
 import Fastify from "fastify";
 
 import { db } from "./db";
@@ -21,8 +21,6 @@ import projectRoutes from "./routes/projects";
 import modelsRoutes from "./routes/models";
 import settingsRoutes from "./routes/settings";
 import shareRoutes from "./routes/share";
-
-config();
 
 initSentry();
 
@@ -65,13 +63,24 @@ const validateDependencies = async () => {
   }
 
   try {
-    // Test Redis connection
+    // Test Redis connection (with timeout so unreachable hosts don't block startup)
     server.log.info("Testing Redis connection...");
-    await redis.ping();
+    await Promise.race([
+      redis.ping(),
+      new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error("Redis ping timed out")), 5000),
+      ),
+    ]);
     server.log.info("✓ Redis connection OK");
   } catch (error) {
-    server.log.error({ err: error }, "Redis connection failed");
-    throw new Error("Failed to connect to Redis. Check REDIS_URL and ensure Redis is running.");
+    if (process.env.NODE_ENV === "production") {
+      server.log.error({ err: error }, "Redis connection failed");
+      throw new Error("Failed to connect to Redis. Check REDIS_URL and ensure Redis is running.");
+    }
+    server.log.warn(
+      { err: error },
+      "Redis unavailable in development — continuing without Redis (run `docker compose -f docker-compose.dev.yml up -d redis` for local Redis)",
+    );
   }
 };
 
@@ -81,7 +90,31 @@ const start = async () => {
     await validateDependencies();
 
     await server.register(cors, {
-      origin: process.env.WEB_URL || "http://localhost:3000",
+      origin: (origin, callback) => {
+        const allowed = new Set<string>([
+          "http://localhost:3000",
+          "http://localhost:3001",
+          "http://127.0.0.1:3000",
+          "http://127.0.0.1:3001",
+        ]);
+
+        for (const entry of (process.env.WEB_URL || "").split(",")) {
+          const trimmed = entry.trim();
+          if (trimmed) allowed.add(trimmed);
+        }
+
+        if (process.env.NODE_ENV === "development") {
+          callback(null, true);
+          return;
+        }
+
+        if (!origin || allowed.has(origin)) {
+          callback(null, true);
+          return;
+        }
+
+        callback(new Error(`CORS blocked for origin: ${origin}`), false);
+      },
       credentials: true,
     });
 

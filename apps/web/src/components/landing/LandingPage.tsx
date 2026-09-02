@@ -26,11 +26,11 @@ export function LandingPage() {
     <LazyMotion features={domAnimation} strict>
       <div data-landing className={styles.page}>
         <CustomCursor />
-        <GlassRail />
         <LandingLoader />
         <ScrollProgress />
 
         <div className={styles.frame}>
+          <GlassRail />
           <LandingNavbar />
 
           <main id="main-content">
@@ -48,8 +48,10 @@ export function LandingPage() {
             <LandingFeatures />
             <LandingComparison />
             <LandingTrustModels />
-            <LandingPricing />
-            <LandingFAQ />
+            <div className={sectionStyles.pricingFaqWrapper}>
+              <LandingPricing />
+              <LandingFAQ />
+            </div>
             <LandingFooter />
           </div>
         </div>

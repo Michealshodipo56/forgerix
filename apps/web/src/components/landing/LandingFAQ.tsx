@@ -38,49 +38,45 @@ export function LandingFAQ() {
 
   return (
     <section className={styles.section} id="faq">
-      <div className={styles.faqSectionGrid}>
-        {/* Left side label */}
-        <Reveal variant="left" className={styles.faqSideCopy}>
-          <span className={styles.eyebrow}>FAQ</span>
-        </Reveal>
+      <Reveal className={styles.pricingHeadLeft}>
+        <span className={styles.eyebrow}>FAQ</span>
+      </Reveal>
 
-        {/* Right side accordion */}
-        <Reveal variant="right" delay={80} className={styles.faqListWrap}>
-          <div className={styles.faqAccordionList}>
-            {faqs.map((item, i) => {
-              const isOpen = openIndex === i;
-              return (
-                <div
-                  key={item.q}
-                  className={`${styles.faqAccordionItem} ${isOpen ? styles.faqAccordionOpen : ""}`}
+      <Reveal delay={80} className={styles.faqListWrap}>
+        <div className={styles.faqAccordionList}>
+          {faqs.map((item, i) => {
+            const isOpen = openIndex === i;
+            return (
+              <div
+                key={item.q}
+                className={`${styles.faqAccordionItem} ${isOpen ? styles.faqAccordionOpen : ""}`}
+              >
+                <button
+                  type="button"
+                  className={styles.faqAccordionQuestion}
+                  onClick={() => setOpenIndex(isOpen ? null : i)}
                 >
-                  <button
-                    type="button"
-                    className={styles.faqAccordionQuestion}
-                    onClick={() => setOpenIndex(isOpen ? null : i)}
-                  >
-                    <span>{item.q}</span>
-                    <span className={styles.faqToggleIcon}>
-                      {isOpen ? <Minus size={14} /> : <Plus size={14} />}
-                    </span>
-                  </button>
-                  {isOpen && (
-                    <div className={styles.faqAccordionAnswer}>
-                      <p>{item.a}</p>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
+                  <span>{item.q}</span>
+                  <span className={styles.faqToggleIcon}>
+                    {isOpen ? <Minus size={14} /> : <Plus size={14} />}
+                  </span>
+                </button>
+                {isOpen && (
+                  <div className={styles.faqAccordionAnswer}>
+                    <p>{item.a}</p>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
 
-          <div className={styles.faqBottomLinkRow}>
-            <a href="#faq" className={styles.faqBottomLink}>
-              View all FAQs <ArrowRight size={13} />
-            </a>
-          </div>
-        </Reveal>
-      </div>
+        <div className={styles.faqBottomLinkRow}>
+          <a href="#faq" className={styles.faqBottomLink}>
+            View all FAQs <ArrowRight size={13} />
+          </a>
+        </div>
+      </Reveal>
     </section>
   );
 }

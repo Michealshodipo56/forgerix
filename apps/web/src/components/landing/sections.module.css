@@ -280,7 +280,9 @@
 /* Shared SaaS section system */
 
 .saasSection {
-  padding: clamp(36px, 5vw, 64px) 0;
+  position: relative;
+  padding: clamp(80px, 10vw, 120px) 0;
+  scroll-margin-top: 32px;
 }
 
 .saasLayout {
@@ -1369,9 +1371,16 @@
   margin-right: auto;
 }
 
+.pricingFaqWrapper {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: clamp(32px, 5vw, 64px);
+  align-items: start;
+}
+
 .pricingGrid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 20px;
   align-items: stretch;
 }
@@ -4370,7 +4379,7 @@
   border: 1px solid #e5e7eb;
   box-shadow: var(--s-shadow);
   overflow: hidden;
-  margin-top: 8px;
+  margin-top: 0;
 }
 
 .agentsSvgSpokes {
@@ -4566,12 +4575,14 @@
 
 .trustGrid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 40px;
-  align-items: start;
+  /* left = user copy, middle = models card, right = CTA (compact) */
+  grid-template-columns: 1.4fr 1.4fr 1fr;
+  gap: clamp(20px, 3vw, 36px);
+  align-items: stretch;
 }
 
-.trustLeft {
+.trustLeft,
+.trustMiddle {
   display: flex;
   flex-direction: column;
   gap: 0;
@@ -4747,6 +4758,10 @@
   text-align: center;
   max-width: 640px;
   margin: 0 auto 40px;
+}
+
+.pricingHeadLeft {
+  margin-bottom: 24px;
 }
 
 .pricingFourGrid {
@@ -5105,24 +5120,72 @@
   cursor: pointer;
 }
 
-/* Responsive breakdowns */
-@media (max-width: 1024px) {
-  .howHeadGrid,
-  .hubGrid,
-  .agentsGrid,
-  .compGrid,
-  .trustGrid {
+/* ─────────────────────────────────────────────────────────────────
+   RESPONSIVE BREAKPOINTS
+─────────────────────────────────────────────────────────────────── */
+
+/* ── Tablet landscape / small desktop ── */
+@media (max-width: 1100px) {
+
+  .pricingFaqWrapper {
     grid-template-columns: 1fr;
+    gap: clamp(24px, 3vw, 40px);
   }
+
+  .trustGrid {
+    grid-template-columns: 1fr 1fr;
+    gap: clamp(20px, 3vw, 36px);
+  }
+
+  .trustRight {
+    grid-column: 1 / -1;
+  }
+
+  .saasLayout {
+    gap: clamp(24px, 3.5vw, 48px);
+  }
+
   .outputsGrid {
     grid-template-columns: repeat(3, 1fr);
   }
+
   .pricingFourGrid {
     grid-template-columns: repeat(2, 1fr);
   }
+
   .darkFooterGrid {
+    grid-template-columns: 1fr 1fr;
+    gap: 32px;
+  }
+
+  .agentsNetworkContainer {
+    height: 360px;
+  }
+}
+
+/* ── Tablet portrait ── */
+@media (max-width: 900px) {
+
+  .saasLayout {
     grid-template-columns: 1fr;
   }
+
+  .saasVisual {
+    order: 2;
+  }
+
+  .howStepsRow {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .trustGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .trustRight {
+    grid-column: auto;
+  }
+
   .compCardsContainer {
     grid-template-columns: 1fr;
     gap: 12px;
@@ -5132,24 +5195,112 @@
     justify-self: center;
     margin: 4px 0;
   }
-}
 
-@media (max-width: 640px) {
-  .outputsGrid {
-    grid-template-columns: 1fr;
+  .agentsNetworkContainer {
+    height: 300px;
   }
-  .howStepsRow {
-    grid-template-columns: 1fr;
-  }
-  .pricingFourGrid {
-    grid-template-columns: 1fr;
-  }
+
   .hubMockupBody {
     grid-template-columns: 1fr;
   }
+
+  .darkFooterGrid {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+
   .darkFooterLinkCols {
     grid-template-columns: repeat(2, 1fr);
   }
 }
 
+/* ── Mobile ── */
+@media (max-width: 640px) {
 
+  /* Shell padding */
+  .shell {
+    padding: 0 16px;
+  }
+
+  /* Section vertical rhythm */
+  .section,
+  .saasSection {
+    padding: clamp(48px, 8vw, 80px) 0;
+  }
+
+  /* Docs grid: single col */
+  .outputsGrid {
+    grid-template-columns: 1fr;
+  }
+
+  /* outputsHeader stack */
+  .outputsHeader {
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  /* How-it-works steps: single col */
+  .howStepsRow {
+    grid-template-columns: 1fr;
+  }
+
+  /* Hub mockup → constrain width */
+  .hubMockupCard {
+    overflow-x: auto;
+  }
+
+  /* Pricing: single col */
+  .pricingFourGrid {
+    grid-template-columns: 1fr;
+  }
+
+  /* Featured card: no scale-up on mobile */
+  .newPriceFeatured {
+    transform: none;
+  }
+
+  /* Agent diagram: shrink */
+  .agentsNetworkContainer {
+    height: 260px;
+  }
+
+  /* Split comparison vertical */
+  .compCardNegative,
+  .compCardPositive {
+    padding: 20px 16px;
+  }
+
+  /* Reduce header/title sizes */
+  .saasTitle {
+    font-size: clamp(1.5rem, 6vw, 2.25rem);
+  }
+
+  .title {
+    font-size: clamp(1.75rem, 7vw, 2.5rem);
+  }
+
+  /* Footer link columns: 2 up */
+  .darkFooterLinkCols {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  /* Footer brand row stacks */
+  .darkFooterGrid {
+    grid-template-columns: 1fr;
+  }
+
+  /* Trust models on mobile */
+  .trustGrid {
+    grid-template-columns: 1fr;
+  }
+
+  /* Pricing + FAQ wrapper  */
+  .pricingFaqWrapper {
+    grid-template-columns: 1fr;
+  }
+
+  /* FAQ accordion label/list */
+  .faqSectionGrid {
+    grid-template-columns: 1fr;
+  }
+}

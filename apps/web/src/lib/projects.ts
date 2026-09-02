@@ -103,18 +103,38 @@ class ProjectsAPI {
   private async request<T = unknown>(endpoint: string, options: RequestInit = {}): Promise<T> {
     const token = await getBearerToken();
 
-    const response = await fetch(`${API_BASE_URL}${endpoint}`, {
-      ...options,
-      headers: {
-        "Content-Type": "application/json",
-        ...(token && { Authorization: `Bearer ${token}` }),
-        ...options.headers,
-      },
-    });
+    let response: Response;
+    try {
+      response = await fetch(`${API_BASE_URL}${endpoint}`, {
+        ...options,
+        headers: {
+          "Content-Type": "application/json",
+          ...(token && { Authorization: `Bearer ${token}` }),
+          ...options.headers,
+        },
+      });
+    } catch {
+      throw new Error(
+        "Could not reach the API server. Start the backend with `npm run dev:api` (port 3001) and ensure the web app is running.",
+      );
+    }
+
+    const contentType = response.headers.get("content-type") || "";
+    if (!contentType.includes("application/json")) {
+      if (response.redirected || response.url.includes("/login")) {
+        throw new Error("You must be signed in to create projects.");
+      }
+      throw new Error(
+        `API returned an unexpected response (${response.status}). Is the backend running on port 3001?`,
+      );
+    }
 
     if (!response.ok) {
-      const error = await response.json().catch(() => ({ message: "An error occurred" })) as { message?: string };
-      throw new Error(error.message || response.statusText);
+      const error = await response.json().catch(() => ({ message: "An error occurred" })) as {
+        message?: string;
+        error?: string;
+      };
+      throw new Error(error.error || error.message || response.statusText);
     }
 
     return response.json() as T;

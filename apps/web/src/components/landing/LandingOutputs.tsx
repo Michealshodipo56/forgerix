@@ -61,7 +61,7 @@ export function LandingOutputs() {
     <section className={`${styles.section} ${styles.sectionAlt}`} id="documents">
       <div className={styles.outputsHeader}>
         <div>
-          <span className={styles.eyebrow}>EVERYTHING YOU NEED</span>
+          <span className={styles.eyebrow}>EVERYTHING YOU GET</span>
           <h2 className={styles.title}>
             All the <span className={styles.titleAccent}>documents</span> your project needs
           </h2>

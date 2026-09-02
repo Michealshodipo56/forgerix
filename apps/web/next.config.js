@@ -3,12 +3,35 @@ const { withSentryConfig } = require("@sentry/nextjs");
 
 /** Allow browser fetch/WebSocket calls to the Fastify API (separate origin). */
 function getApiConnectOrigins() {
-  const origins = new Set(["http://localhost:3001"]);
+  const origins = new Set([
+    "http://localhost:3000",
+    "http://localhost:3001",
+    "http://127.0.0.1:3000",
+    "http://127.0.0.1:3001",
+  ]);
 
   const apiUrl = process.env.NEXT_PUBLIC_API_URL;
   if (apiUrl) {
     try {
       origins.add(new URL(apiUrl).origin);
+    } catch {
+      // ignore malformed env
+    }
+  }
+
+  const fallbackUrl = process.env.NEXT_PUBLIC_FALLBACK_API_URL;
+  if (fallbackUrl) {
+    try {
+      origins.add(new URL(fallbackUrl).origin);
+    } catch {
+      // ignore malformed env
+    }
+  }
+
+  const neonAuth = process.env.NEXT_PUBLIC_NEON_AUTH_BASE_URL;
+  if (neonAuth) {
+    try {
+      origins.add(new URL(neonAuth).origin);
     } catch {
       // ignore malformed env
     }
@@ -50,6 +73,25 @@ const nextConfig = {
   
   // Compression
   compress: true,
+
+  // Proxy API requests to the local Fastify server in development (avoids CORS).
+  async rewrites() {
+    if (process.env.NODE_ENV !== "development") {
+      return [];
+    }
+
+    const target = process.env.API_PROXY_TARGET || "http://localhost:3001";
+    return [
+      {
+        source: "/api/v1/:path*",
+        destination: `${target}/api/v1/:path*`,
+      },
+      {
+        source: "/health",
+        destination: `${target}/health`,
+      },
+    ];
+  },
   
   // Bundle analysis
   webpack: (config, { dev, isServer }) => {

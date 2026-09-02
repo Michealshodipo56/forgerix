@@ -64,9 +64,14 @@ export async function apiCall<T>(
         ...options.headers,
       },
     });
-  } catch {
+  } catch (err) {
+    const hint = useDevApiProxy()
+      ? " Make sure the API server is running (npm run dev in apps/api on port 3001)."
+      : " Make sure the backend is running and NEXT_PUBLIC_API_URL is set correctly.";
     throw new Error(
-      "Could not reach the API server. Make sure the backend is running and NEXT_PUBLIC_API_URL is set correctly.",
+      `Could not reach the API server.${hint}${
+        err instanceof Error && err.message ? ` (${err.message})` : ""
+      }`,
     );
   }
 

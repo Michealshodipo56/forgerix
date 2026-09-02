@@ -77,11 +77,8 @@ const plans = [
 export function LandingPricing() {
   return (
     <section id="pricing" className={styles.section}>
-      <Reveal className={styles.pricingHeadCenter}>
+      <Reveal className={styles.pricingHeadLeft}>
         <span className={styles.eyebrow}>SIMPLE, TRANSPARENT PRICING</span>
-        <h2 className={styles.title}>
-          Choose the plan that&apos;s right for you
-        </h2>
       </Reveal>
 
       <RevealStagger className={styles.pricingFourGrid} stagger={0.06}>
