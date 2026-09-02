@@ -2,6 +2,7 @@
 
 import { Sparkles, Twitter, Github, Linkedin, Disc as Discord, ArrowRight, ArrowUp } from "lucide-react";
 
+import { Reveal } from "./Reveal";
 import styles from "./sections.module.css";
 
 const socials = [
@@ -14,7 +15,7 @@ const socials = [
 export function LandingFooter() {
   return (
     <footer className={styles.darkFooter}>
-      <div className={styles.darkFooterInner}>
+      <Reveal className={styles.darkFooterInner}>
         <div className={styles.darkFooterGrid}>
           <div className={styles.darkFooterBrandCol}>
             <div className={styles.darkFooterLogo}>
@@ -96,7 +97,7 @@ export function LandingFooter() {
             <ArrowUp size={14} />
           </button>
         </div>
-      </div>
+      </Reveal>
     </footer>
   );
 }

@@ -1,4 +1,7 @@
+"use client";
+
 import styles from "./landing.module.css";
+import { RevealItem, RevealStagger } from "./RevealStagger";
 
 const stats = [
   { value: "11", label: ["AI AGENTS", "PIPELINE"] },
@@ -8,9 +11,9 @@ const stats = [
 
 export function LandingStats() {
   return (
-    <div className={styles.statsBar}>
+    <RevealStagger className={styles.statsBar} stagger={0.1}>
       {stats.map((stat, index) => (
-        <div key={stat.value} className={styles.statRow}>
+        <RevealItem key={stat.value} className={styles.statRow}>
           {index > 0 && <div className={styles.statDivider} />}
           <div className={styles.statItem}>
             <span className={styles.crosshair}>+</span>
@@ -23,8 +26,8 @@ export function LandingStats() {
               </div>
             </div>
           </div>
-        </div>
+        </RevealItem>
       ))}
-    </div>
+    </RevealStagger>
   );
 }
