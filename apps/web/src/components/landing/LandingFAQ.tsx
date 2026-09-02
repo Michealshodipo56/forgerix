@@ -1,5 +1,6 @@
 "use client";
 
+import { m, AnimatePresence } from "framer-motion";
 import { Plus, Minus, ArrowRight } from "lucide-react";
 import { useState } from "react";
 
@@ -61,11 +62,21 @@ export function LandingFAQ() {
                     {isOpen ? <Minus size={14} /> : <Plus size={14} />}
                   </span>
                 </button>
-                {isOpen && (
-                  <div className={styles.faqAccordionAnswer}>
-                    <p>{item.a}</p>
-                  </div>
-                )}
+                <AnimatePresence initial={false}>
+                  {isOpen && (
+                    <m.div
+                      initial={{ height: 0, opacity: 0 }}
+                      animate={{ height: "auto", opacity: 1 }}
+                      exit={{ height: 0, opacity: 0 }}
+                      transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+                      style={{ overflow: "hidden" }}
+                    >
+                      <div className={styles.faqAccordionAnswer}>
+                        <p>{item.a}</p>
+                      </div>
+                    </m.div>
+                  )}
+                </AnimatePresence>
               </div>
             );
           })}

@@ -3843,23 +3843,112 @@
   margin-top: 24px;
 }
 
+.howTimelineContainer {
+  position: relative;
+  width: 100%;
+  padding: 16px 0;
+}
+
+.howBeamLine {
+  position: absolute;
+  top: 48px;
+  left: 8%;
+  right: 8%;
+  height: 4px;
+  background: linear-gradient(90deg, rgba(99, 102, 241, 0.15), rgba(99, 102, 241, 0.5) 50%, rgba(99, 102, 241, 0.15));
+  border-radius: 99px;
+  box-shadow: 0 0 14px rgba(99, 102, 241, 0.35);
+  z-index: 0;
+}
+
 .howStepsRow {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
-  gap: 16px;
-  margin-top: 8px;
+  gap: 12px;
+  position: relative;
+  z-index: 1;
 }
 
-.howStepCard {
+.howStepNodeItem {
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
-  padding: 20px 12px;
-  border-radius: 16px;
-  background: #ffffff;
-  border: 1px solid #e5e7eb;
-  box-shadow: var(--s-shadow);
+  cursor: default;
+}
+
+.howOrbWrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 72px;
+  height: 72px;
+  margin-bottom: 12px;
+}
+
+.howOrbGlow {
+  position: absolute;
+  inset: -12px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(99, 102, 241, 0.45) 0%, rgba(99, 102, 241, 0) 70%);
+  filter: blur(8px);
+  opacity: 0.8;
+  animation: orbPulse 3s infinite ease-in-out;
+}
+
+.howOrbCircle {
+  position: relative;
+  z-index: 2;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 30%, #ffffff 0%, #f1f0fb 100%);
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  box-shadow: 0 12px 28px rgba(99, 102, 241, 0.28), inset 0 2px 4px rgba(255, 255, 255, 0.9);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.howOrbIcon {
+  color: #5b42f3;
+}
+
+.howStepNum {
+  font-family: var(--font-heading);
+  font-size: 13px;
+  font-weight: 800;
+  color: #6366f1;
+  margin-bottom: 4px;
+}
+
+.howStepTitle {
+  font-family: var(--font-heading);
+  font-size: 13px;
+  font-weight: 800;
+  color: #0f172a;
+  margin: 0 0 4px;
+  letter-spacing: -0.01em;
+}
+
+.howStepDesc {
+  font-size: 11px;
+  color: #64748b;
+  line-height: 1.45;
+  margin: 0;
+  max-width: 140px;
+}
+
+@keyframes orbPulse {
+  0%, 100% {
+    transform: scale(0.95);
+    opacity: 0.6;
+  }
+  50% {
+    transform: scale(1.15);
+    opacity: 0.95;
+  }
 }
 
 .howDemoBtn {
@@ -3893,59 +3982,6 @@
   border-radius: 50%;
   background: rgba(99, 102, 241, 0.12);
   color: #6366f1;
-}
-
-.howStepIconBox {
-  position: relative;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.85);
-  border: 1px solid rgba(0, 0, 0, 0.08);
-  color: #5b42f3;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-bottom: 12px;
-}
-
-.howStepIconActive {
-  background: #6366f1 !important;
-  color: #ffffff !important;
-  box-shadow: 0 8px 20px rgba(99, 102, 241, 0.35);
-}
-
-.howStepNum {
-  position: absolute;
-  top: -2px;
-  right: -2px;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: #0a0a0a;
-  color: #fff;
-  font-family: var(--font-mono);
-  font-size: 9px;
-  font-weight: 700;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.howStepTitle {
-  font-family: var(--font-heading);
-  font-size: 12px;
-  font-weight: 800;
-  color: #0a0a0a;
-  margin: 0 0 4px;
-  letter-spacing: -0.01em;
-}
-
-.howStepDesc {
-  font-size: 11px;
-  color: #64748b;
-  line-height: 1.4;
-  margin: 0;
 }
 
 /* ══ SECTION 3: DELIVERABLES GRID (All the documents your project needs) ═════ */

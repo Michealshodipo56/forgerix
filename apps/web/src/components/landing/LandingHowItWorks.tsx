@@ -1,6 +1,7 @@
 "use client";
 
 import { Lightbulb, Search, FileCode, RefreshCw, Package, Play } from "lucide-react";
+import { m } from "framer-motion";
 
 import { Reveal } from "./Reveal";
 import styles from "./sections.module.css";
@@ -63,26 +64,34 @@ export function LandingHowItWorks() {
         </Reveal>
 
         <Reveal variant="right" delay={100} className={styles.saasVisual}>
-          <div className={styles.howStepsRow}>
-            {steps.map((step) => {
-              const Icon = step.icon;
-              return (
-                <div key={step.num} className={styles.howStepCard}>
-                  <div
-                    className={
-                      step.num === "3"
-                        ? `${styles.howStepIconBox} ${styles.howStepIconActive}`
-                        : styles.howStepIconBox
-                    }
+          <div className={styles.howTimelineContainer}>
+            <div className={styles.howBeamLine} />
+            <div className={styles.howStepsRow}>
+              {steps.map((step, idx) => {
+                const Icon = step.icon;
+                return (
+                  <m.div
+                    key={step.num}
+                    className={styles.howStepNodeItem}
+                    initial={{ opacity: 0, y: 24, scale: 0.9 }}
+                    whileInView={{ opacity: 1, y: 0, scale: 1 }}
+                    viewport={{ once: true, amount: 0.2 }}
+                    transition={{ duration: 0.45, delay: idx * 0.1 }}
+                    whileHover={{ y: -6, scale: 1.05 }}
                   >
-                    <Icon size={18} />
+                    <div className={styles.howOrbWrapper}>
+                      <div className={styles.howOrbGlow} />
+                      <div className={styles.howOrbCircle}>
+                        <Icon size={22} className={styles.howOrbIcon} />
+                      </div>
+                    </div>
                     <span className={styles.howStepNum}>{step.num}</span>
-                  </div>
-                  <h3 className={styles.howStepTitle}>{step.title}</h3>
-                  <p className={styles.howStepDesc}>{step.desc}</p>
-                </div>
-              );
-            })}
+                    <h3 className={styles.howStepTitle}>{step.title}</h3>
+                    <p className={styles.howStepDesc}>{step.desc}</p>
+                  </m.div>
+                );
+              })}
+            </div>
           </div>
         </Reveal>
       </div>
