@@ -72,28 +72,13 @@ function DeepSeekLogo() {
   );
 }
 
-function MistralLogo() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-      <rect x="2" y="3" width="4.5" height="4.5" rx="1" fill="#ea580c" />
-      <rect x="17.5" y="3" width="4.5" height="4.5" rx="1" fill="#ea580c" />
-      <rect x="2" y="9.75" width="4.5" height="4.5" rx="1" fill="#ea580c" />
-      <rect x="9.75" y="9.75" width="4.5" height="4.5" rx="1" fill="#ea580c" />
-      <rect x="17.5" y="9.75" width="4.5" height="4.5" rx="1" fill="#ea580c" />
-      <rect x="2" y="16.5" width="4.5" height="4.5" rx="1" fill="#ea580c" />
-      <rect x="17.5" y="16.5" width="4.5" height="4.5" rx="1" fill="#ea580c" />
-    </svg>
-  );
-}
 
 const models = [
   { name: "Claude", logo: <ClaudeLogo /> },
   { name: "GPT-4o", logo: <GptLogo /> },
   { name: "Gemini", logo: <GeminiLogo />, customClass: styles.geminiText },
-  { name: "GROQ", logo: null, customClass: styles.groqText },
   { name: "OpenRouter", logo: <OpenRouterLogo /> },
   { name: "DeepSeek", logo: <DeepSeekLogo />, customClass: styles.deepseekText },
-  { name: "Mistral", logo: <MistralLogo /> },
   { name: "More", logo: <Plus size={14} color="#6366f1" strokeWidth={3} />, customClass: styles.moreText },
 ];
 
