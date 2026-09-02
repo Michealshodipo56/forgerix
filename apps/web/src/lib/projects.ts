@@ -99,6 +99,25 @@ class SimpleCache {
 
 const cache = new SimpleCache();
 
+type ApiProjectRow = Project & { title?: string };
+
+function normalizeApiProject(row: ApiProjectRow): Project {
+  return {
+    ...row,
+    name: row.name || row.title || "Untitled",
+    documentsCount: row.documentsCount ?? 0,
+    progress: row.progress ?? 0,
+  };
+}
+
+function unwrapProjectPayload(data: { project: ApiProjectRow } | ApiProjectRow): Project {
+  const row =
+    data && typeof data === "object" && "project" in data
+      ? data.project
+      : (data as ApiProjectRow);
+  return normalizeApiProject(row);
+}
+
 class ProjectsAPI {
   private async request<T = unknown>(endpoint: string, options: RequestInit = {}): Promise<T> {
     const token = await getBearerToken();
@@ -145,9 +164,13 @@ class ProjectsAPI {
     const cached = cache.get<Project[]>(cacheKey);
     if (cached) return cached;
     
-    const data = await this.request<Project[]>("/projects");
-    cache.set(cacheKey, data);
-    return data;
+    const data = await this.request<{ projects?: ApiProjectRow[] } | ApiProjectRow[]>(
+      "/projects",
+    );
+    const rows = Array.isArray(data) ? data : data.projects ?? [];
+    const projects = rows.map(normalizeApiProject);
+    cache.set(cacheKey, projects);
+    return projects;
   }
 
   async getProject(id: string): Promise<Project> {
@@ -155,9 +178,12 @@ class ProjectsAPI {
     const cached = cache.get<Project>(cacheKey);
     if (cached) return cached;
     
-    const data = await this.request<Project>(`/projects/${id}`);
-    cache.set(cacheKey, data);
-    return data;
+    const data = await this.request<{ project: ApiProjectRow } | ApiProjectRow>(
+      `/projects/${id}`,
+    );
+    const project = unwrapProjectPayload(data);
+    cache.set(cacheKey, project);
+    return project;
   }
 
   async createProject(data: CreateProjectInput): Promise<Project> {
@@ -171,21 +197,21 @@ class ProjectsAPI {
       }),
     });
     cache.invalidate("projects:list");
-    if (result && typeof result === "object" && "project" in result) {
-      return result.project;
-    }
-    return result as Project;
+    return unwrapProjectPayload(result as { project: ApiProjectRow } | ApiProjectRow);
   }
 
   async updateProject(id: string, data: Partial<CreateProjectInput>): Promise<Project> {
-    const result = await this.request<Project>(`/projects/${id}`, {
-      method: "PATCH",
-      body: JSON.stringify(data),
-    });
+    const result = await this.request<{ project: ApiProjectRow } | ApiProjectRow>(
+      `/projects/${id}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(data),
+      },
+    );
     // Invalidate both list and specific project cache
     cache.invalidate('projects:list');
     cache.invalidate(`projects:${id}`);
-    return result;
+    return unwrapProjectPayload(result);
   }
 
   async deleteProject(id: string): Promise<void> {

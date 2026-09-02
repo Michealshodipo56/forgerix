@@ -3,7 +3,7 @@ const DEFAULT_FALLBACK_ORIGIN = "https://forgerix-cvvp.onrender.com";
 
 const FAILOVER_KEY = "pf_api_failover_active";
 
-function useDevApiProxy(): boolean {
+export function useDevApiProxy(): boolean {
   if (typeof window === "undefined") {
     return process.env.NEXT_PUBLIC_USE_API_PROXY === "true";
   }

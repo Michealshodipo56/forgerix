@@ -1,4 +1,4 @@
-import { getApiBaseUrl, getApiOrigin } from "./base-url";
+import { getApiBaseUrl, getApiOrigin, useDevApiProxy } from "./base-url";
 
 export const API_BASE = getApiBaseUrl();
 

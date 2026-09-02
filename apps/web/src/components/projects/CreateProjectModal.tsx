@@ -31,9 +31,14 @@ const techStacks = [
   { id: "mobile-flutter", label: "Flutter", description: "Cross-platform mobile with Dart" },
 ];
 
-const scaleTargets = [
-  { id: "mvp", label: "MVP / Prototype", description: "Small scale, basic features" },
-  { id: "startup", label: "Startup", description: "Medium scale, growth-oriented" },
+const scaleTargets: Array<{
+  id: NonNullable<CreateProjectInput["scaleTarget"]>;
+  label: string;
+  description: string;
+}> = [
+  { id: "small", label: "MVP / Prototype", description: "Small scale, basic features" },
+  { id: "medium", label: "Startup", description: "Medium scale, growth-oriented" },
+  { id: "large", label: "Growth", description: "Large scale, high traffic" },
   { id: "enterprise", label: "Enterprise", description: "Large scale, enterprise-grade" },
 ];
 
@@ -42,7 +47,7 @@ export function CreateProjectModal({ isOpen, onClose, onSubmit, loading }: Creat
     name: "",
     description: "",
     techPreferences: {},
-    scaleTarget: "startup",
+    scaleTarget: "medium",
   });
   const [selectedTechStack, setSelectedTechStack] = useState<string>("");
 
@@ -61,7 +66,7 @@ export function CreateProjectModal({ isOpen, onClose, onSubmit, loading }: Creat
         name: "",
         description: "",
         techPreferences: {},
-        scaleTarget: "startup",
+        scaleTarget: "medium",
       });
       setSelectedTechStack("");
       onClose();
