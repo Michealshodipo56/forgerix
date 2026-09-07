@@ -4,13 +4,17 @@ const DEFAULT_FALLBACK_ORIGIN = "https://forgerix-cvvp.onrender.com";
 const FAILOVER_KEY = "pf_api_failover_active";
 
 export function useDevApiProxy(): boolean {
+  // Production builds must never proxy to localhost — Vercel/hosting has no
+  // rewrite to the Render API. Always use NEXT_PUBLIC_API_URL there.
+  if (process.env.NODE_ENV === "production") {
+    return false;
+  }
   if (typeof window === "undefined") {
     return process.env.NEXT_PUBLIC_USE_API_PROXY === "true";
   }
   return (
     process.env.NEXT_PUBLIC_USE_API_PROXY === "true" ||
-    (process.env.NODE_ENV === "development" &&
-      window.location.hostname === "localhost")
+    window.location.hostname === "localhost"
   );
 }
 

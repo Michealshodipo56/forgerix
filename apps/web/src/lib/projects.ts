@@ -134,7 +134,9 @@ class ProjectsAPI {
       });
     } catch {
       throw new Error(
-        "Could not reach the API server. Start the backend with `npm run dev:api` (port 3001) and ensure the web app is running.",
+        process.env.NODE_ENV === "production"
+          ? "Could not reach the API. Check that NEXT_PUBLIC_API_URL points to your Render backend (e.g. https://forgerix.onrender.com/api/v1)."
+          : "Could not reach the API server. Start the backend with `npm run dev:api` (port 3001) and ensure the web app is running.",
       );
     }
 
@@ -154,12 +156,16 @@ class ProjectsAPI {
 
       if (proxyFailure) {
         throw new Error(
-          "The API server is not running. Start it with `npm run dev:api` (port 3001), then try again.",
+          process.env.NODE_ENV === "production"
+            ? "The frontend cannot reach the API. On Vercel set NEXT_PUBLIC_API_URL=https://forgerix.onrender.com/api/v1 and NEXT_PUBLIC_USE_API_PROXY=false, then redeploy."
+            : "The API server is not running. Start it with `npm run dev:api` (port 3001), then try again.",
         );
       }
 
       throw new Error(
-        `API returned an unexpected response (${response.status}). Start the backend with \`npm run dev:api\` and ensure you are signed in.`,
+        process.env.NODE_ENV === "production"
+          ? `API returned an unexpected response (${response.status}). Verify NEXT_PUBLIC_API_URL and that you are signed in.`
+          : `API returned an unexpected response (${response.status}). Start the backend with \`npm run dev:api\` and ensure you are signed in.`,
       );
     }
 
