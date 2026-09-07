@@ -179,11 +179,35 @@ class ProjectsAPI {
         error?: string;
       };
       const msg = error.error || error.message || response.statusText;
+
+      // On 401: clear any stale cached token, get a fresh JWT, retry once
       if (response.status === 401) {
+        try {
+          const { clearAuthToken, getBearerToken: freshToken } = await import("./api/client");
+          clearAuthToken();
+          const freshJwt = await freshToken();
+          if (freshJwt) {
+            const retryResponse = await fetch(`${API_BASE_URL}${endpoint}`, {
+              ...options,
+              credentials: "include",
+              headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${freshJwt}`,
+                ...options.headers,
+              },
+            });
+            if (retryResponse.ok) {
+              return retryResponse.json() as T;
+            }
+          }
+        } catch {
+          // retry failed — fall through to throw
+        }
         throw new Error(
-          "Unauthorized — sign out and sign back in so a fresh API token can be issued.",
+          "Unauthorized — your session may have expired. Please sign out and sign back in.",
         );
       }
+
       throw new Error(msg);
     }
 

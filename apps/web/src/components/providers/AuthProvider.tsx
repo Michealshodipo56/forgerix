@@ -12,20 +12,32 @@ interface AuthProviderProps {
   children: React.ReactNode;
 }
 
-async function syncBearerTokenFromSession(): Promise<void> {
+async function syncBearerTokenFromSession(): Promise<boolean> {
   try {
-    if (typeof authClient.token !== "function") return;
+    if (typeof authClient.token !== "function") return false;
     const result = await authClient.token();
+    // BetterFetchResponse: { data: { token: string } }
     const token =
       result?.data?.token ??
-      result?.token ??
       (typeof result?.data === "string" ? result.data : null);
     if (typeof token === "string" && token.length > 0) {
       setAuthToken(token);
+      return true;
+    }
+    // Retry once after a short delay (session propagation race)
+    await new Promise((r) => setTimeout(r, 800));
+    const retry = await authClient.token();
+    const retryToken =
+      retry?.data?.token ??
+      (typeof retry?.data === "string" ? retry.data : null);
+    if (typeof retryToken === "string" && retryToken.length > 0) {
+      setAuthToken(retryToken);
+      return true;
     }
   } catch {
-    // Session may not expose a JWT yet — API calls will retry via getBearerToken
+    // Session may not expose a JWT yet
   }
+  return false;
 }
 
 export function AuthProvider({ children }: AuthProviderProps) {
@@ -63,12 +75,15 @@ export function AuthProvider({ children }: AuthProviderProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id]);
 
-  // Keep a bearer JWT in localStorage whenever the Neon session is active
+  // Keep a bearer JWT in localStorage whenever the Neon session is active.
+  // Fire on every render where user exists (not just ID change) so stale tokens
+  // get replaced after a re-authentication without a full page reload.
   useEffect(() => {
     if (user) {
       void syncBearerTokenFromSession();
     }
-  }, [user?.id]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id, sessionData]);
 
   const setUser = useCallback((_u: User | null) => {
     // Session is reactive via Neon Auth; this is a no-op kept for API compatibility
@@ -100,8 +115,13 @@ export function AuthProvider({ children }: AuthProviderProps) {
           setSubmitting(false);
           throw new Error(result.error.message);
         }
-        await syncBearerTokenFromSession();
-        // Session reactive update + redirect
+        // Ensure the JWT is cached before navigating so the first API call succeeds
+        const synced = await syncBearerTokenFromSession();
+        if (!synced) {
+          // Give the session one more moment to propagate
+          await new Promise((r) => setTimeout(r, 500));
+          await syncBearerTokenFromSession();
+        }
         router.push("/dashboard");
       } catch (err) {
         if (!error) {
@@ -139,7 +159,11 @@ export function AuthProvider({ children }: AuthProviderProps) {
           setSubmitting(false);
           throw new Error(result.error.message);
         }
-        await syncBearerTokenFromSession();
+        const synced = await syncBearerTokenFromSession();
+        if (!synced) {
+          await new Promise((r) => setTimeout(r, 500));
+          await syncBearerTokenFromSession();
+        }
         router.push("/dashboard");
       } catch (err) {
         if (!error) {
