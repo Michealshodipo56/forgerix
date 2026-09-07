@@ -143,8 +143,23 @@ class ProjectsAPI {
       if (response.redirected || response.url.includes("/login")) {
         throw new Error("You must be signed in to create projects.");
       }
+
+      const bodyText = await response.text().catch(() => "");
+      const proxyFailure =
+        response.status >= 500 &&
+        (!bodyText.trim() ||
+          /internal server error/i.test(bodyText) ||
+          bodyText.startsWith("<!DOCTYPE") ||
+          bodyText.startsWith("<html"));
+
+      if (proxyFailure) {
+        throw new Error(
+          "The API server is not running. Start it with `npm run dev:api` (port 3001), then try again.",
+        );
+      }
+
       throw new Error(
-        `API returned an unexpected response (${response.status}). Is the backend running on port 3001?`,
+        `API returned an unexpected response (${response.status}). Start the backend with \`npm run dev:api\` and ensure you are signed in.`,
       );
     }
 
