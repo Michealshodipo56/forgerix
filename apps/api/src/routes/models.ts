@@ -56,14 +56,14 @@ async function fetchModelsFromProvider(
           "Content-Type": "application/json",
         },
       });
-      if (response.ok) {
-        const data = await response.json() as { data?: { id: string; name?: string }[] };
-        if (data.data && data.data.length > 0) {
-          return data.data.map((m) => ({ id: m.id, name: m.name || m.id }));
-        }
+      if (!response.ok) {
+        return [];
       }
-      // Fallback: return known EvoMap models
-      return EVOMAP_MODELS;
+      const data = await response.json() as { data?: { id: string; name?: string }[] };
+      if (data.data && data.data.length > 0) {
+        return data.data.map((m) => ({ id: m.id, name: m.name || m.id }));
+      }
+      return [];
     }
 
     if (providerType === "openai") {
@@ -81,23 +81,44 @@ async function fetchModelsFromProvider(
             .map((m) => ({ id: m.id, name: m.id }));
         }
       }
-      return OPENAI_MODELS;
+      return [];
     }
 
     if (providerType === "anthropic") {
-      // Anthropic doesn't have a public model list endpoint, return known models
+      // Anthropic has no public models list — validate key with a lightweight call
+      const response = await fetch("https://api.anthropic.com/v1/models", {
+        headers: {
+          "x-api-key": apiKey,
+          "anthropic-version": "2023-06-01",
+        },
+      });
+      if (!response.ok) return [];
+      const data = await response.json() as { data?: { id: string; display_name?: string }[] };
+      if (data.data && data.data.length > 0) {
+        return data.data.map((m) => ({ id: m.id, name: m.display_name || m.id }));
+      }
       return ANTHROPIC_MODELS;
     }
 
     if (providerType === "google") {
-      return GOOGLE_MODELS;
+      const response = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`,
+      );
+      if (!response.ok) return [];
+      const data = await response.json() as { models?: { name?: string; displayName?: string }[] };
+      if (data.models && data.models.length > 0) {
+        return data.models.map((m) => {
+          const id = (m.name || "").replace(/^models\//, "") || m.displayName || "gemini";
+          return { id, name: m.displayName || id };
+        });
+      }
+      return [];
     }
 
     if (providerType === "openrouter") {
       const response = await fetch("https://openrouter.ai/api/v1/models", {
         headers: {
           Authorization: `Bearer ${apiKey}`,
-          "Content-Type": "application/json",
         },
       });
       if (response.ok) {
@@ -106,6 +127,7 @@ async function fetchModelsFromProvider(
           return data.data.map((m) => ({ id: m.id, name: m.name || m.id }));
         }
       }
+      return [];
     }
   } catch {
     // Fall through to fallback

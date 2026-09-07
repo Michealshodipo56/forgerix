@@ -34,16 +34,11 @@ export function providerForModel(model: string): ModelProvider {
   return "evomap";
 }
 
-export function getAvailableModels(connectedProviders: ModelProvider[]): string[] {
-  const models: string[] = [...FREE_EVOMAP_MODELS];
-  for (const provider of connectedProviders) {
-    if (provider === "evomap") continue;
-    const extras = PROVIDER_MODELS[provider];
-    if (extras) models.push(...extras);
-  }
-  return Array.from(new Set(models));
+export function getAvailableModels(_connectedProviders: ModelProvider[] = []): string[] {
+  // Models come only from live API-key detection — no hardcoded free-tier templates.
+  return [];
 }
 
-export function isModelAllowed(model: string, connectedProviders: ModelProvider[]): boolean {
-  return getAvailableModels(connectedProviders).includes(model);
+export function isModelAllowed(model: string, availableModels: string[]): boolean {
+  return availableModels.includes(model);
 }

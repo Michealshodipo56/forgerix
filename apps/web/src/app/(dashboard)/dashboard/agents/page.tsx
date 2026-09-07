@@ -37,9 +37,6 @@ import React, { useState, useCallback, useMemo, useEffect, useRef } from "react"
 import { useProjects } from "@/context/ProjectsContext";
 import { useUsage } from "@/context/UsageContext";
 import {
-  DEFAULT_FREE_MODEL,
-  FREE_EVOMAP_MODELS,
-  getAvailableModels,
   providerForModel,
   type ModelProvider,
 } from "@/lib/agentModels";
@@ -94,7 +91,7 @@ const INITIAL_AGENTS: AgentConfig[] = [
     name: "Business Analysis",
     description: "Translates requirements into structured business models and use cases.",
     icon: BrainCircuit,
-    model: FREE_EVOMAP_MODELS[0],
+    model: "",
     provider: "evomap",
     active: true,
     category: "Planning",
@@ -104,7 +101,7 @@ const INITIAL_AGENTS: AgentConfig[] = [
     name: "PRD Writer",
     description: "Generates product requirement documents from high-level briefs.",
     icon: FileText,
-    model: FREE_EVOMAP_MODELS[1],
+    model: "",
     provider: "evomap",
     active: true,
     category: "Planning",
@@ -114,7 +111,7 @@ const INITIAL_AGENTS: AgentConfig[] = [
     name: "System Architecture",
     description: "Designs scalable system topologies and component diagrams.",
     icon: Layers,
-    model: FREE_EVOMAP_MODELS[2],
+    model: "",
     provider: "evomap",
     active: true,
     category: "Architecture",
@@ -124,7 +121,7 @@ const INITIAL_AGENTS: AgentConfig[] = [
     name: "Database Design",
     description: "Creates ER diagrams, schema definitions, and migration scripts.",
     icon: Database,
-    model: FREE_EVOMAP_MODELS[0],
+    model: "",
     provider: "evomap",
     active: false,
     category: "Architecture",
@@ -134,7 +131,7 @@ const INITIAL_AGENTS: AgentConfig[] = [
     name: "Frontend Blueprint",
     description: "Plans component trees, routing, and state management strategies.",
     icon: Code2,
-    model: FREE_EVOMAP_MODELS[1],
+    model: "",
     provider: "evomap",
     active: true,
     category: "Implementation",
@@ -144,7 +141,7 @@ const INITIAL_AGENTS: AgentConfig[] = [
     name: "Backend Blueprint",
     description: "Designs service layers, middleware, and business logic structures.",
     icon: Server,
-    model: FREE_EVOMAP_MODELS[2],
+    model: "",
     provider: "evomap",
     active: true,
     category: "Implementation",
@@ -154,7 +151,7 @@ const INITIAL_AGENTS: AgentConfig[] = [
     name: "API Specification",
     description: "Generates OpenAPI / REST / GraphQL specs from requirements.",
     icon: Cpu,
-    model: FREE_EVOMAP_MODELS[0],
+    model: "",
     provider: "evomap",
     active: true,
     category: "Implementation",
@@ -164,7 +161,7 @@ const INITIAL_AGENTS: AgentConfig[] = [
     name: "Security Review",
     description: "Identifies threat vectors, auth patterns, and compliance gaps.",
     icon: Shield,
-    model: FREE_EVOMAP_MODELS[1],
+    model: "",
     provider: "evomap",
     active: false,
     category: "Quality",
@@ -174,7 +171,7 @@ const INITIAL_AGENTS: AgentConfig[] = [
     name: "Scalability Analysis",
     description: "Evaluates bottlenecks and designs for traffic growth.",
     icon: BarChart3,
-    model: FREE_EVOMAP_MODELS[2],
+    model: "",
     provider: "evomap",
     active: true,
     category: "Quality",
@@ -184,7 +181,7 @@ const INITIAL_AGENTS: AgentConfig[] = [
     name: "Testing Strategy",
     description: "Creates test plans, coverage matrices, and QA pipelines.",
     icon: TestTube2,
-    model: FREE_EVOMAP_MODELS[0],
+    model: "",
     provider: "evomap",
     active: false,
     category: "Quality",
@@ -194,7 +191,7 @@ const INITIAL_AGENTS: AgentConfig[] = [
     name: "DevOps Pipeline",
     description: "Generates CI/CD configs, infrastructure as code, and deployment guides.",
     icon: GitBranch,
-    model: FREE_EVOMAP_MODELS[1],
+    model: "",
     provider: "evomap",
     active: true,
     category: "Infrastructure",
@@ -393,33 +390,32 @@ export default function AgentsPage() {
 
   useEffect(() => {
     const hydrate = async () => {
+      const keys = loadPersistedKeys();
       setAgents(loadPersistedAgents());
-      setApiKeys(loadPersistedKeys());
+      setApiKeys(keys);
 
-      const persisted = loadPersistedAvailableModels();
-      if (persisted.length > 0) {
-        setDynamicModels(persisted);
-      } else {
-        // No user key yet — load the platform's free-tier models automatically
-        try {
-          const res = await fetch(`${getApiOrigin()}/api/v1/models/general`);
-          if (res.ok) {
-            const data = await res.json();
-            if (data.models && data.models.length > 0) {
-              const names = data.models.map((m: { name?: string; id: string }) => m.name || m.id);
-              setDynamicModels(names);
-              // Don't persist here — these are server defaults, not user-provided
-            }
-          }
-        } catch {
-          // Server may not be running — use static fallback models from agentModels.ts
+      // Only models from the user's saved API key — never free-tier / server templates
+      const generalKey = keys.find((k) => k.provider === "general" && k.key.length > 0)?.key;
+      const providerKey = keys.find(
+        (k) => k.provider !== "general" && k.key.length > 0,
+      )?.key;
+      const keyToDetect = generalKey || providerKey;
+
+      if (keyToDetect) {
+        const ok = await fetchDynamicModels(keyToDetect);
+        if (!ok) {
+          setDynamicModels([]);
+          persistAvailableModels([]);
         }
+      } else {
+        setDynamicModels([]);
+        persistAvailableModels([]);
       }
 
       setHydrated(true);
     };
     void hydrate();
-  }, []);
+  }, [fetchDynamicModels]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -439,31 +435,28 @@ export default function AgentsPage() {
     return () => document.removeEventListener("mousedown", onDocClick);
   }, []);
 
-  const connectedProviders = useMemo(
-    () =>
-      apiKeys
-        .filter((k) => k.status === "connected" && k.key.length > 0)
-        .map((k) => k.provider as ModelProvider),
-    [apiKeys],
-  );
+  const availableModels = useMemo(() => dynamicModels, [dynamicModels]);
 
-  const availableModels = useMemo(() => {
-    const staticModels = getAvailableModels(connectedProviders);
-    if (dynamicModels.length > 0) {
-      return Array.from(new Set([...dynamicModels, ...staticModels]));
-    }
-    return staticModels;
-  }, [connectedProviders, dynamicModels]);
-
-  // Clamp agent models when keys change (e.g. key removed)
+  // Clamp agent models to detected key models only
   useEffect(() => {
     if (!hydrated) return;
     setAgents((prev) => {
       let changed = false;
+      const fallback = availableModels[0] ?? "";
       const next = prev.map((a) => {
+        if (!a.model && !fallback) return a;
+        if (availableModels.length === 0) {
+          if (!a.model) return a;
+          changed = true;
+          return { ...a, model: "", provider: "evomap" as ModelProvider };
+        }
         if (availableModels.includes(a.model)) return a;
         changed = true;
-        return { ...a, model: DEFAULT_FREE_MODEL, provider: "evomap" as ModelProvider };
+        return {
+          ...a,
+          model: fallback,
+          provider: providerForModel(fallback),
+        };
       });
       return changed ? next : prev;
     });
@@ -549,13 +542,20 @@ export default function AgentsPage() {
       ),
     );
 
-    if (provider === "general") {
-      if (newKey.length > 0) {
-        await fetchDynamicModels(newKey);
-      } else {
+    if (newKey.length > 0) {
+      const ok = await fetchDynamicModels(newKey);
+      if (!ok) {
+        setApiKeys((prev) =>
+          prev.map((k) =>
+            k.provider === provider ? { ...k, status: "invalid" as ConnectionStatus } : k,
+          ),
+        );
         setDynamicModels([]);
         persistAvailableModels([]);
       }
+    } else if (provider === "general") {
+      setDynamicModels([]);
+      persistAvailableModels([]);
     }
 
     setSavedKeys((prev) => new Set([...prev, provider]));
@@ -1009,11 +1009,15 @@ export default function AgentsPage() {
                         className={styles.modelSelect}
                         value={agent.model}
                         onChange={(e) => changeModel(agent.id, e.target.value)}
-                        disabled={!agent.active}
+                        disabled={!agent.active || models.length === 0}
                       >
-                        {models.map((m) => (
-                          <option key={m} value={m}>{m}</option>
-                        ))}
+                        {models.length === 0 ? (
+                          <option value="">Add an API key to load models</option>
+                        ) : (
+                          models.map((m) => (
+                            <option key={m} value={m}>{m}</option>
+                          ))
+                        )}
                       </select>
                     </div>
                     <span className={`${styles.agentStatus} ${agent.active ? styles.agentStatusOn : styles.agentStatusOff}`}>
@@ -1042,11 +1046,9 @@ export default function AgentsPage() {
         <div className={styles.byokNotice}>
           <AlertCircle size={14} className={styles.byokIcon} />
           <p className={styles.byokText}>
-            All agents include access to <strong>Gemini 3.1 Pro</strong>,{" "}
-            <strong>Claude Opus 4.8 / 4.7</strong>, <strong>GLM 5.2</strong>,{" "}
-            <strong>GPT 5.6 Luna / Sol / Terra</strong>, and legacy free models using a
-            shared general API key. Add a provider key below to optionally unlock additional
-            private-tier models. Keys stay encrypted at rest and are never logged.
+            Add an API key below to detect available models. Agent dropdowns only show
+            models returned for that key — no built-in templates. Keys stay in your
+            browser and are never logged.
           </p>
         </div>
 

@@ -3,13 +3,29 @@
 import { useRouter } from "next/navigation";
 import React, { useEffect, useState, useCallback } from "react";
 
-import { clearAuthToken } from "@/lib/api/client";
+import { clearAuthToken, setAuthToken } from "@/lib/api/client";
 import { authClient } from "@/lib/auth/client";
 import { AuthContext, type User, type Session } from "@/lib/auth";
 import { setMonitoringUser } from "@/lib/monitoring";
 
 interface AuthProviderProps {
   children: React.ReactNode;
+}
+
+async function syncBearerTokenFromSession(): Promise<void> {
+  try {
+    if (typeof authClient.token !== "function") return;
+    const result = await authClient.token();
+    const token =
+      result?.data?.token ??
+      result?.token ??
+      (typeof result?.data === "string" ? result.data : null);
+    if (typeof token === "string" && token.length > 0) {
+      setAuthToken(token);
+    }
+  } catch {
+    // Session may not expose a JWT yet — API calls will retry via getBearerToken
+  }
 }
 
 export function AuthProvider({ children }: AuthProviderProps) {
@@ -47,6 +63,13 @@ export function AuthProvider({ children }: AuthProviderProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id]);
 
+  // Keep a bearer JWT in localStorage whenever the Neon session is active
+  useEffect(() => {
+    if (user) {
+      void syncBearerTokenFromSession();
+    }
+  }, [user?.id]);
+
   const setUser = useCallback((_u: User | null) => {
     // Session is reactive via Neon Auth; this is a no-op kept for API compatibility
   }, []);
@@ -77,6 +100,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
           setSubmitting(false);
           throw new Error(result.error.message);
         }
+        await syncBearerTokenFromSession();
         // Session reactive update + redirect
         router.push("/dashboard");
       } catch (err) {
@@ -115,6 +139,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
           setSubmitting(false);
           throw new Error(result.error.message);
         }
+        await syncBearerTokenFromSession();
         router.push("/dashboard");
       } catch (err) {
         if (!error) {

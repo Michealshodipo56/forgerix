@@ -121,14 +121,18 @@ function unwrapProjectPayload(data: { project: ApiProjectRow } | ApiProjectRow):
 class ProjectsAPI {
   private async request<T = unknown>(endpoint: string, options: RequestInit = {}): Promise<T> {
     const token = await getBearerToken();
+    if (!token) {
+      throw new Error("You must be signed in to create projects.");
+    }
 
     let response: Response;
     try {
       response = await fetch(`${API_BASE_URL}${endpoint}`, {
         ...options,
+        credentials: "include",
         headers: {
           "Content-Type": "application/json",
-          ...(token && { Authorization: `Bearer ${token}` }),
+          Authorization: `Bearer ${token}`,
           ...options.headers,
         },
       });
@@ -174,7 +178,13 @@ class ProjectsAPI {
         message?: string;
         error?: string;
       };
-      throw new Error(error.error || error.message || response.statusText);
+      const msg = error.error || error.message || response.statusText;
+      if (response.status === 401) {
+        throw new Error(
+          "Unauthorized — sign out and sign back in so a fresh API token can be issued.",
+        );
+      }
+      throw new Error(msg);
     }
 
     return response.json() as T;

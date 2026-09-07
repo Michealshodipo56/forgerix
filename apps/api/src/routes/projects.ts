@@ -81,7 +81,7 @@ export default async function projectRoutes(server: FastifyInstance) {
     try {
       await request.jwtVerify();
     } catch (_err) {
-      void reply.status(401).send({ error: "Unauthorized" });
+      return reply.status(401).send({ error: "Unauthorized" });
     }
   });
 

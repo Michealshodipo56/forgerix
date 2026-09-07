@@ -25,20 +25,30 @@ export function clearAuthToken(): void {
 }
 
 /**
- * The API verifies Neon Auth access tokens (EdDSA/JWKS). The bearer we send must
- * therefore be the current Neon Auth access token. We dynamically import the
- * client-only auth module so this file stays importable from any context, and
- * fall back to a legacy localStorage token if Neon Auth is unavailable.
+ * Neon Auth verifies bearer JWTs via JWKS. Prefer `authClient.token()` which
+ * returns a JWT from the Better Auth JWT plugin. Do NOT use session.token —
+ * that is an opaque session id and will fail JWKS verification on the API.
  */
 async function getNeonAccessToken(): Promise<string | null> {
   if (typeof window === "undefined") return null;
   try {
     const { authClient } = await import("../auth/client");
-    const result = await authClient.getAccessToken();
-    return result?.accessToken ?? null;
+
+    if (typeof authClient.token === "function") {
+      const result = await authClient.token();
+      const fromToken =
+        result?.data?.token ??
+        result?.token ??
+        (typeof result?.data === "string" ? result.data : null);
+      if (typeof fromToken === "string" && fromToken.length > 0) {
+        setAuthToken(fromToken);
+        return fromToken;
+      }
+    }
   } catch {
-    return null;
+    // fall through to localStorage
   }
+  return null;
 }
 
 export async function getBearerToken(): Promise<string | null> {
