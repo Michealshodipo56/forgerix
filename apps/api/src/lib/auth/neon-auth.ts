@@ -13,19 +13,23 @@ import { createRemoteJWKSet, jwtVerify } from "jose";
  *   NEON_AUTH_BASE_URL     – required; e.g.
  *                            https://<ep>.neonauth.<region>.aws.neon.tech/neondb/auth
  *   NEON_AUTH_JWKS_URL      – optional override of the JWKS document URL
- *                            (defaults to `${NEON_AUTH_BASE_URL}/jwt`)
+ *                            (defaults to `${NEON_AUTH_BASE_URL}/.well-known/jwks.json`)
  *   NEON_AUTH_JWT_ISSUER    – optional; if set, the token `iss` must match
  *   NEON_AUTH_JWT_AUDIENCE  – optional; if set, the token `aud` must match
  *
  * Signature (against the trusted JWKS) and expiry are always enforced; only Neon
  * Auth's private key can mint a token this JWKS accepts. Issuer/audience are
  * optional defense-in-depth, enabled by setting the corresponding env vars.
+ *
+ * NOTE: The JWKS endpoint is at /.well-known/jwks.json — NOT /jwt (which 404s).
  */
 
 const BASE_URL = (process.env.NEON_AUTH_BASE_URL || "").replace(/\/+$/, "");
-// Neon Auth serves its JWKS from the `jwt` endpoint (see @neondatabase/auth API_ENDPOINTS).
+// Neon Auth serves its JWKS from the standard /.well-known/jwks.json path.
+// (The /jwt path returns 404 — confirmed against the live Neon Auth endpoint.)
 const JWKS_URL =
-  process.env.NEON_AUTH_JWKS_URL || (BASE_URL ? `${BASE_URL}/jwt` : "");
+  process.env.NEON_AUTH_JWKS_URL ||
+  (BASE_URL ? `${BASE_URL}/.well-known/jwks.json` : "");
 const ISSUER = process.env.NEON_AUTH_JWT_ISSUER || undefined;
 const AUDIENCE = process.env.NEON_AUTH_JWT_AUDIENCE || undefined;
 
