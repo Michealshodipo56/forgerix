@@ -104,27 +104,65 @@ export default async function projectRoutes(server: FastifyInstance) {
 
   await server.post("/projects", async (request, reply) => {
     try {
-      const user = request.user as { sub: string };
-      const data = createProjectSchema.parse(request.body);
+      const user = request.user as { sub?: string } | null;
+      if (!user?.sub) {
+        return reply.status(401).send({ error: "Unauthorized" });
+      }
+
+      // Accept either `title` or legacy `name` from clients
+      const rawBody =
+        request.body && typeof request.body === "object"
+          ? (request.body as Record<string, unknown>)
+          : {};
+      const normalizedBody = {
+        ...rawBody,
+        title:
+          (typeof rawBody.title === "string" && rawBody.title) ||
+          (typeof rawBody.name === "string" && rawBody.name) ||
+          undefined,
+      };
+
+      const parsed = createProjectSchema.safeParse(normalizedBody);
+      if (!parsed.success) {
+        return reply.status(400).send({
+          error: "Invalid project data",
+          details: parsed.error.issues.map((i) => ({
+            path: i.path.join("."),
+            message: i.message,
+          })),
+        });
+      }
+
+      const data = parsed.data;
       const memory = normalizeProjectMemory(data.memory ?? emptyProjectMemory());
+      const title = data.title.trim().slice(0, 256);
 
       const [newProject] = await db
         .insert(projects)
         .values({
           userId: user.sub,
-          title: data.title,
-          description: data.description,
-          techPreferences: data.techPreferences,
+          title,
+          description: data.description.trim(),
+          techPreferences: data.techPreferences ?? {},
           memory,
-          scaleTarget: data.scaleTarget,
-          isPublic: data.isPublic,
+          scaleTarget: data.scaleTarget ?? "medium",
+          isPublic: data.isPublic ?? false,
         })
         .returning();
+
+      if (!newProject) {
+        return reply.status(500).send({ error: "Failed to create project" });
+      }
 
       return reply.status(201).send({ project: newProject });
     } catch (error) {
       server.log.error(error);
-      return reply.status(400).send({ error: "Invalid project data" });
+      const message =
+        error instanceof Error ? error.message : "Invalid project data";
+      return reply.status(400).send({
+        error: "Invalid project data",
+        details: message,
+      });
     }
   });
 

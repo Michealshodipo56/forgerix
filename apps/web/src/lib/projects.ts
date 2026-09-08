@@ -177,8 +177,22 @@ class ProjectsAPI {
       const error = await response.json().catch(() => ({ message: "An error occurred" })) as {
         message?: string;
         error?: string;
+        details?: unknown;
       };
-      const msg = error.error || error.message || response.statusText;
+      const detail =
+        typeof error.details === "string"
+          ? error.details
+          : Array.isArray(error.details)
+            ? error.details
+                .map((d: { path?: string; message?: string }) =>
+                  d?.path ? `${d.path}: ${d.message}` : d?.message,
+                )
+                .filter(Boolean)
+                .join("; ")
+            : "";
+      const msg = [error.error || error.message || response.statusText, detail]
+        .filter(Boolean)
+        .join(" — ");
 
       // On 401: clear any stale cached token, get a fresh JWT, retry once
       if (response.status === 401) {
@@ -242,13 +256,15 @@ class ProjectsAPI {
   }
 
   async createProject(data: CreateProjectInput): Promise<Project> {
+    const title = (data.name || "").trim().slice(0, 256) || "Untitled Project";
     const result = await this.request<{ project: Project } | Project>("/projects", {
       method: "POST",
       body: JSON.stringify({
-        title: data.name,
-        description: data.description,
-        techPreferences: data.techPreferences,
-        scaleTarget: data.scaleTarget,
+        title,
+        name: title,
+        description: (data.description || "").trim(),
+        techPreferences: data.techPreferences ?? {},
+        scaleTarget: data.scaleTarget ?? "medium",
       }),
     });
     cache.invalidate("projects:list");
