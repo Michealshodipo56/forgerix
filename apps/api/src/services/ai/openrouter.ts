@@ -55,8 +55,11 @@ export class OpenRouterProvider implements AIProvider {
       model,
       messages,
       temperature: options?.temperature ?? 0.7,
-      max_tokens: options?.maxTokens,
     };
+
+    if (typeof options?.maxTokens === "number" && options.maxTokens > 0) {
+      body.max_tokens = options.maxTokens;
+    }
 
     if (options?.responseFormat === "json") {
       body.response_format = { type: "json_object" };
@@ -95,8 +98,44 @@ export class OpenRouterProvider implements AIProvider {
         throw new Error(`API error (HTTP ${status}): ${errorMsg}`);
       }
 
-      const data = (await response.json()) as OpenRouterResponse;
-      const content = data.choices?.[0]?.message?.content || "";
+      const data = (await response.json()) as {
+        choices?: Array<{
+          message?: {
+            content?: string | Array<{ type?: string; text?: string }>;
+          };
+          text?: string;
+        }>;
+        output_text?: string;
+        usage?: {
+          prompt_tokens: number;
+          completion_tokens: number;
+          total_tokens: number;
+        };
+      };
+
+      const choice = data.choices?.[0];
+      let content = "";
+      const rawContent = choice?.message?.content;
+      if (typeof rawContent === "string") {
+        content = rawContent;
+      } else if (Array.isArray(rawContent)) {
+        content = rawContent
+          .map((part: { text?: string }) =>
+            typeof part?.text === "string" ? part.text : "",
+          )
+          .join("");
+      } else if (typeof choice?.text === "string") {
+        content = choice.text;
+      } else if (typeof data.output_text === "string") {
+        content = data.output_text;
+      }
+
+      if (!content.trim()) {
+        throw new Error(
+          "API returned an empty model response. Try another model on the Agents page.",
+        );
+      }
+
       const usage = data.usage
         ? {
             promptTokens: data.usage.prompt_tokens,
