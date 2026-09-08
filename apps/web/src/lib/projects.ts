@@ -310,6 +310,7 @@ class ProjectsAPI {
       aiModel?: string;
       enabledAgents?: string[];
       agentModels?: Record<string, string>;
+      apiKey?: string;
     }
   ): Promise<{ jobId: string }> {
     return this.request<{ jobId: string }>(`/projects/${id}/generate`, {

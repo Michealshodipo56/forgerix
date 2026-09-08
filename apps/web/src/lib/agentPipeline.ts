@@ -72,6 +72,8 @@ export interface AgentGenerationOptions {
   aiModel?: string;
   enabledAgents: BackendAgentType[];
   agentModels: Partial<Record<BackendAgentType, string>>;
+  /** User BYOK from Agents page (general / provider key). */
+  apiKey?: string;
 }
 
 function addAgentWithDependencies(
@@ -141,10 +143,35 @@ export function readAgentGenerationOptions(): AgentGenerationOptions {
   const aiProvider = primary?.provider || "evomap";
   const aiModel = primary?.model;
 
+  let apiKey: string | undefined;
+  try {
+    const rawKeys =
+      typeof window !== "undefined"
+        ? localStorage.getItem("promptforge_api_keys")
+        : null;
+    if (rawKeys) {
+      const keys = JSON.parse(rawKeys) as {
+        provider?: string;
+        key?: string;
+        status?: string;
+      }[];
+      const general = keys.find(
+        (k) => k.provider === "general" && k.key && k.key.length > 0,
+      );
+      const anyConnected = keys.find(
+        (k) => k.key && k.key.length > 0 && k.status !== "invalid",
+      );
+      apiKey = general?.key || anyConnected?.key || undefined;
+    }
+  } catch {
+    apiKey = undefined;
+  }
+
   return {
     aiProvider,
     aiModel,
     enabledAgents,
     agentModels,
+    apiKey,
   };
 }

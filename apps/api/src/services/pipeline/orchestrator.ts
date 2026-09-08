@@ -39,6 +39,8 @@ export interface StartGenerationInput {
   enabledAgents?: AgentType[];
   /** Per-agent model overrides e.g. { business_analysis: "Claude Opus 4.8" } */
   agentModels?: Partial<Record<AgentType, string>>;
+  /** Optional user-provided API key (BYOK). Kept in-memory only — never written to DB. */
+  apiKey?: string;
 }
 
 export type ProgressCallback = (data: ProgressUpdate) => void;
@@ -64,6 +66,8 @@ export interface ProgressUpdate {
  */
 export class PipelineOrchestrator {
   private progressCallbacks: Map<string, ProgressCallback[]> = new Map();
+  /** Per-job BYOK keys — never persisted to generation_jobs.context */
+  private jobApiKeys = new Map<string, string>();
 
   /**
    * Start a new generation pipeline
@@ -115,6 +119,10 @@ export class PipelineOrchestrator {
       throw new Error("Failed to create job");
     }
 
+    if (input.apiKey?.trim()) {
+      this.jobApiKeys.set(job.id, input.apiKey.trim());
+    }
+
     // Start execution in background
     this.executeJob(job.id).catch((error) => {
       console.error(`Job ${job.id} failed:`, error);
@@ -138,6 +146,7 @@ export class PipelineOrchestrator {
       }
 
       let context = job.context as ProjectContext;
+      let lastAgentError = "";
 
       // Execute agents sequentially
       while (true) {
@@ -172,17 +181,33 @@ export class PipelineOrchestrator {
           const allDone = effectiveAgents.every(
             (a) => completedAgents.includes(a) || failedAgents.includes(a)
           );
-          if (allDone) {
+          if (allDone && failedAgents.length === 0) {
             await queueManager.completeJob(jobId, job.projectId);
+            this.jobApiKeys.delete(jobId);
             this.emitProgress(jobId, "completed", "Generation completed successfully");
             break;
-          } else {
+          } else if (allDone || failedAgents.length > 0) {
             // Some agents failed and no more can run
+            const failDetail =
+              lastAgentError ||
+              (failedAgents.length > 0
+                ? `Pipeline incomplete — failed: ${failedAgents.join(", ")}`
+                : "Pipeline incomplete due to failed agents");
             await queueManager.failJob(
               jobId,
               job.projectId,
-              "Pipeline incomplete due to failed agents"
+              failDetail
             );
+            this.jobApiKeys.delete(jobId);
+            this.emitProgress(jobId, "failed", failDetail);
+            break;
+          } else {
+            await queueManager.failJob(
+              jobId,
+              job.projectId,
+              "Pipeline stalled with no runnable agents",
+            );
+            this.jobApiKeys.delete(jobId);
             this.emitProgress(jobId, "failed", "Generation failed");
             break;
           }
@@ -233,9 +258,12 @@ export class PipelineOrchestrator {
 
           this.emitProgress(jobId, "agent_completed", `Completed ${agentScheduler.getAgentDisplayName(nextAgent)}`);
         } else {
-          // Mark agent as failed
+          // Mark agent as failed — keep going until no dependents can run
+          const reason =
+            result.errors?.filter(Boolean).join("; ") || "Unknown agent error";
+          lastAgentError = `${agentScheduler.getAgentDisplayName(nextAgent)} failed: ${reason}`;
           await queueManager.addFailedAgent(jobId, nextAgent);
-          this.emitProgress(jobId, "agent_failed", `Failed ${agentScheduler.getAgentDisplayName(nextAgent)}`);
+          this.emitProgress(jobId, "agent_failed", lastAgentError);
         }
 
         // Refresh job state
@@ -245,6 +273,7 @@ export class PipelineOrchestrator {
         }
       }
     } catch (error) {
+      this.jobApiKeys.delete(jobId);
       const job = await queueManager.getJob(jobId);
       if (job) {
         await queueManager.failJob(
@@ -269,6 +298,7 @@ export class PipelineOrchestrator {
     let retryCount = 0;
 
     while (retryCount < MAX_RETRY_COUNT) {
+      let executionId: string | undefined;
       try {
         // Create execution tracker — use per-agent model if configured
         const agentModel = context.agentModels?.[agentType] ?? context.aiModel;
@@ -287,6 +317,7 @@ export class PipelineOrchestrator {
         if (!execution) {
           throw new Error("Failed to create execution tracker");
         }
+        executionId = execution.id;
 
         // Update status to running
         await agentExecutionTracker.updateExecution(execution.id, {
@@ -294,8 +325,19 @@ export class PipelineOrchestrator {
           startedAt: new Date(),
         });
 
-        // Get AI provider
-        const aiProvider = getAIProvider(context.aiProvider);
+        // Get AI provider — prefer per-job BYOK, else server env keys
+        const apiKeyOverride = this.jobApiKeys.get(jobId);
+        if (!apiKeyOverride) {
+          // Fail fast with a clear message if neither BYOK nor server key exists
+          const envKey =
+            process.env.GENERAL_API_KEY || process.env.OPENROUTER_API_KEY || "";
+          if (!envKey || envKey.includes("placeholder")) {
+            throw new Error(
+              "No AI API key available. Add your EvoMap/OpenRouter key on the Agents page, or set GENERAL_API_KEY on the API server.",
+            );
+          }
+        }
+        const aiProvider = getAIProvider(context.aiProvider, apiKeyOverride);
 
         // Execute agent based on type
         let output: any;
@@ -958,10 +1000,22 @@ export class PipelineOrchestrator {
         };
       } catch (error) {
         retryCount++;
+        const message = error instanceof Error ? error.message : "Unknown error";
         if (retryCount >= MAX_RETRY_COUNT) {
+          if (executionId) {
+            try {
+              await agentExecutionTracker.updateExecution(executionId, {
+                status: "failed",
+                errorMessage: message,
+                completedAt: new Date(),
+              });
+            } catch {
+              // ignore tracker update failures
+            }
+          }
           return {
             success: false,
-            errors: [error instanceof Error ? error.message : "Unknown error"],
+            errors: [message],
           };
         }
         await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));

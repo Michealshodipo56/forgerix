@@ -33,6 +33,7 @@ import { useToast } from "@/components/feedback/Toast";
 import { Spinner } from "@/components/foundation/Spinner";
 import GenerationLogs from "@/components/GenerationLogs";
 import GenerationProgress from "@/components/GenerationProgress";
+import { readAgentGenerationOptions } from "@/lib/agentPipeline";
 import { projectsAPI, type Project, type ProjectDocument } from "@/lib/projects";
 
 import styles from "./page.module.css";
@@ -310,7 +311,21 @@ export default function ProjectDetailPage() {
   const handleStartGeneration = async () => {
     if (!project) return;
     try {
-      const { jobId } = await projectsAPI.startGeneration(project.id, {});
+      const genOptions = readAgentGenerationOptions();
+      if (!genOptions.apiKey) {
+        showToast(
+          "Add your EvoMap API key on Agents / API before generating.",
+          "error",
+        );
+        return;
+      }
+      const { jobId } = await projectsAPI.startGeneration(project.id, {
+        aiProvider: genOptions.aiProvider,
+        aiModel: genOptions.aiModel,
+        enabledAgents: genOptions.enabledAgents,
+        agentModels: genOptions.agentModels,
+        apiKey: genOptions.apiKey,
+      });
       setGenerationStatus({
         jobId,
         status: "running",

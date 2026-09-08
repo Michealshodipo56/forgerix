@@ -419,6 +419,12 @@ export default function NewProjectPage() {
       const title = projectTitleFromIdea(idea);
       const genOptions = readAgentGenerationOptions();
 
+      if (!genOptions.apiKey) {
+        throw new Error(
+          "No API key found. Open Agents / API, paste your EvoMap key, save it, then try again.",
+        );
+      }
+
       const project = await projectsAPI.createProject({
         name: title,
         description: idea.trim(),
@@ -432,6 +438,7 @@ export default function NewProjectPage() {
         aiModel: genOptions.aiModel,
         enabledAgents: genOptions.enabledAgents,
         agentModels: genOptions.agentModels,
+        apiKey: genOptions.apiKey,
       });
 
       setGenerationJobId(jobId);

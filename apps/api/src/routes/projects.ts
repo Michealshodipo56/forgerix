@@ -60,6 +60,8 @@ const generateSchema = z.object({
   enabledAgents: z.array(z.string()).optional(),
   /** Per-agent model overrides keyed by backend agent type. */
   agentModels: z.record(z.string()).optional(),
+  /** Optional BYOK — user's provider API key (not persisted on the project). */
+  apiKey: z.string().min(1).optional(),
 });
 
 async function getOwnedProject(id: string, userId: string) {
@@ -397,6 +399,7 @@ export default async function projectRoutes(server: FastifyInstance) {
         generationOptions: body.generationOptions,
         enabledAgents: body.enabledAgents as import("../services/pipeline/types").AgentType[] | undefined,
         agentModels: body.agentModels as Partial<Record<import("../services/pipeline/types").AgentType, string>> | undefined,
+        apiKey: body.apiKey,
       });
 
       await db
