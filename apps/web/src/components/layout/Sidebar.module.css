@@ -1,20 +1,23 @@
 .sidebar {
   width: 240px;
-  height: 100vh;
+  height: 100%;
+  align-self: stretch;
   background: rgba(228, 222, 245, 0.82);
   backdrop-filter: blur(24px);
   -webkit-backdrop-filter: blur(24px);
   border-right: 1px solid rgba(255, 255, 255, 0.65);
-  position: sticky;
-  top: 0;
+  position: relative;
   display: flex;
   flex-direction: column;
   z-index: 90;
   user-select: none;
+  overflow: hidden;
+  flex-shrink: 0;
 }
 
 .brandSection {
   padding: 24px 20px 16px;
+  flex-shrink: 0;
 }
 
 .brandLogo {
@@ -49,6 +52,7 @@
 
 .actionSection {
   padding: 0 16px 20px;
+  flex-shrink: 0;
 }
 
 .newProjectBtn {
@@ -82,7 +86,10 @@
   flex-direction: column;
   gap: 4px;
   padding: 0 12px;
-  flex: 1;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .navItem {
@@ -157,6 +164,7 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+  flex-shrink: 0;
 }
 
 .upgradeHeader {
@@ -218,6 +226,8 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
+  flex-shrink: 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.45);
 }
 
 .bottomNavItem {
@@ -250,7 +260,10 @@
 @media (max-width: 1024px) {
   .sidebar {
     position: fixed;
+    top: 0;
     left: 0;
+    height: 100vh;
+    height: 100dvh;
     transform: translateX(-100%);
     transition: transform 0.3s ease;
   }
