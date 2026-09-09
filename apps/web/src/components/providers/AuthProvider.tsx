@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import React, { useEffect, useState, useCallback } from "react";
 
 import { clearAuthToken, setAuthToken } from "@/lib/api/client";
+import { profileApi } from "@/lib/api/profile";
 import { authClient } from "@/lib/auth/client";
 import { AuthContext, type User, type Session } from "@/lib/auth";
 import { setMonitoringUser } from "@/lib/monitoring";
@@ -43,6 +44,7 @@ async function syncBearerTokenFromSession(): Promise<boolean> {
 export function AuthProvider({ children }: AuthProviderProps) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [syncedAvatarUrl, setSyncedAvatarUrl] = useState<string | null>(null);
   const router = useRouter();
 
   // Use the Neon Auth / better-auth reactive session hook
@@ -50,13 +52,39 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
   const neonUser = sessionData?.user ?? null;
 
+  // Google only captures the avatar at first account creation, not on later
+  // logins or when Google is linked to an existing account — sync it so a
+  // Google login always reflects that Google account's current picture. The
+  // synced value overrides the (possibly stale/cached) session field so this
+  // takes effect immediately, without waiting on a session refetch.
+  useEffect(() => {
+    if (!neonUser) {
+      setSyncedAvatarUrl(null);
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      try {
+        const { imageUrl } = await profileApi.syncGoogleAvatar();
+        if (!cancelled && imageUrl) setSyncedAvatarUrl(imageUrl);
+      } catch {
+        // No linked Google account, or the API isn't reachable yet — not fatal.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [neonUser?.id]);
+
+  const avatarUrl = syncedAvatarUrl ?? neonUser?.image ?? null;
+
   const user: User | null = neonUser
     ? {
         id: neonUser.id,
         email: neonUser.email,
         name: neonUser.name,
-        avatarUrl: neonUser.image ?? null,
-        image: neonUser.image ?? null,
+        avatarUrl,
+        image: avatarUrl,
         emailVerified: neonUser.emailVerified,
         createdAt: neonUser.createdAt?.toString() ?? null,
         updatedAt: neonUser.updatedAt?.toString() ?? null,

@@ -9,6 +9,7 @@ import {
   revokeSession,
   revokeOtherSessions,
   getSessionIdFromRefreshToken,
+  syncGoogleAvatar,
 } from "../services/user";
 
 const updateProfileSchema = z.object({
@@ -64,6 +65,24 @@ export default async function profileRoutes(server: FastifyInstance) {
       return reply.send({ user: profile });
     } catch {
       return reply.status(401).send({ error: "Unauthorized" });
+    }
+  });
+
+  /**
+   * Sync the avatar shown for this user from their linked Google account, if
+   * any. Google-only backfills `image` at first account creation — this
+   * keeps it current on every sign-in instead. Safe/idempotent to call
+   * repeatedly; no-ops for users without a linked Google account.
+   */
+  await server.post("/auth/sync-google-avatar", async (request, reply) => {
+    try {
+      const userId = await requireAuth(request);
+      const imageUrl = await syncGoogleAvatar(userId);
+      return reply.send({ imageUrl });
+    } catch (error) {
+      return reply.status(401).send({
+        error: error instanceof Error ? error.message : "Unauthorized",
+      });
     }
   });
 

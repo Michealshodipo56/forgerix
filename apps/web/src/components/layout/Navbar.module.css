@@ -1,6 +1,6 @@
 .navbar {
-  height: var(--layout-nav-height, 76px);
-  min-height: var(--layout-nav-height, 76px);
+  height: var(--layout-nav-height, 70px);
+  min-height: var(--layout-nav-height, 70px);
   display: flex;
   align-items: center;
   justify-content: space-between;

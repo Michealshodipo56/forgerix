@@ -48,6 +48,12 @@ export const profileApi = {
     return res.user;
   },
 
+  async syncGoogleAvatar(): Promise<{ imageUrl: string | null }> {
+    return apiCall<{ imageUrl: string | null }>("/auth/sync-google-avatar", {
+      method: "POST",
+    });
+  },
+
   async changePassword(
     currentPassword: string,
     newPassword: string,

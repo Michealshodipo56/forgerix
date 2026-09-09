@@ -442,7 +442,9 @@ export default function DashboardPage() {
           <div className={styles.heroActions}>
             <Link href="/dashboard/projects/new" className={styles.heroPrimaryBtn}>
               <Sparkles size={15} />
-              <span>Create Your First Project</span>
+              <span>
+                {projects.length > 0 ? "Create New Project" : "Create Your First Project"}
+              </span>
             </Link>
 
             <button

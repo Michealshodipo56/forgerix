@@ -2,6 +2,7 @@ export { profileService, type UserProfile } from "./profile-service";
 export {
   getUserIdentity,
   ensureUserProfile,
+  syncGoogleAvatar,
   type UserIdentity,
 } from "./identity-service";
 export {
