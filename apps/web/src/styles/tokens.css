@@ -196,7 +196,7 @@
   --layout-narrow-width: 720px;
   --layout-sidebar-width: 260px;
   --layout-sidebar-collapsed: 64px;
-  --layout-nav-height: 64px;
+  --layout-nav-height: 76px;
   --layout-page-padding: var(--spacing-6);
   --layout-section-gap: var(--spacing-8);
   --layout-document-width: 800px;

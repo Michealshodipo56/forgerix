@@ -11,7 +11,9 @@
   flex-direction: column;
   z-index: 90;
   user-select: none;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   flex-shrink: 0;
 }
 
@@ -86,10 +88,7 @@
   flex-direction: column;
   gap: 4px;
   padding: 0 12px;
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  flex: 1 0 auto;
 }
 
 .navItem {
