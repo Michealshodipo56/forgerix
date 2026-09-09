@@ -11,8 +11,9 @@ import {
   ShieldAlert,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import React from "react";
+import React, { useState } from "react";
 
+import { ConfirmModal } from "@/components/feedback/ConfirmModal";
 import {
   useNotifications,
   type NotificationItem,
@@ -36,12 +37,7 @@ export default function NotificationsPage() {
     markAllAsRead,
     clearAll,
   } = useNotifications();
-
-  const handleClearAll = () => {
-    if (window.confirm("Clear all notifications?")) {
-      clearAll();
-    }
-  };
+  const [confirmClearOpen, setConfirmClearOpen] = useState(false);
 
   return (
     <div className={styles.container}>
@@ -73,7 +69,7 @@ export default function NotificationsPage() {
             <button
               type="button"
               className={styles.dangerBtn}
-              onClick={handleClearAll}
+              onClick={() => setConfirmClearOpen(true)}
             >
               <Trash2 size={14} />
               Clear all
@@ -134,6 +130,17 @@ export default function NotificationsPage() {
           </ul>
         )}
       </motion.div>
+
+      <ConfirmModal
+        isOpen={confirmClearOpen}
+        title="Clear all notifications?"
+        description="This removes every notification from your inbox. You can’t undo this."
+        confirmLabel="Clear all"
+        cancelLabel="Cancel"
+        variant="danger"
+        onConfirm={clearAll}
+        onCancel={() => setConfirmClearOpen(false)}
+      />
     </div>
   );
 }
