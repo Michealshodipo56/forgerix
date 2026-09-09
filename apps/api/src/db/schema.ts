@@ -365,6 +365,9 @@ export const projects = pgTable("projects", {
   teamId: uuid("team_id").references(() => teams.id),
   title: varchar("title", { length: 256 }).notNull(),
   description: text("description").notNull(),
+  /** Full original idea/brief used as AI context. `description` may later be
+   *  shortened (by the analyzer agent, or a user edit) without losing this. */
+  prompt: text("prompt"),
   techPreferences: jsonb("tech_preferences").default({}),
   /** Ted-style project memory: facts, constraints, stack, preferences. Also
    *  holds the domains captured at creation (DomainItem[]). */

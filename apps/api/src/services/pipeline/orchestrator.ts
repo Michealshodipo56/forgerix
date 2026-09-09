@@ -1,3 +1,7 @@
+import { eq } from "drizzle-orm";
+
+import { db } from "../../db";
+import { projects } from "../../db/schema";
 import {
   analyzerAgent,
   businessAnalysisAgent,
@@ -41,6 +45,8 @@ export interface StartGenerationInput {
   agentModels?: Partial<Record<AgentType, string>>;
   /** Optional user-provided API key (BYOK). Kept in-memory only — never written to DB. */
   apiKey?: string;
+  /** When true, the analyzer's short description is written back to projects.description */
+  backfillDescriptionOnAnalyzer?: boolean;
 }
 
 export type ProgressCallback = (data: ProgressUpdate) => void;
@@ -85,6 +91,40 @@ export class PipelineOrchestrator {
       // You might want to fail here in production for strict billing enforcement
     }
 
+    // When only a subset of agents is requested (regenerating/adding a single
+    // document from the project page), reuse previously-generated outputs for
+    // any dependency that already ran instead of re-running the whole chain.
+    // Any dependency that's never produced output gets pulled into the run.
+    let effectiveEnabledAgents = input.enabledAgents;
+    const seedDocuments: Partial<Record<AgentType, unknown>> = {};
+
+    if (input.enabledAgents && input.enabledAgents.length > 0) {
+      const requested = new Set(input.enabledAgents);
+      const latestJob = await queueManager.getLatestJobForProject(input.projectId);
+      const priorDocuments =
+        ((latestJob?.context as ProjectContext | undefined)?.documents as
+          | Partial<Record<AgentType, unknown>>
+          | undefined) || {};
+
+      const closure = new Set<AgentType>();
+      for (const agent of requested) {
+        closure.add(agent);
+        for (const dep of agentScheduler.getTransitiveDependencies(agent)) {
+          closure.add(dep);
+        }
+      }
+
+      const runList: AgentType[] = [];
+      for (const agent of closure) {
+        if (requested.has(agent) || !priorDocuments[agent]) {
+          runList.push(agent);
+        } else {
+          seedDocuments[agent] = priorDocuments[agent];
+        }
+      }
+      effectiveEnabledAgents = runList;
+    }
+
     // Build initial context
     const context = contextBuilder.buildInitialContext({
       projectId: input.projectId,
@@ -97,9 +137,14 @@ export class PipelineOrchestrator {
       aiProvider: input.aiProvider,
       aiModel: input.aiModel,
       generationOptions: input.generationOptions,
-      enabledAgents: input.enabledAgents,
+      enabledAgents: effectiveEnabledAgents,
       agentModels: input.agentModels,
+      backfillDescription: input.backfillDescriptionOnAnalyzer,
     });
+
+    if (Object.keys(seedDocuments).length > 0) {
+      context.documents = { ...context.documents, ...seedDocuments } as ProjectContext["documents"];
+    }
 
     // Validate context
     const validation = contextBuilder.validateContext(context);
@@ -237,6 +282,26 @@ export class PipelineOrchestrator {
           } catch (error) {
             // Log error but don't fail the pipeline
             console.error(`Failed to store document for ${nextAgent}:`, error);
+          }
+
+          // First generation: replace the raw prompt shown as the project
+          // description with the analyzer's concise 1-2 sentence summary.
+          if (nextAgent === "analyzer" && context.metadata?.backfillDescription) {
+            try {
+              const analyzerOutput = result.data as { description?: unknown } | undefined;
+              const shortDescription =
+                typeof analyzerOutput?.description === "string"
+                  ? analyzerOutput.description.trim()
+                  : "";
+              if (shortDescription) {
+                await db
+                  .update(projects)
+                  .set({ description: shortDescription.slice(0, 2000) })
+                  .where(eq(projects.id, job.projectId));
+              }
+            } catch (error) {
+              console.error("Failed to backfill project description:", error);
+            }
           }
 
           // Mark agent as completed

@@ -16,6 +16,7 @@ import {
   Pencil,
   Pickaxe,
   Play,
+  Plus,
   RefreshCw,
   Server,
   Share2,
@@ -29,6 +30,7 @@ import { useParams, useRouter } from "next/navigation";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 
 import { DocumentViewer } from "@/components/documents/DocumentViewer";
+import { Modal } from "@/components/feedback/Modal";
 import { useToast } from "@/components/feedback/Toast";
 import { Spinner } from "@/components/foundation/Spinner";
 import GenerationLogs from "@/components/GenerationLogs";
@@ -74,6 +76,42 @@ const DEFAULT_DOCUMENTS = [
   "Scalability Plan",
   "Cursor Prompts",
 ];
+
+/** The 11 pipeline agents that produce user-facing documents, in generation order.
+ *  Titles match the backend's documentStore.getTitleForAgent() exactly. */
+const CONTENT_AGENT_DOCS: { agentType: string; title: string }[] = [
+  { agentType: "business_analysis", title: "Business Analysis" },
+  { agentType: "prd", title: "Product Requirements Document" },
+  { agentType: "user_stories", title: "User Stories" },
+  { agentType: "architecture", title: "System Architecture" },
+  { agentType: "database", title: "Database Schema" },
+  { agentType: "backend", title: "Backend Architecture" },
+  { agentType: "frontend", title: "Frontend Architecture" },
+  { agentType: "api", title: "API Specification" },
+  { agentType: "security", title: "Security Architecture" },
+  { agentType: "roadmap", title: "Implementation Roadmap" },
+  { agentType: "prompt_generator", title: "AI Coding Prompts" },
+];
+
+const TITLE_TO_AGENT: Record<string, string> = {
+  "Project Analysis": "analyzer",
+  "Validation Report": "validation",
+  ...Object.fromEntries(CONTENT_AGENT_DOCS.map((d) => [d.title, d.agentType])),
+};
+
+interface StackSummary {
+  frontend?: string;
+  backend?: string;
+  database?: string;
+  auth?: string;
+  hosting?: string;
+}
+
+interface ProjectDetailsForm {
+  industry?: string;
+  targetAudience?: string;
+  timeframe?: string;
+}
 
 function formatShortDate(dateString: string) {
   return new Date(dateString).toLocaleDateString("en-US", {
@@ -123,6 +161,24 @@ export default function ProjectDetailPage() {
   const [factInput, setFactInput] = useState("");
   const [constraintInput, setConstraintInput] = useState("");
   const [facts, setFacts] = useState<string[]>([]);
+  const [configSaving, setConfigSaving] = useState(false);
+
+  const [renameOpen, setRenameOpen] = useState(false);
+  const [renameValue, setRenameValue] = useState("");
+  const [renameSaving, setRenameSaving] = useState(false);
+
+  const [stackOpen, setStackOpen] = useState(false);
+  const [stackForm, setStackForm] = useState<StackSummary>({});
+  const [stackSaving, setStackSaving] = useState(false);
+
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [detailsForm, setDetailsForm] = useState<ProjectDetailsForm>({});
+  const [detailsScale, setDetailsScale] = useState<
+    "small" | "medium" | "large" | "enterprise"
+  >("medium");
+  const [detailsSaving, setDetailsSaving] = useState(false);
+
+  const [addDocLoading, setAddDocLoading] = useState<string | null>(null);
 
   const showToast = (
     title: string,
@@ -150,8 +206,16 @@ export default function ProjectDetailPage() {
       setProject(normalized);
       setEditName(normalized.name);
       setEditDescription(normalized.description || "");
+      setRenameValue(normalized.name);
       setFacts(normalized.memory?.facts.map((f) => f.content) ?? []);
       setConstraintInput((normalized.memory?.constraints ?? []).join("\n"));
+      const tp = normalized.techPreferences || {};
+      setStackForm((tp.stackSummary as StackSummary) || {});
+      setDetailsForm((tp.details as ProjectDetailsForm) || {});
+      setDetailsScale(
+        (normalized.scaleTarget as "small" | "medium" | "large" | "enterprise") ||
+          "medium",
+      );
       setGenerationStatus({
         status:
           normalized.status === "generating"
@@ -292,6 +356,11 @@ export default function ProjectDetailPage() {
 
   const documentCount = documents.length || displayDocuments.length;
 
+  const missingContentDocs = useMemo(() => {
+    const presentTitles = new Set(documents.map((d) => d.title));
+    return CONTENT_AGENT_DOCS.filter((d) => !presentTitles.has(d.title));
+  }, [documents]);
+
   const statusClass = useMemo(() => {
     if (!project) return styles.statusDraft;
     if (project.status === "completed") return styles.statusCompleted;
@@ -348,6 +417,197 @@ export default function ProjectDetailPage() {
     setFacts((prev) => prev.filter((_, i) => i !== index));
   };
 
+  const handleGenerateDocument = async (agentType: string, title: string) => {
+    if (!project) return;
+    setAddDocLoading(agentType);
+    try {
+      const genOptions = readAgentGenerationOptions();
+      if (!genOptions.apiKey) {
+        showToast(
+          "Add your EvoMap API key on Agents / API before generating.",
+          "error",
+        );
+        return;
+      }
+      const { jobId } = await projectsAPI.startGeneration(project.id, {
+        aiProvider: genOptions.aiProvider,
+        aiModel: genOptions.aiModel,
+        enabledAgents: [agentType],
+        agentModels: genOptions.agentModels,
+        apiKey: genOptions.apiKey,
+      });
+      setGenerationStatus({
+        jobId,
+        status: "running",
+        progress: 0,
+        message: `Generating ${title}...`,
+      });
+      showToast(`Generating ${title}...`, "success");
+      setActiveTab("generation");
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : "Failed to start generation",
+        "error",
+      );
+    } finally {
+      setAddDocLoading(null);
+    }
+  };
+
+  const handleDownloadDocument = (doc: ProjectDocument) => {
+    if (!doc.content) {
+      showToast("Nothing to download yet — generate this document first.");
+      return;
+    }
+    const blob = new Blob([doc.content], { type: "text/markdown" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${doc.title.replace(/\s+/g, "_")}.md`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleRegenerateDocument = (doc: ProjectDocument) => {
+    const agentType = TITLE_TO_AGENT[doc.title];
+    if (!agentType) {
+      showToast("This document can't be regenerated individually yet.");
+      return;
+    }
+    void handleGenerateDocument(agentType, doc.title);
+  };
+
+  const handleSaveName = async () => {
+    if (!project) return;
+    const trimmed = renameValue.trim();
+    if (!trimmed) {
+      showToast("Project name can't be empty", "error");
+      return;
+    }
+    setRenameSaving(true);
+    try {
+      const updated = await projectsAPI.updateProject(project.id, {
+        name: trimmed,
+      });
+      setProject((prev) => (prev ? { ...prev, name: updated.name } : prev));
+      setEditName(updated.name);
+      setRenameOpen(false);
+      showToast("Project renamed", "success");
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : "Failed to rename project",
+        "error",
+      );
+    } finally {
+      setRenameSaving(false);
+    }
+  };
+
+  const handleSaveStack = async () => {
+    if (!project) return;
+    setStackSaving(true);
+    try {
+      const techPreferences = {
+        ...(project.techPreferences || {}),
+        stackSummary: stackForm,
+      };
+      const updated = await projectsAPI.updateProject(project.id, {
+        techPreferences,
+      });
+      setProject((prev) =>
+        prev ? { ...prev, techPreferences: updated.techPreferences } : prev,
+      );
+      setStackOpen(false);
+      showToast("Tech stack updated", "success");
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : "Failed to save tech stack",
+        "error",
+      );
+    } finally {
+      setStackSaving(false);
+    }
+  };
+
+  const handleSaveDetails = async () => {
+    if (!project) return;
+    setDetailsSaving(true);
+    try {
+      const techPreferences = {
+        ...(project.techPreferences || {}),
+        details: detailsForm,
+      };
+      const updated = await projectsAPI.updateProject(project.id, {
+        techPreferences,
+        scaleTarget: detailsScale,
+      });
+      setProject((prev) =>
+        prev
+          ? {
+              ...prev,
+              techPreferences: updated.techPreferences,
+              scaleTarget: updated.scaleTarget,
+            }
+          : prev,
+      );
+      setDetailsOpen(false);
+      showToast("Project details updated", "success");
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : "Failed to save details",
+        "error",
+      );
+    } finally {
+      setDetailsSaving(false);
+    }
+  };
+
+  const handleSaveConfig = async () => {
+    if (!project) return;
+    const trimmedName = editName.trim();
+    if (!trimmedName) {
+      showToast("Project name can't be empty", "error");
+      return;
+    }
+    setConfigSaving(true);
+    try {
+      const updated = await projectsAPI.updateProject(project.id, {
+        name: trimmedName,
+        description: editDescription.trim(),
+      });
+      await projectsAPI.updateMemory(project.id, {
+        facts: facts.map((content, i) => ({
+          id: `local-${i}-${Date.now()}`,
+          content,
+          tags: [] as string[],
+          createdAt: Date.now(),
+        })),
+        constraints: constraintInput
+          .split("\n")
+          .map((c) => c.trim())
+          .filter(Boolean),
+        stack: project.memory?.stack ?? [],
+      });
+      setProject((prev) =>
+        prev
+          ? { ...prev, name: updated.name, description: updated.description }
+          : prev,
+      );
+      setRenameValue(updated.name);
+      showToast("Project details saved", "success");
+      if (confirm("Regenerate documents with these updated details now?")) {
+        void handleStartGeneration();
+      }
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : "Failed to save changes",
+        "error",
+      );
+    } finally {
+      setConfigSaving(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className={styles.loading}>
@@ -389,7 +649,15 @@ export default function ProjectDetailPage() {
             <div className={styles.headerInfo}>
               <div className={styles.titleRow}>
                 <h1 className={styles.title}>{project.name}</h1>
-                <button type="button" className={styles.editBtn} aria-label="Edit project name">
+                <button
+                  type="button"
+                  className={styles.editBtn}
+                  aria-label="Edit project name"
+                  onClick={() => {
+                    setRenameValue(project.name);
+                    setRenameOpen(true);
+                  }}
+                >
                   <Pencil size={13} />
                 </button>
               </div>
@@ -514,26 +782,40 @@ export default function ProjectDetailPage() {
               <div className={styles.kvList}>
                 <div className={styles.kvRow}>
                   <span className={styles.kvLabel}>Frontend:</span>
-                  <span className={styles.kvValue}>Next.js / React</span>
+                  <span className={styles.kvValue}>
+                    {stackForm.frontend || "Next.js / React"}
+                  </span>
                 </div>
                 <div className={styles.kvRow}>
                   <span className={styles.kvLabel}>Backend:</span>
-                  <span className={styles.kvValue}>Node.js</span>
+                  <span className={styles.kvValue}>
+                    {stackForm.backend || "Node.js"}
+                  </span>
                 </div>
                 <div className={styles.kvRow}>
                   <span className={styles.kvLabel}>Database:</span>
-                  <span className={styles.kvValue}>PostgreSQL</span>
+                  <span className={styles.kvValue}>
+                    {stackForm.database || "PostgreSQL"}
+                  </span>
                 </div>
                 <div className={styles.kvRow}>
                   <span className={styles.kvLabel}>Auth:</span>
-                  <span className={styles.kvValue}>JWT / OAuth</span>
+                  <span className={styles.kvValue}>
+                    {stackForm.auth || "JWT / OAuth"}
+                  </span>
                 </div>
                 <div className={styles.kvRow}>
                   <span className={styles.kvLabel}>Hosting:</span>
-                  <span className={styles.kvValue}>Vercel / AWS</span>
+                  <span className={styles.kvValue}>
+                    {stackForm.hosting || "Vercel / AWS"}
+                  </span>
                 </div>
               </div>
-              <button type="button" className={styles.cardFooterBtn}>
+              <button
+                type="button"
+                className={styles.cardFooterBtn}
+                onClick={() => setStackOpen(true)}
+              >
                 Edit Stack
               </button>
             </article>
@@ -543,11 +825,15 @@ export default function ProjectDetailPage() {
               <div className={styles.kvList}>
                 <div className={styles.kvRow}>
                   <span className={styles.kvLabel}>Industry:</span>
-                  <span className={styles.kvValue}>Technology</span>
+                  <span className={styles.kvValue}>
+                    {detailsForm.industry || "Technology"}
+                  </span>
                 </div>
                 <div className={styles.kvRow}>
                   <span className={styles.kvLabel}>Target Audience:</span>
-                  <span className={styles.kvValue}>Developers</span>
+                  <span className={styles.kvValue}>
+                    {detailsForm.targetAudience || "Developers"}
+                  </span>
                 </div>
                 <div className={styles.kvRow}>
                   <span className={styles.kvLabel}>Scale:</span>
@@ -557,7 +843,9 @@ export default function ProjectDetailPage() {
                 </div>
                 <div className={styles.kvRow}>
                   <span className={styles.kvLabel}>Timeframe:</span>
-                  <span className={styles.kvValue}>3–6 months</span>
+                  <span className={styles.kvValue}>
+                    {detailsForm.timeframe || "3–6 months"}
+                  </span>
                 </div>
                 <div className={styles.kvRow}>
                   <span className={styles.kvLabel}>Created:</span>
@@ -566,7 +854,11 @@ export default function ProjectDetailPage() {
                   </span>
                 </div>
               </div>
-              <button type="button" className={styles.cardFooterBtn}>
+              <button
+                type="button"
+                className={styles.cardFooterBtn}
+                onClick={() => setDetailsOpen(true)}
+              >
                 Edit Details
               </button>
             </article>
@@ -608,9 +900,13 @@ export default function ProjectDetailPage() {
             <section className={styles.documentsCard}>
               <div className={styles.documentsHeader}>
                 <h2>Documents ({documentCount})</h2>
-                <button type="button" className={styles.regenSelectedBtn}>
+                <button
+                  type="button"
+                  className={styles.regenSelectedBtn}
+                  onClick={handleRegenerateAll}
+                >
                   <RefreshCw size={12} />
-                  Regenerate Selected
+                  Regenerate All
                 </button>
               </div>
               <ul className={styles.docList}>
@@ -634,13 +930,20 @@ export default function ProjectDetailPage() {
                           type="button"
                           className={styles.iconAction}
                           aria-label={`Regenerate ${doc.title}`}
+                          disabled={addDocLoading !== null}
+                          onClick={() => handleRegenerateDocument(doc)}
                         >
-                          <RefreshCw size={14} />
+                          {addDocLoading === TITLE_TO_AGENT[doc.title] ? (
+                            <Loader2 size={14} className={styles.spin} />
+                          ) : (
+                            <RefreshCw size={14} />
+                          )}
                         </button>
                         <button
                           type="button"
                           className={styles.iconAction}
                           aria-label={`Download ${doc.title}`}
+                          onClick={() => handleDownloadDocument(doc)}
                         >
                           <Download size={14} />
                         </button>
@@ -759,14 +1062,72 @@ export default function ProjectDetailPage() {
               <button
                 type="button"
                 className={styles.saveBtn}
-                onClick={() =>
-                  showToast("Save & regenerate coming soon", "default")
-                }
+                disabled={configSaving}
+                onClick={() => void handleSaveConfig()}
               >
-                Save Changes & Regenerate Affected Documents
+                {configSaving
+                  ? "Saving..."
+                  : "Save Changes & Regenerate Affected Documents"}
               </button>
             </section>
           </div>
+
+          {documents.length > 0 && missingContentDocs.length > 0 && (
+            <section className={styles.documentsCard}>
+              <div className={styles.documentsHeader}>
+                <h2>Add More Documents</h2>
+                <span className={styles.metaChip}>
+                  {missingContentDocs.length} available
+                </span>
+              </div>
+              <p className={styles.configHint}>
+                Generate additional planning documents for this project.
+                Already-generated documents are reused as context, not
+                overwritten.
+              </p>
+              <ul className={styles.docList}>
+                {missingContentDocs.map((doc) => (
+                  <li key={doc.agentType}>
+                    <div className={styles.docRow}>
+                      <span className={styles.docIcon}>
+                        <FileText size={15} />
+                      </span>
+                      <div className={styles.docInfo}>
+                        <span className={styles.docTitle}>{doc.title}</span>
+                        <span className={styles.docTime}>
+                          Not generated yet
+                        </span>
+                      </div>
+                      <div className={styles.docActions}>
+                        <button
+                          type="button"
+                          className={styles.outlineSmallBtn}
+                          disabled={addDocLoading !== null}
+                          onClick={() =>
+                            void handleGenerateDocument(
+                              doc.agentType,
+                              doc.title,
+                            )
+                          }
+                        >
+                          {addDocLoading === doc.agentType ? (
+                            <Loader2 size={13} className={styles.spin} />
+                          ) : (
+                            <Plus size={13} />
+                          )}
+                          <span>
+                            {addDocLoading === doc.agentType
+                              ? "Generating..."
+                              : "Generate"}
+                          </span>
+                        </button>
+                      </div>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
         </>
       )}
 
@@ -918,6 +1279,241 @@ export default function ProjectDetailPage() {
           }}
         />
       )}
+
+      <Modal
+        isOpen={renameOpen}
+        onClose={() => setRenameOpen(false)}
+        title="Rename Project"
+        footer={
+          <>
+            <button
+              type="button"
+              className={styles.outlineSmallBtn}
+              onClick={() => setRenameOpen(false)}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              className={styles.addBtn}
+              disabled={renameSaving}
+              onClick={() => void handleSaveName()}
+            >
+              {renameSaving ? "Saving..." : "Save"}
+            </button>
+          </>
+        }
+      >
+        <div className={styles.modalFieldWrap}>
+          <div className={styles.fieldGroup}>
+            <label className={styles.fieldLabel} htmlFor="rename-input">
+              Project Name
+            </label>
+            <input
+              id="rename-input"
+              className={styles.textInput}
+              value={renameValue}
+              onChange={(e) => setRenameValue(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") void handleSaveName();
+              }}
+              autoFocus
+            />
+          </div>
+        </div>
+      </Modal>
+
+      <Modal
+        isOpen={stackOpen}
+        onClose={() => setStackOpen(false)}
+        title="Edit Tech Stack"
+        description="Shown on the project overview. Doesn't change what agents generate."
+        footer={
+          <>
+            <button
+              type="button"
+              className={styles.outlineSmallBtn}
+              onClick={() => setStackOpen(false)}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              className={styles.addBtn}
+              disabled={stackSaving}
+              onClick={() => void handleSaveStack()}
+            >
+              {stackSaving ? "Saving..." : "Save"}
+            </button>
+          </>
+        }
+      >
+        <div className={styles.modalFieldWrap}>
+          <div className={styles.fieldGroup}>
+            <label className={styles.fieldLabel} htmlFor="stack-frontend">
+              Frontend
+            </label>
+            <input
+              id="stack-frontend"
+              className={styles.textInput}
+              value={stackForm.frontend || ""}
+              onChange={(e) =>
+                setStackForm((prev) => ({ ...prev, frontend: e.target.value }))
+              }
+              placeholder="Next.js / React"
+            />
+          </div>
+          <div className={styles.fieldGroup}>
+            <label className={styles.fieldLabel} htmlFor="stack-backend">
+              Backend
+            </label>
+            <input
+              id="stack-backend"
+              className={styles.textInput}
+              value={stackForm.backend || ""}
+              onChange={(e) =>
+                setStackForm((prev) => ({ ...prev, backend: e.target.value }))
+              }
+              placeholder="Node.js"
+            />
+          </div>
+          <div className={styles.fieldGroup}>
+            <label className={styles.fieldLabel} htmlFor="stack-database">
+              Database
+            </label>
+            <input
+              id="stack-database"
+              className={styles.textInput}
+              value={stackForm.database || ""}
+              onChange={(e) =>
+                setStackForm((prev) => ({ ...prev, database: e.target.value }))
+              }
+              placeholder="PostgreSQL"
+            />
+          </div>
+          <div className={styles.fieldGroup}>
+            <label className={styles.fieldLabel} htmlFor="stack-auth">
+              Auth
+            </label>
+            <input
+              id="stack-auth"
+              className={styles.textInput}
+              value={stackForm.auth || ""}
+              onChange={(e) =>
+                setStackForm((prev) => ({ ...prev, auth: e.target.value }))
+              }
+              placeholder="JWT / OAuth"
+            />
+          </div>
+          <div className={styles.fieldGroup}>
+            <label className={styles.fieldLabel} htmlFor="stack-hosting">
+              Hosting
+            </label>
+            <input
+              id="stack-hosting"
+              className={styles.textInput}
+              value={stackForm.hosting || ""}
+              onChange={(e) =>
+                setStackForm((prev) => ({ ...prev, hosting: e.target.value }))
+              }
+              placeholder="Vercel / AWS"
+            />
+          </div>
+        </div>
+      </Modal>
+
+      <Modal
+        isOpen={detailsOpen}
+        onClose={() => setDetailsOpen(false)}
+        title="Edit Project Details"
+        footer={
+          <>
+            <button
+              type="button"
+              className={styles.outlineSmallBtn}
+              onClick={() => setDetailsOpen(false)}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              className={styles.addBtn}
+              disabled={detailsSaving}
+              onClick={() => void handleSaveDetails()}
+            >
+              {detailsSaving ? "Saving..." : "Save"}
+            </button>
+          </>
+        }
+      >
+        <div className={styles.modalFieldWrap}>
+          <div className={styles.fieldGroup}>
+            <label className={styles.fieldLabel} htmlFor="details-industry">
+              Industry
+            </label>
+            <input
+              id="details-industry"
+              className={styles.textInput}
+              value={detailsForm.industry || ""}
+              onChange={(e) =>
+                setDetailsForm((prev) => ({ ...prev, industry: e.target.value }))
+              }
+              placeholder="Technology"
+            />
+          </div>
+          <div className={styles.fieldGroup}>
+            <label className={styles.fieldLabel} htmlFor="details-audience">
+              Target Audience
+            </label>
+            <input
+              id="details-audience"
+              className={styles.textInput}
+              value={detailsForm.targetAudience || ""}
+              onChange={(e) =>
+                setDetailsForm((prev) => ({
+                  ...prev,
+                  targetAudience: e.target.value,
+                }))
+              }
+              placeholder="Developers"
+            />
+          </div>
+          <div className={styles.fieldGroup}>
+            <label className={styles.fieldLabel} htmlFor="details-scale">
+              Scale
+            </label>
+            <select
+              id="details-scale"
+              className={styles.selectField}
+              value={detailsScale}
+              onChange={(e) =>
+                setDetailsScale(
+                  e.target.value as "small" | "medium" | "large" | "enterprise",
+                )
+              }
+            >
+              <option value="small">Small (MVP / Prototype)</option>
+              <option value="medium">Medium (Startup)</option>
+              <option value="large">Large (Growth)</option>
+              <option value="enterprise">Enterprise</option>
+            </select>
+          </div>
+          <div className={styles.fieldGroup}>
+            <label className={styles.fieldLabel} htmlFor="details-timeframe">
+              Timeframe
+            </label>
+            <input
+              id="details-timeframe"
+              className={styles.textInput}
+              value={detailsForm.timeframe || ""}
+              onChange={(e) =>
+                setDetailsForm((prev) => ({ ...prev, timeframe: e.target.value }))
+              }
+              placeholder="3–6 months"
+            />
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 }

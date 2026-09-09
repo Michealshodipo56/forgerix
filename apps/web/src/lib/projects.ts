@@ -18,6 +18,8 @@ export interface Project {
   name: string;
   title?: string;
   description: string;
+  /** Full original idea/brief used as AI context — not shown as the display description. */
+  prompt?: string;
   status: 'draft' | 'generating' | 'completed' | 'failed';
   progress: number;
   createdAt: string;

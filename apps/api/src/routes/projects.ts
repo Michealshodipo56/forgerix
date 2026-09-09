@@ -36,6 +36,8 @@ const memorySchema = z
 const createProjectSchema = z.object({
   title: z.string().min(1).max(256),
   description: z.string().min(1),
+  /** Full original idea/brief. Defaults to `description` when omitted. */
+  prompt: z.string().min(1).optional(),
   techPreferences: z.record(z.any()).optional().default({}),
   memory: memorySchema,
   scaleTarget: z
@@ -145,6 +147,7 @@ export default async function projectRoutes(server: FastifyInstance) {
           userId: user.sub,
           title,
           description: data.description.trim(),
+          prompt: (data.prompt ?? data.description).trim(),
           techPreferences: data.techPreferences ?? {},
           memory,
           scaleTarget: data.scaleTarget ?? "medium",
@@ -192,7 +195,18 @@ export default async function projectRoutes(server: FastifyInstance) {
     try {
       const user = request.user as { sub: string };
       const { id } = request.params as { id: string };
-      const data = updateProjectSchema.parse(request.body);
+
+      // Accept either `title` or legacy `name` from clients (mirrors POST /projects)
+      const rawBody =
+        request.body && typeof request.body === "object"
+          ? (request.body as Record<string, unknown>)
+          : {};
+      const normalizedBody =
+        typeof rawBody.title !== "string" && typeof rawBody.name === "string"
+          ? { ...rawBody, title: rawBody.name }
+          : rawBody;
+
+      const data = updateProjectSchema.parse(normalizedBody);
 
       const [project] = await db
         .select({ userId: projects.userId })
@@ -385,12 +399,15 @@ export default async function projectRoutes(server: FastifyInstance) {
       }
 
       const memory = normalizeProjectMemory(project.memory);
+      const isFirstGeneration = (project.generationCount || 0) === 0;
 
       const jobId = await orchestrator.startGeneration({
         projectId: project.id,
         userId: user.sub,
         projectName: project.title,
-        projectDescription: project.description,
+        // Always feed the full original brief to agents, even after
+        // `description` has been shortened for display.
+        projectDescription: project.prompt || project.description,
         techPreferences: (project.techPreferences as Record<string, unknown>) || {},
         memory,
         scaleTarget: project.scaleTarget || "medium",
@@ -400,6 +417,7 @@ export default async function projectRoutes(server: FastifyInstance) {
         enabledAgents: body.enabledAgents as import("../services/pipeline/types").AgentType[] | undefined,
         agentModels: body.agentModels as Partial<Record<import("../services/pipeline/types").AgentType, string>> | undefined,
         apiKey: body.apiKey,
+        backfillDescriptionOnAnalyzer: isFirstGeneration,
       });
 
       await db

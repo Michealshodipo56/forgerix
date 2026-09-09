@@ -1,4 +1,4 @@
-import { eq, and } from "drizzle-orm";
+import { eq, and, desc } from "drizzle-orm";
 
 import { db } from "../../db";
 import { generationJobs, projects } from "../../db/schema";
@@ -69,6 +69,22 @@ export class QueueManager {
       .select()
       .from(generationJobs)
       .where(eq(generationJobs.id, jobId))
+      .limit(1);
+
+    return job;
+  }
+
+  /**
+   * Get the most recent job for a project (any status), used to reuse
+   * previously-generated agent outputs when scoping a regeneration to a
+   * subset of agents.
+   */
+  async getLatestJobForProject(projectId: string) {
+    const [job] = await db
+      .select()
+      .from(generationJobs)
+      .where(eq(generationJobs.projectId, projectId))
+      .orderBy(desc(generationJobs.createdAt))
       .limit(1);
 
     return job;

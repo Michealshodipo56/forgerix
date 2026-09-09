@@ -130,6 +130,24 @@ export class AgentScheduler {
   getAgentDependencies(agentType: AgentType): AgentType[] {
     return AGENT_DEPENDENCIES[agentType] || [];
   }
+
+  /**
+   * Get every ancestor dependency of an agent (recursive, deduped).
+   * Used to figure out what a scoped/single-document regeneration needs.
+   */
+  getTransitiveDependencies(agentType: AgentType): AgentType[] {
+    const seen = new Set<AgentType>();
+    const queue: AgentType[] = [...(AGENT_DEPENDENCIES[agentType] || [])];
+
+    while (queue.length > 0) {
+      const dep = queue.shift();
+      if (!dep || seen.has(dep)) continue;
+      seen.add(dep);
+      queue.push(...(AGENT_DEPENDENCIES[dep] || []));
+    }
+
+    return Array.from(seen);
+  }
 }
 
 export const agentScheduler = new AgentScheduler();

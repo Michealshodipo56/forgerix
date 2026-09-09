@@ -21,6 +21,8 @@ export interface BuildContextInput {
   enabledAgents?: AgentType[];
   /** Per-agent model override map */
   agentModels?: Partial<Record<AgentType, string>>;
+  /** When true, the orchestrator writes the analyzer's short description back to the project */
+  backfillDescription?: boolean;
 }
 
 /**
@@ -61,6 +63,7 @@ export class ContextBuilder {
         createdAt: new Date().toISOString(),
         version: 1,
         hasProjectMemory: hasMemory,
+        backfillDescription: input.backfillDescription ?? false,
       },
     };
   }

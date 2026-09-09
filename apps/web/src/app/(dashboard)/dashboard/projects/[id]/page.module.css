@@ -700,6 +700,9 @@
 }
 
 .outlineSmallBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   width: fit-content;
   height: 34px;
   padding: 0 14px;
@@ -711,6 +714,17 @@
   font-weight: 700;
   cursor: pointer;
   transition: all 0.2s ease;
+  flex-shrink: 0;
+}
+
+.modalFieldWrap {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+}
+
+.modalFieldWrap .fieldGroup:last-child {
+  margin-bottom: 0;
 }
 
 .outlineSmallBtn:hover:not(:disabled) {
