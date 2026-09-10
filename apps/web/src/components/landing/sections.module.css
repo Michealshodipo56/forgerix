@@ -9,11 +9,12 @@
   --s-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);
   --s-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --purple-vibrant: #6366f1;
+  --shell-pad-x: clamp(20px, 4vw, 48px);
 
   position: relative;
   z-index: 1;
   overflow: hidden;
-  padding: 0 clamp(20px, 4vw, 48px);
+  padding: 0 var(--shell-pad-x);
   background: #ffffff;
 }
 
@@ -180,10 +181,10 @@
 
 .sectionAlt {
   background: #f9fafb;
-  margin-left: calc(-1 * clamp(20px, 4vw, 48px));
-  margin-right: calc(-1 * clamp(20px, 4vw, 48px));
-  padding-left: clamp(20px, 4vw, 48px);
-  padding-right: clamp(20px, 4vw, 48px);
+  margin-left: calc(-1 * var(--shell-pad-x));
+  margin-right: calc(-1 * var(--shell-pad-x));
+  padding-left: var(--shell-pad-x);
+  padding-right: var(--shell-pad-x);
 }
 
 .sectionCentered {
@@ -2910,8 +2911,9 @@
 
 @media (max-width: 900px) {
   .shell {
-    padding-left: clamp(20px, 4vw, 48px);
-    padding-right: clamp(20px, 4vw, 48px);
+    --shell-pad-x: clamp(20px, 4vw, 48px);
+    padding-left: var(--shell-pad-x);
+    padding-right: var(--shell-pad-x);
   }
 
   .dashboardBody {
@@ -2942,8 +2944,9 @@
 
 @media (max-width: 600px) {
   .shell {
-    padding-left: 16px;
-    padding-right: 14px;
+    --shell-pad-x: 16px;
+    padding-left: var(--shell-pad-x);
+    padding-right: var(--shell-pad-x);
   }
 
   .section {
@@ -3847,6 +3850,14 @@
   position: relative;
   width: 100%;
   padding: 16px 0;
+  overflow-x: auto;
+  overflow-y: visible;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.howTimelineContainer::-webkit-scrollbar {
+  display: none;
 }
 
 .howBeamLine {
@@ -3863,10 +3874,11 @@
 
 .howStepsRow {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 12px;
   position: relative;
   z-index: 1;
+  min-width: 560px;
 }
 
 .howStepNodeItem {
@@ -4471,6 +4483,12 @@
   animation: ringPulse 2.5s ease-out infinite;
 }
 
+.agentNodeAnchor {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  z-index: 5;
+}
+
 .agentNodeCard {
   position: absolute;
   display: flex;
@@ -4482,6 +4500,12 @@
   border: 1px solid rgba(255, 255, 255, 0.95);
   box-shadow: 0 6px 20px rgba(91, 66, 243, 0.08);
   z-index: 5;
+}
+
+.agentNodeAnchor .agentNodeCard {
+  position: relative;
+  top: auto;
+  left: auto;
 }
 
 .agentNodeIcon {
@@ -5255,7 +5279,32 @@
   }
 
   .howStepsRow {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(5, minmax(96px, 1fr));
+    gap: 8px;
+    min-width: 520px;
+  }
+
+  .howBeamLine {
+    top: 40px;
+  }
+
+  .howOrbWrapper {
+    width: 56px;
+    height: 56px;
+  }
+
+  .howOrbCircle {
+    width: 50px;
+    height: 50px;
+  }
+
+  .howStepTitle {
+    font-size: 11px;
+  }
+
+  .howStepDesc {
+    font-size: 10px;
+    max-width: 100px;
   }
 
   .trustGrid {
@@ -5280,6 +5329,31 @@
     height: 300px;
   }
 
+  .agentNodeRole {
+    display: none;
+  }
+
+  .agentNodeCard {
+    padding: 5px 8px;
+    gap: 6px;
+  }
+
+  .agentNodeName {
+    font-size: 9px;
+  }
+
+  .agentNodeIcon {
+    width: 18px;
+    height: 18px;
+    border-radius: 5px;
+  }
+
+  .agentsCenterHub {
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+  }
+
   .hubMockupBody {
     grid-template-columns: 1fr;
   }
@@ -5299,7 +5373,8 @@
 
   /* Shell padding */
   .shell {
-    padding: 0 16px;
+    --shell-pad-x: 16px;
+    padding: 0 var(--shell-pad-x);
   }
 
   /* Section vertical rhythm */
@@ -5319,9 +5394,46 @@
     gap: 12px;
   }
 
-  /* How-it-works steps: single col */
+  /* How-it-works steps: keep one horizontal line */
   .howStepsRow {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(5, minmax(80px, 1fr));
+    gap: 6px;
+    min-width: 480px;
+  }
+
+  .howBeamLine {
+    top: 36px;
+    height: 3px;
+  }
+
+  .howOrbWrapper {
+    width: 48px;
+    height: 48px;
+    margin-bottom: 8px;
+  }
+
+  .howOrbCircle {
+    width: 44px;
+    height: 44px;
+  }
+
+  .howOrbIcon {
+    width: 18px;
+    height: 18px;
+  }
+
+  .howStepNum {
+    font-size: 11px;
+  }
+
+  .howStepTitle {
+    font-size: 10px;
+  }
+
+  .howStepDesc {
+    font-size: 9px;
+    max-width: 84px;
+    line-height: 1.35;
   }
 
   /* Hub mockup → constrain width */
@@ -5339,9 +5451,29 @@
     transform: none;
   }
 
-  /* Agent diagram: shrink */
+  /* Agent diagram: keep compact radial layout */
   .agentsNetworkContainer {
     height: 260px;
+  }
+
+  .agentNodeCard {
+    padding: 4px 7px;
+    gap: 5px;
+  }
+
+  .agentNodeName {
+    font-size: 8px;
+  }
+
+  .agentNodeIcon {
+    width: 16px;
+    height: 16px;
+  }
+
+  .agentsCenterHub {
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
   }
 
   /* Split comparison vertical */

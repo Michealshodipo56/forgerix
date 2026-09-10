@@ -35,8 +35,10 @@ import React, { useState, useRef, useEffect } from "react";
 
 import { useProjects, ProjectLimitError, type UserProject } from "@/context/ProjectsContext";
 import { DocumentViewer } from "@/components/documents/DocumentViewer";
-import GenerationProgress from "@/components/GenerationProgress/GenerationProgress";
+import GenerationProgress, { type ProgressUpdate } from "@/components/GenerationProgress/GenerationProgress";
 import { readAgentGenerationOptions } from "@/lib/agentPipeline";
+import { namingApi } from "@/lib/api/naming";
+import { decorateDomains, type Domain } from "@/lib/domainDecoration";
 import { projectsAPI, type ProjectDocument as ApiProjectDocument } from "@/lib/projects";
 
 import styles from "./page.module.css";
@@ -52,13 +54,6 @@ interface ProjectDocument {
   content: string;
   color: string;
   aiModel?: string;
-}
-
-interface Domain {
-  name: string;
-  price: string;
-  available: boolean;
-  tld: string;
 }
 
 // ── Document display helpers ───────────────────────────────────────────────────
@@ -92,7 +87,8 @@ function mapApiDocumentToUi(doc: ApiProjectDocument): ProjectDocument {
   };
 }
 
-function projectTitleFromIdea(idea: string): string {
+/** Instant placeholder title used the moment "Generate" is clicked, before the naming agent responds. */
+function fallbackProjectTitle(idea: string): string {
   const raw = idea
     .trim()
     .split(" ")
@@ -102,8 +98,8 @@ function projectTitleFromIdea(idea: string): string {
   return raw ? raw.charAt(0).toUpperCase() + raw.slice(1) : "New AI Blueprint";
 }
 
-// ── Mock Domains ──────────────────────────────────────────────────────────────
-function generateDomains(idea: string): Domain[] {
+/** Plain domain-string fallback used only if the naming agent call fails. */
+function fallbackDomainStrings(idea: string): string[] {
   const words = idea
     .toLowerCase()
     .split(" ")
@@ -111,22 +107,12 @@ function generateDomains(idea: string): Domain[] {
     .slice(0, 2);
   const base = words.join("") || "myproject";
   return [
-    { name: `${base}.io`, price: "$49/yr", available: true, tld: ".io" },
-    { name: `${base}.ai`, price: "$89/yr", available: true, tld: ".ai" },
-    { name: `get${base}.com`, price: "$12/yr", available: true, tld: ".com" },
-    { name: `${base}app.com`, price: "$15/yr", available: false, tld: ".com" },
-    {
-      name: `try${base}.io`,
-      price: "$49/yr",
-      available: true,
-      tld: ".io",
-    },
-    {
-      name: `${base}.dev`,
-      price: "$25/yr",
-      available: true,
-      tld: ".dev",
-    },
+    `${base}.io`,
+    `${base}.ai`,
+    `get${base}.com`,
+    `${base}app.com`,
+    `try${base}.io`,
+    `${base}.dev`,
   ];
 }
 
@@ -332,7 +318,7 @@ function DomainRow({ domain }: { domain: Domain }) {
 
 // ── Generating Animation ───────────────────────────────────────────────────────
 export default function NewProjectPage() {
-  const { addProject, projectLimitReached, maxProjects, projects } = useProjects();
+  const { addProject, updateProject: updateLocalProject, projectLimitReached, maxProjects, projects } = useProjects();
   const [idea, setIdea] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
   const [generationJobId, setGenerationJobId] = useState<string | null>(null);
@@ -341,11 +327,14 @@ export default function NewProjectPage() {
   const [createdProject, setCreatedProject] = useState<UserProject | null>(null);
   const [documents, setDocuments] = useState<ProjectDocument[]>([]);
   const [domains, setDomains] = useState<Domain[]>([]);
+  const [isRefreshingDomains, setIsRefreshingDomains] = useState(false);
   const [selectedDoc, setSelectedDoc] = useState<ProjectDocument | null>(null);
   const [showDomains, setShowDomains] = useState(true);
   const [limitError, setLimitError] = useState<string | null>(null);
   const [generationError, setGenerationError] = useState<string | null>(null);
+  const [tokensUsed, setTokensUsed] = useState(0);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const resolvedNameRef = useRef<string | null>(null);
 
   const PROMPT_EXAMPLES = [
     "A marketplace for freelance AI agents where companies post jobs and agents bid on them",
@@ -355,6 +344,38 @@ export default function NewProjectPage() {
   ];
 
   const [exampleIdx, setExampleIdx] = useState(0);
+
+  /**
+   * Fire-and-forget: asks the naming agent for a real, brand-fitting project
+   * name (+ matching domain candidates) and applies it once ready — renames
+   * the real project (which the detail page's title reads from) and, if the
+   * local dashboard-card mirror already exists, keeps that in sync too.
+   * Never blocks or fails generation — naming is an enhancement, not a
+   * dependency.
+   */
+  const refineProjectIdentity = async (projectId: string, ideaText: string) => {
+    try {
+      const { data } = await namingApi.suggest({ idea: ideaText });
+      const top = data.candidates[0];
+      if (!top?.name) return;
+
+      resolvedNameRef.current = top.name;
+
+      const domainStrings = data.candidates.slice(0, 2).flatMap((c) => c.domains);
+      if (domainStrings.length > 0) {
+        setDomains(decorateDomains(domainStrings));
+      }
+
+      await projectsAPI.updateProject(projectId, { name: top.name });
+      updateLocalProject(projectId, { title: top.name, name: top.name });
+    } catch (err) {
+      console.error("Failed to refine project name/domains:", err);
+    }
+  };
+
+  const handleProgressUpdate = (update: ProgressUpdate) => {
+    setTokensUsed(update.totalTokens || 0);
+  };
 
   const handleGenerationComplete = async () => {
     if (!apiProjectId) {
@@ -366,7 +387,8 @@ export default function NewProjectPage() {
     try {
       const apiDocs = await projectsAPI.getProjectDocuments(apiProjectId);
       const generatedDocs = apiDocs.map(mapApiDocumentToUi);
-      const generatedDomains = generateDomains(idea);
+      const generatedDomains =
+        domains.length > 0 ? domains : decorateDomains(fallbackDomainStrings(idea));
 
       setDocuments(generatedDocs);
       setDomains(generatedDomains);
@@ -374,6 +396,7 @@ export default function NewProjectPage() {
       const newProj = addProject({
         idea,
         projectId: apiProjectId,
+        name: resolvedNameRef.current || undefined,
         documents: generatedDocs.map((d) => ({
           id: d.id,
           title: d.title,
@@ -412,11 +435,14 @@ export default function NewProjectPage() {
     setIsGenerating(true);
     setGenerated(false);
     setDocuments([]);
+    setDomains([]);
+    setTokensUsed(0);
     setGenerationJobId(null);
     setApiProjectId(null);
+    resolvedNameRef.current = null;
 
     try {
-      const title = projectTitleFromIdea(idea);
+      const title = fallbackProjectTitle(idea);
       const genOptions = readAgentGenerationOptions();
 
       if (!genOptions.apiKey) {
@@ -442,6 +468,10 @@ export default function NewProjectPage() {
       });
 
       setGenerationJobId(jobId);
+
+      // Refine the project's name + domain suggestions in the background —
+      // does not delay or block the generation pipeline starting above.
+      void refineProjectIdentity(project.id, idea);
     } catch (err) {
       if (err instanceof ProjectLimitError) {
         setLimitError(err.message);
@@ -468,9 +498,19 @@ export default function NewProjectPage() {
     });
   };
 
-  const handleRefreshDomains = () => {
-    const shuffled = generateDomains(idea + Math.random().toString().slice(2, 6));
-    setDomains(shuffled);
+  const handleRefreshDomains = async () => {
+    if (isRefreshingDomains) return;
+    setIsRefreshingDomains(true);
+    try {
+      const { data } = await namingApi.suggest({ idea });
+      const domainStrings = data.candidates.slice(0, 3).flatMap((c) => c.domains);
+      setDomains(decorateDomains(domainStrings));
+    } catch (err) {
+      console.error("Failed to refresh domain suggestions:", err);
+      setDomains(decorateDomains(fallbackDomainStrings(idea + Math.random().toString().slice(2, 6))));
+    } finally {
+      setIsRefreshingDomains(false);
+    }
   };
 
   const handleDownloadDoc = (doc: ProjectDocument) => {
@@ -657,6 +697,7 @@ export default function NewProjectPage() {
                   setIsGenerating(false);
                   setGenerationJobId(null);
                 }}
+                onProgress={handleProgressUpdate}
               />
             </div>
           </motion.div>
@@ -679,6 +720,9 @@ export default function NewProjectPage() {
                   <Sparkles size={15} className={styles.sectionIcon} />
                   <h2>Generated Documents</h2>
                   <span className={styles.docCount}>{documents.length} files</span>
+                  {tokensUsed > 0 && (
+                    <span className={styles.docCount}>{tokensUsed.toLocaleString()} tokens used</span>
+                  )}
                 </div>
                 <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
                   <button
@@ -734,14 +778,17 @@ export default function NewProjectPage() {
                   <button
                     type="button"
                     className={styles.refreshBtn}
-                    onClick={handleRefreshDomains}
+                    onClick={() => {
+                      void handleRefreshDomains();
+                    }}
+                    disabled={isRefreshingDomains}
                     title="Refresh domain suggestions"
                   >
-                    <RefreshCw size={14} />
-                    <span>Refresh</span>
+                    <RefreshCw size={14} className={isRefreshingDomains ? styles.spin : undefined} />
+                    <span>{isRefreshingDomains ? "Refreshing..." : "Refresh"}</span>
                   </button>
                   <Link
-                    href="/dashboard/templates"
+                    href="/dashboard/domains"
                     className={styles.domainPageBtn}
                   >
                     <ExternalLink size={13} />
@@ -773,7 +820,7 @@ export default function NewProjectPage() {
                     Paste your idea into the Domain Search page to get AI-powered,
                     brand-ready domain suggestions tailored to your vision.
                   </p>
-                  <Link href="/dashboard/templates" className={styles.domainSideBtn}>
+                  <Link href="/dashboard/domains" className={styles.domainSideBtn}>
                     <span>Open Domain Search</span>
                     <ArrowUpRight size={14} />
                   </Link>

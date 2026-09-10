@@ -80,12 +80,14 @@ interface GenerationProgressProps {
   jobId: string;
   onComplete?: () => void;
   onError?: (error: string) => void;
+  onProgress?: (update: ProgressUpdate) => void;
 }
 
 export default function GenerationProgress({
   jobId,
   onComplete,
   onError,
+  onProgress,
 }: GenerationProgressProps) {
   const [progress, setProgress] = useState<ProgressUpdate | null>(null);
   const [agents, setAgents] = useState<AgentInfo[]>([]);
@@ -112,6 +114,7 @@ export default function GenerationProgress({
       try {
         const update = JSON.parse(event.data) as ProgressUpdate;
         setProgress(update);
+        onProgress?.(update);
 
         // Update agent statuses
         const updatedAgents = initialAgents.map((agent) => {
@@ -153,7 +156,7 @@ export default function GenerationProgress({
       eventSource.close();
       setIsConnected(false);
     };
-  }, [jobId, onComplete, onError]);
+  }, [jobId, onComplete, onError, onProgress]);
 
   const getStatusIcon = (status: AgentInfo["status"]) => {
     switch (status) {

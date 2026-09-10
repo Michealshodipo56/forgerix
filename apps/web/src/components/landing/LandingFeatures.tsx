@@ -8,7 +8,6 @@ import {
   Layout,
   Server,
   ShieldCheck,
-  Terminal,
   Package,
   Code2,
   TestTube2,
@@ -19,18 +18,29 @@ import { Reveal } from "./Reveal";
 import styles from "./sections.module.css";
 
 const agentsList = [
-  { name: "Planner", role: "Project Planning", icon: Bot, top: "10%", left: "30%" },
-  { name: "Analyst", role: "Business Analysis", icon: Sparkles, top: "15%", right: "25%" },
-  { name: "Product", role: "Product Strategy", icon: Layout, top: "35%", right: "12%" },
-  { name: "Architect", role: "System Architecture", icon: Cpu, top: "60%", right: "18%" },
-  { name: "Database", role: "Data Modeling", icon: Database, top: "75%", left: "45%" },
-  { name: "Frontend", role: "UI/UX Planning", icon: Layout, top: "60%", left: "15%" },
-  { name: "Backend", role: "API & Services", icon: Code2, top: "45%", left: "8%" },
-  { name: "DevOps", role: "Deployment Plan", icon: Server, top: "28%", left: "18%" },
-  { name: "QA", role: "Testing Strategy", icon: TestTube2, top: "20%", right: "38%" },
-  { name: "Reviewer", role: "Quality & Review", icon: ShieldCheck, bottom: "5%", left: "28%" },
-  { name: "Exporter", role: "Packaging & Export", icon: Package, bottom: "5%", right: "28%" },
+  { name: "Planner", role: "Project Planning", icon: Bot },
+  { name: "Analyst", role: "Business Analysis", icon: Sparkles },
+  { name: "QA", role: "Testing Strategy", icon: TestTube2 },
+  { name: "Product", role: "Product Strategy", icon: Layout },
+  { name: "Architect", role: "System Architecture", icon: Cpu },
+  { name: "Exporter", role: "Packaging & Export", icon: Package },
+  { name: "Reviewer", role: "Quality & Review", icon: ShieldCheck },
+  { name: "Database", role: "Data Modeling", icon: Database },
+  { name: "Frontend", role: "UI/UX Planning", icon: Layout },
+  { name: "Backend", role: "API & Services", icon: Code2 },
+  { name: "DevOps", role: "Deployment Plan", icon: Server },
 ];
+
+function agentPosition(index: number, total: number) {
+  const angle = ((index / total) * 360 - 90) * (Math.PI / 180);
+  const radius = 38;
+  const x = 50 + Math.cos(angle) * radius;
+  const y = 50 + Math.sin(angle) * radius;
+  return {
+    left: `${x}%`,
+    top: `${y}%`,
+  };
+}
 
 export function LandingFeatures() {
   return (
@@ -71,28 +81,33 @@ export function LandingFeatures() {
 
             {agentsList.map((ag, i) => {
               const Icon = ag.icon;
+              const pos = agentPosition(i, agentsList.length);
               return (
-                <m.div
+                <div
                   key={ag.name}
-                  className={styles.agentNodeCard}
-                  style={{ top: ag.top, left: ag.left, right: ag.right, bottom: ag.bottom }}
-                  animate={{ y: [0, -4, 0] }}
-                  transition={{
-                    duration: 3 + i * 0.4,
-                    repeat: Infinity,
-                    repeatType: "reverse",
-                    ease: "easeInOut",
-                    delay: i * 0.15,
-                  }}
+                  className={styles.agentNodeAnchor}
+                  style={{ left: pos.left, top: pos.top }}
                 >
-                  <div className={styles.agentNodeIcon}>
-                    <Icon size={12} />
-                  </div>
-                  <div>
-                    <div className={styles.agentNodeName}>{ag.name}</div>
-                    <div className={styles.agentNodeRole}>{ag.role}</div>
-                  </div>
-                </m.div>
+                  <m.div
+                    className={styles.agentNodeCard}
+                    animate={{ y: [0, -4, 0] }}
+                    transition={{
+                      duration: 3 + i * 0.4,
+                      repeat: Infinity,
+                      repeatType: "reverse",
+                      ease: "easeInOut",
+                      delay: i * 0.15,
+                    }}
+                  >
+                    <div className={styles.agentNodeIcon}>
+                      <Icon size={12} />
+                    </div>
+                    <div>
+                      <div className={styles.agentNodeName}>{ag.name}</div>
+                      <div className={styles.agentNodeRole}>{ag.role}</div>
+                    </div>
+                  </m.div>
+                </div>
               );
             })}
           </div>

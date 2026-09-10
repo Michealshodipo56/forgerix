@@ -19,6 +19,7 @@ import healthRoutes from "./routes/health";
 import profileRoutes from "./routes/profile";
 import projectRoutes from "./routes/projects";
 import modelsRoutes from "./routes/models";
+import namingRoutes from "./routes/naming";
 import promptsRoutes from "./routes/prompts";
 import settingsRoutes from "./routes/settings";
 import shareRoutes from "./routes/share";
@@ -148,6 +149,7 @@ const start = async () => {
     await server.register(billingRoutes, { prefix: "/api/v1" });
     await server.register(modelsRoutes, { prefix: "/api/v1" });
     await server.register(promptsRoutes, { prefix: "/api/v1" });
+    await server.register(namingRoutes, { prefix: "/api/v1" });
     await server.register(healthRoutes);
 
     const port = parseInt(process.env.PORT || "3001", 10);

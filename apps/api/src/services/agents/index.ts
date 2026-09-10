@@ -76,3 +76,10 @@ export {
   type PromptEnhancerOutput,
   type EnhancementLevel,
 } from "./prompt-enhancer-agent";
+export {
+  namingAgent,
+  NamingAgent,
+  type NamingInput,
+  type NamingOutput,
+  type NameCandidate,
+} from "./naming-agent";

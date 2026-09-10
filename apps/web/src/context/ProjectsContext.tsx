@@ -47,6 +47,8 @@ export interface CreateProjectParams {
   projectId?: string;
   scaleTarget?: "Starter" | "Medium" | "Enterprise";
   aiModel?: string;
+  /** Overrides the naive idea-derived title, e.g. an AI-generated project name. */
+  name?: string;
 }
 
 export class ProjectLimitError extends Error {
@@ -131,7 +133,8 @@ export function ProjectsProvider({ children }: { children: React.ReactNode }) {
         .slice(0, 4)
         .join(" ")
         .replace(/[^a-zA-Z0-9\s]/g, "");
-      const title = rawTitle ? rawTitle.charAt(0).toUpperCase() + rawTitle.slice(1) : "New AI Blueprint";
+      const fallbackTitle = rawTitle ? rawTitle.charAt(0).toUpperCase() + rawTitle.slice(1) : "New AI Blueprint";
+      const title = params.name?.trim() || fallbackTitle;
 
       const id =
         params.projectId ||
