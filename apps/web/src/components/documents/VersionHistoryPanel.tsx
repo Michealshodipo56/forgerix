@@ -4,6 +4,7 @@ import { Clock, RotateCcw, Eye } from "lucide-react";
 import React, { useEffect, useState, useCallback } from "react";
 
 
+import { ConfirmModal } from "@/components/feedback/ConfirmModal";
 import { useToast } from "@/components/feedback/Toast";
 import { Badge } from "@/components/foundation/Badge";
 import { Button } from "@/components/foundation/Button";
@@ -32,6 +33,7 @@ export function VersionHistoryPanel({
   const [history, setHistory] = useState<ProjectDocument[]>([]);
   const [loading, setLoading] = useState(true);
   const [restoringId, setRestoringId] = useState<string | null>(null);
+  const [restoreTarget, setRestoreTarget] = useState<ProjectDocument | null>(null);
 
   const loadHistory = useCallback(async () => {
     try {
@@ -52,11 +54,13 @@ export function VersionHistoryPanel({
     void loadHistory();
   }, [loadHistory, currentDocumentId]);
 
-  const handleRestore = async (doc: ProjectDocument) => {
-    if (!confirm(`Are you sure you want to restore Version ${doc.version}?`)) {
-      return;
-    }
+  const handleRestore = (doc: ProjectDocument) => {
+    setRestoreTarget(doc);
+  };
 
+  const confirmRestore = async () => {
+    const doc = restoreTarget;
+    if (!doc) return;
     try {
       setRestoringId(doc.id);
       const restored = await projectsAPI.restoreDocumentVersion(doc.id);
@@ -95,6 +99,7 @@ export function VersionHistoryPanel({
   }
 
   return (
+    <>
     <div className={styles.panel}>
       <h3 className={styles.title}>Version History</h3>
       <div className={styles.list}>
@@ -146,5 +151,19 @@ export function VersionHistoryPanel({
         })}
       </div>
     </div>
+
+    <ConfirmModal
+      isOpen={restoreTarget !== null}
+      title="Restore Version"
+      description={
+        restoreTarget
+          ? `Are you sure you want to restore Version ${restoreTarget.version}?`
+          : undefined
+      }
+      confirmLabel="Restore"
+      onConfirm={() => void confirmRestore()}
+      onCancel={() => setRestoreTarget(null)}
+    />
+    </>
   );
 }

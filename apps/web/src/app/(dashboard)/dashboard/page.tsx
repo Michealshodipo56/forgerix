@@ -31,6 +31,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import React, { useState, useMemo } from "react";
 
+import { useToast } from "@/components/feedback/Toast";
 import { useProjects } from "@/context/ProjectsContext";
 
 import styles from "./page.module.css";
@@ -315,6 +316,7 @@ function HeroRichDiagram() {
 export default function DashboardPage() {
   const router = useRouter();
   const { projects, deleteProject } = useProjects();
+  const { toast } = useToast();
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -450,7 +452,13 @@ export default function DashboardPage() {
             <button
               type="button"
               className={styles.heroSecondaryBtn}
-              onClick={() => alert("PromptForge Overview Video: Learn how AI Agents construct your architecture blueprints in seconds.")}
+              onClick={() =>
+                toast({
+                  title: "Overview video coming soon",
+                  description:
+                    "Learn how AI agents construct your architecture blueprints in seconds.",
+                })
+              }
             >
               <Play size={13} fill="currentColor" />
               <span>Watch how it works</span>

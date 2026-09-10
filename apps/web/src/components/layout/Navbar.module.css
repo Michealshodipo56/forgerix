@@ -29,14 +29,23 @@
 
 .mobileMenuBtn {
   display: none;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
   background: rgba(255, 255, 255, 0.6);
   border: 1px solid rgba(10, 10, 10, 0.1);
   color: #0a0a0a;
   cursor: pointer;
-  padding: 6px;
+  padding: 0;
   border-radius: 8px;
   align-items: center;
   justify-content: center;
+}
+
+.mobileMenuBtn svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
 }
 
 .mobileMenuBtn:hover {
@@ -439,6 +448,28 @@
     width: 180px;
   }
   .kbdHint {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .navbar {
+    padding: 0 14px;
+    gap: 8px;
+  }
+  .left {
+    gap: 10px;
+    min-width: 0;
+  }
+  .right {
+    gap: 8px;
+  }
+  /* Search + export are non-essential chrome at phone widths — the sidebar
+     menu, notifications, and account menu are what actually need to fit. */
+  .searchBox {
+    display: none;
+  }
+  .exportBtn {
     display: none;
   }
 }

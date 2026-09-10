@@ -278,6 +278,13 @@ ${(output.risks || [])
    * Format PRD output as markdown
    */
   private formatPRDOutput(output: any): string {
+    if (typeof output === "string" && output.trim()) {
+      return output.trim();
+    }
+    if (output && typeof output === "object" && typeof output.rawMarkdown === "string" && output.rawMarkdown.trim()) {
+      return output.rawMarkdown.trim();
+    }
+
     return `# ${output.title}
 
 ## Overview
@@ -420,6 +427,13 @@ ${sprint.story_ids.map((id: string) => `- ${id}: ${output.stories.find((s: any) 
    * Format architecture output as markdown
    */
   private formatArchitectureOutput(output: any): string {
+    if (typeof output === "string" && output.trim()) {
+      return output.trim();
+    }
+    if (output && typeof output === "object" && typeof output.rawMarkdown === "string" && output.rawMarkdown.trim()) {
+      return output.rawMarkdown.trim();
+    }
+
     return `# System Architecture
 
 ## Architecture Pattern

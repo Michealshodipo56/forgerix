@@ -988,8 +988,27 @@
 }
 
 @media (max-width: 640px) {
+  .heroBanner {
+    padding: 22px 18px;
+  }
   .heroHeadline {
     font-size: 28px;
+  }
+  .heroActions {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .heroPrimaryBtn,
+  .heroSecondaryBtn {
+    flex: 1 1 auto;
+    justify-content: center;
+    padding: 12px 18px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  .heroTagsRow {
+    flex-wrap: wrap;
+    row-gap: 8px;
   }
   .quickGrid {
     grid-template-columns: 1fr;

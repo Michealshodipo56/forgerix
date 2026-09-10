@@ -30,6 +30,7 @@ import { useParams, useRouter } from "next/navigation";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 
 import { DocumentViewer } from "@/components/documents/DocumentViewer";
+import { ConfirmModal } from "@/components/feedback/ConfirmModal";
 import { Modal } from "@/components/feedback/Modal";
 import { useToast } from "@/components/feedback/Toast";
 import { Spinner } from "@/components/foundation/Spinner";
@@ -179,6 +180,8 @@ export default function ProjectDetailPage() {
   const [detailsSaving, setDetailsSaving] = useState(false);
 
   const [addDocLoading, setAddDocLoading] = useState<string | null>(null);
+  const [regenerateAllConfirmOpen, setRegenerateAllConfirmOpen] = useState(false);
+  const [regenerateAfterSaveOpen, setRegenerateAfterSaveOpen] = useState(false);
 
   const showToast = (
     title: string,
@@ -409,8 +412,7 @@ export default function ProjectDetailPage() {
   };
 
   const handleRegenerateAll = () => {
-    if (!confirm("Regenerate all documents for this project?")) return;
-    void handleStartGeneration();
+    setRegenerateAllConfirmOpen(true);
   };
 
   const handleRemoveFact = (index: number) => {
@@ -595,9 +597,7 @@ export default function ProjectDetailPage() {
       );
       setRenameValue(updated.name);
       showToast("Project details saved", "success");
-      if (confirm("Regenerate documents with these updated details now?")) {
-        void handleStartGeneration();
-      }
+      setRegenerateAfterSaveOpen(true);
     } catch (err) {
       showToast(
         err instanceof Error ? err.message : "Failed to save changes",
@@ -1514,6 +1514,25 @@ export default function ProjectDetailPage() {
           </div>
         </div>
       </Modal>
+
+      <ConfirmModal
+        isOpen={regenerateAllConfirmOpen}
+        title="Regenerate All Documents"
+        description="This re-runs the full pipeline and overwrites every document in this project."
+        confirmLabel="Regenerate All"
+        variant="danger"
+        onConfirm={() => void handleStartGeneration()}
+        onCancel={() => setRegenerateAllConfirmOpen(false)}
+      />
+
+      <ConfirmModal
+        isOpen={regenerateAfterSaveOpen}
+        title="Regenerate Documents?"
+        description="Regenerate documents with these updated details now?"
+        confirmLabel="Regenerate"
+        onConfirm={() => void handleStartGeneration()}
+        onCancel={() => setRegenerateAfterSaveOpen(false)}
+      />
     </div>
   );
 }

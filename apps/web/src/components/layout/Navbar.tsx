@@ -13,6 +13,7 @@ import {
 import Link from "next/link";
 import React, { useEffect, useRef, useState } from "react";
 
+import { useToast } from "@/components/feedback/Toast";
 import { Avatar } from "@/components/foundation/Avatar";
 import { useNotifications } from "@/context/NotificationsContext";
 import { useAuth } from "@/lib/auth";
@@ -29,6 +30,7 @@ interface NavbarProps {
 export function Navbar({ onMenuClick, className, onSearchChange }: NavbarProps) {
   const { user, logout } = useAuth();
   const { hasUnread, isShaking } = useNotifications();
+  const { toast } = useToast();
   const [open, setOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const menuRef = useRef<HTMLDivElement>(null);
@@ -88,7 +90,9 @@ export function Navbar({ onMenuClick, className, onSearchChange }: NavbarProps) 
         <button
           type="button"
           className={styles.exportBtn}
-          onClick={() => alert("Exporting active architecture blueprints...")}
+          onClick={() =>
+            toast({ title: "Exporting active architecture blueprints..." })
+          }
         >
           <Download size={13} />
           <span>Export</span>

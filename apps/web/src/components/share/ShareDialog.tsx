@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import React, { useState, useEffect } from "react";
 
+import { ConfirmModal } from "@/components/feedback/ConfirmModal";
 import { Modal } from "@/components/feedback/Modal";
 import { useToast } from "@/components/feedback/Toast";
 import { Input } from "@/components/forms/Input";
@@ -50,6 +51,7 @@ export function ShareDialog({
   const [isCreatingLink, setIsCreatingLink] = useState(false);
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [showAnalytics, setShowAnalytics] = useState<string | null>(null);
+  const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
 
   const [newLinkForm, setNewLinkForm] = useState<NewLinkForm>({
     access: "view",
@@ -165,11 +167,13 @@ export function ShareDialog({
     }
   };
 
-  const deleteShareLink = async (linkId: string) => {
-    if (!confirm("Are you sure you want to delete this share link? This action cannot be undone.")) {
-      return;
-    }
+  const deleteShareLink = (linkId: string) => {
+    setDeleteTargetId(linkId);
+  };
 
+  const confirmDeleteShareLink = async () => {
+    const linkId = deleteTargetId;
+    if (!linkId) return;
     try {
       await shareApi.deleteShareLink(linkId);
       setShareLinks(prev => prev.filter(link => link.id !== linkId));
@@ -199,6 +203,7 @@ export function ShareDialog({
   };
 
   return (
+    <>
     <Modal
       isOpen={isOpen}
       onClose={onClose}
@@ -437,6 +442,17 @@ export function ShareDialog({
         </div>
       </div>
     </Modal>
+
+    <ConfirmModal
+      isOpen={deleteTargetId !== null}
+      title="Delete Share Link"
+      description="Are you sure you want to delete this share link? This action cannot be undone."
+      confirmLabel="Delete"
+      variant="danger"
+      onConfirm={() => void confirmDeleteShareLink()}
+      onCancel={() => setDeleteTargetId(null)}
+    />
+    </>
   );
 }
 

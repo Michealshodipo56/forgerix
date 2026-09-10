@@ -14,8 +14,11 @@ import {
 } from "lucide-react";
 import React, { useState, useRef } from "react";
 
+import { PromptModal } from "@/components/feedback/PromptModal";
 import { useToast } from "@/components/feedback/Toast";
+import { ChangePasswordModal } from "@/components/settings/ChangePasswordModal";
 import { useAuth } from "@/lib/auth";
+import { authClient } from "@/lib/auth/client";
 
 import styles from "./page.module.css";
 
@@ -87,6 +90,10 @@ export default function SettingsPage() {
     { id: "m2", name: "Sarah Jenkins", role: "Editor", initials: "SJ" },
   ]);
 
+  const [changePasswordOpen, setChangePasswordOpen] = useState(false);
+  const [inviteModalOpen, setInviteModalOpen] = useState(false);
+  const [deleteAccountOpen, setDeleteAccountOpen] = useState(false);
+
   const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
@@ -102,40 +109,44 @@ export default function SettingsPage() {
     toast({ title: "Session revoked successfully", variant: "success" });
   };
 
-  const handleInviteMember = () => {
-    const email = prompt("Enter the email address of the team member to invite:");
-    if (email) {
-      const name = email.split("@")[0] || "New Member";
-      const initials = name
+  const handleInviteMember = (email: string) => {
+    const name = email.split("@")[0] || "New Member";
+    const initials =
+      name
         .split(".")
         .map((n) => n[0]?.toUpperCase())
         .join("")
         .slice(0, 2) || "NM";
-      setTeamMembers((prev) => [
-        ...prev,
-        {
-          id: `m_${Date.now()}`,
-          name: name.charAt(0).toUpperCase() + name.slice(1),
-          role: "Editor",
-          initials,
-        },
-      ]);
-      toast({ title: `Invitation sent to ${email}`, variant: "success" });
-    }
+    setTeamMembers((prev) => [
+      ...prev,
+      {
+        id: `m_${Date.now()}`,
+        name: name.charAt(0).toUpperCase() + name.slice(1),
+        role: "Editor",
+        initials,
+      },
+    ]);
+    setInviteModalOpen(false);
+    toast({ title: `Invitation sent to ${email}`, variant: "success" });
   };
 
-  const handleUpdatePassword = () => {
-    const newPass = prompt("Enter your new password:");
-    if (newPass) {
-      toast({ title: "Password updated successfully", variant: "success" });
+  const handleDeleteAccount = async () => {
+    const origin = typeof window !== "undefined" ? window.location.origin : "";
+    const result = await authClient.deleteUser({
+      callbackURL: origin ? `${origin}/login` : "/login",
+    });
+    if (result?.error) {
+      throw new Error(
+        result.error.message || "Could not delete your account.",
+      );
     }
-  };
-
-  const handleDeleteAccount = () => {
-    const confirmation = prompt('To delete your account, type "DELETE" below:');
-    if (confirmation === "DELETE") {
-      toast({ title: "Account deletion requested", variant: "error" });
-    }
+    setDeleteAccountOpen(false);
+    toast({
+      title:
+        (result?.data as { message?: string } | undefined)?.message ||
+        "Account deletion requested — check your email to confirm.",
+      variant: "default",
+    });
   };
 
   return (
@@ -230,7 +241,10 @@ export default function SettingsPage() {
                 <div className={styles.securityInfoTitle}>Password</div>
                 <div className={styles.securityInfoSub}>Last changed 3 months ago</div>
               </div>
-              <button className={styles.updateBtn} onClick={handleUpdatePassword}>
+              <button
+                className={styles.updateBtn}
+                onClick={() => setChangePasswordOpen(true)}
+              >
                 Update
               </button>
             </div>
@@ -264,7 +278,10 @@ export default function SettingsPage() {
                   Once you delete your account, there is no going back. Please be certain.
                 </div>
               </div>
-              <button className={styles.deleteAccountBtn} onClick={handleDeleteAccount}>
+              <button
+                className={styles.deleteAccountBtn}
+                onClick={() => setDeleteAccountOpen(true)}
+              >
                 Delete Account
               </button>
             </div>
@@ -307,7 +324,10 @@ export default function SettingsPage() {
               ))}
             </div>
 
-            <button className={styles.inviteMemberBtn} onClick={handleInviteMember}>
+            <button
+              className={styles.inviteMemberBtn}
+              onClick={() => setInviteModalOpen(true)}
+            >
               + Invite Member
             </button>
 
@@ -424,6 +444,44 @@ export default function SettingsPage() {
           </div>
         </div>
       </div>
+
+      <ChangePasswordModal
+        isOpen={changePasswordOpen}
+        onClose={() => setChangePasswordOpen(false)}
+        onSuccess={() =>
+          toast({ title: "Password updated successfully", variant: "success" })
+        }
+      />
+
+      <PromptModal
+        isOpen={inviteModalOpen}
+        title="Invite Team Member"
+        description="They'll receive an email invitation to join this workspace."
+        label="Email address"
+        placeholder="teammate@company.com"
+        type="email"
+        confirmLabel="Send Invite"
+        validate={(value) =>
+          /\S+@\S+\.\S+/.test(value) ? null : "Enter a valid email address."
+        }
+        onConfirm={(email) => handleInviteMember(email)}
+        onCancel={() => setInviteModalOpen(false)}
+      />
+
+      <PromptModal
+        isOpen={deleteAccountOpen}
+        title="Delete Account"
+        description='This is permanent and cannot be undone. Type "DELETE" to confirm.'
+        label='Type "DELETE" to confirm'
+        placeholder="DELETE"
+        confirmLabel="Delete Account"
+        confirmVariant="danger"
+        validate={(value) =>
+          value === "DELETE" ? null : 'Type "DELETE" exactly to confirm.'
+        }
+        onConfirm={() => handleDeleteAccount()}
+        onCancel={() => setDeleteAccountOpen(false)}
+      />
     </div>
   );
 }

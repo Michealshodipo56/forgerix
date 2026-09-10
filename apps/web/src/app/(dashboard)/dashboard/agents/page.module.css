@@ -972,6 +972,11 @@
 }
 
 @media (max-width: 768px) {
+  /* Stack Performance Overview above Workspace Activity instead of
+     squeezing both into two cramped columns */
+  .topChartsGrid {
+    grid-template-columns: 1fr;
+  }
   .usageGrid {
     grid-template-columns: 1fr 1fr;
   }

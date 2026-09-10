@@ -29,13 +29,24 @@ function findAgentPromptDir(): string | null {
 
 /**
  * Load an agent system prompt from the repo-level AgentPrompt folder.
+ * Accepts the filename with or without its extension — tries an exact
+ * match first, then falls back to appending ".md".
  */
 export function loadAgentPrompt(fileName: string): string | null {
   const promptDir = findAgentPromptDir();
   if (!promptDir) return null;
 
-  const promptPath = path.join(promptDir, fileName);
-  if (!fs.existsSync(promptPath)) return null;
+  const candidates = [fileName];
+  if (!path.extname(fileName)) {
+    candidates.push(`${fileName}.md`);
+  }
 
-  return fs.readFileSync(promptPath, "utf-8");
+  for (const candidate of candidates) {
+    const promptPath = path.join(promptDir, candidate);
+    if (fs.existsSync(promptPath)) {
+      return fs.readFileSync(promptPath, "utf-8");
+    }
+  }
+
+  return null;
 }

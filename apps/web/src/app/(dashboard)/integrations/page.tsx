@@ -18,6 +18,7 @@ import {
 import React, { useState } from "react";
 
 import { Card, CardHeader, CardContent } from "@/components/data-display/Card";
+import { ConfirmModal } from "@/components/feedback/ConfirmModal";
 import { Modal } from "@/components/feedback/Modal";
 import { useToast } from "@/components/feedback/Toast";
 import { Input } from "@/components/forms/Input";
@@ -176,6 +177,7 @@ export default function IntegrationsPage() {
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [configModalOpen, setConfigModalOpen] = useState(false);
+  const [disconnectTargetId, setDisconnectTargetId] = useState<string | null>(null);
   const [selectedIntegration, setSelectedIntegration] = useState<Integration | null>(null);
   const [configData, setConfigData] = useState<Record<string, string>>({});
 
@@ -230,16 +232,20 @@ export default function IntegrationsPage() {
   };
 
   const handleDisconnect = (integrationId: string) => {
-    if (confirm("Are you sure you want to disconnect this integration?")) {
-      setIntegrations(current =>
-        current.map(integration =>
-          integration.id === integrationId
-            ? { ...integration, status: "disconnected", config: undefined }
-            : integration
-        )
-      );
-      showToast("Integration disconnected", "success");
-    }
+    setDisconnectTargetId(integrationId);
+  };
+
+  const confirmDisconnect = () => {
+    const integrationId = disconnectTargetId;
+    if (!integrationId) return;
+    setIntegrations(current =>
+      current.map(integration =>
+        integration.id === integrationId
+          ? { ...integration, status: "disconnected", config: undefined }
+          : integration
+      )
+    );
+    showToast("Integration disconnected", "success");
   };
 
   const handleConfigure = (integration: Integration) => {
@@ -576,6 +582,16 @@ export default function IntegrationsPage() {
           </div>
         )}
       </Modal>
+
+      <ConfirmModal
+        isOpen={disconnectTargetId !== null}
+        title="Disconnect Integration"
+        description="Are you sure you want to disconnect this integration?"
+        confirmLabel="Disconnect"
+        variant="danger"
+        onConfirm={confirmDisconnect}
+        onCancel={() => setDisconnectTargetId(null)}
+      />
     </div>
   );
 }

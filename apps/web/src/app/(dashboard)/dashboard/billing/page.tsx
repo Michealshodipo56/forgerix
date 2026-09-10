@@ -16,9 +16,12 @@ import {
 } from "lucide-react";
 import React, { useState } from "react";
 
+import { useToast } from "@/components/feedback/Toast";
+
 import styles from "./page.module.css";
 
 export default function BillingPage() {
+  const { toast } = useToast();
   const [activeTab, setActiveTab] = useState<
     "overview" | "subscription" | "payment" | "invoices" | "usage"
   >("overview");
@@ -236,7 +239,9 @@ export default function BillingPage() {
             <button
               type="button"
               className={styles.managePlanBtn}
-              onClick={() => alert("Manage Plan: Opening Stripe Subscription Portal...")}
+              onClick={() =>
+                toast({ title: "Opening Stripe subscription portal..." })
+              }
             >
               <span>Manage Plan</span>
             </button>
@@ -338,7 +343,9 @@ export default function BillingPage() {
                         type="button"
                         className={styles.downloadIconBtn}
                         title="Download Invoice PDF"
-                        onClick={() => alert(`Downloading Invoice PDF for ${inv.date}...`)}
+                        onClick={() =>
+                          toast({ title: `Downloading invoice for ${inv.date}...` })
+                        }
                       >
                         <Download size={13} />
                       </button>
@@ -391,7 +398,9 @@ export default function BillingPage() {
             <button
               type="button"
               className={styles.upgradePlanBtn}
-              onClick={() => alert("Upgrade Plan: Navigating to Plan Selection...")}
+              onClick={() =>
+                toast({ title: "Opening plan selection..." })
+              }
             >
               <span>Upgrade Your Plan</span>
             </button>
@@ -440,7 +449,9 @@ export default function BillingPage() {
             <button
               type="button"
               className={styles.updatePaymentBtn}
-              onClick={() => alert("Update Payment Method: Opening secure payment portal...")}
+              onClick={() =>
+                toast({ title: "Opening secure payment portal..." })
+              }
             >
               <span>Update Payment Method</span>
             </button>
@@ -482,7 +493,9 @@ export default function BillingPage() {
               <button
                 type="button"
                 className={styles.editInfoBtn}
-                onClick={() => alert("Edit Billing Information Modal...")}
+                onClick={() =>
+                  toast({ title: "Billing information editor coming soon" })
+                }
               >
                 Edit
               </button>
@@ -512,7 +525,9 @@ export default function BillingPage() {
             <button
               type="button"
               className={styles.supportBtn}
-              onClick={() => alert("Contact Support: Opening support chat...")}
+              onClick={() =>
+                toast({ title: "Opening support chat..." })
+              }
             >
               <Headphones size={15} color="#5b42f3" />
               <span>Contact Support</span>

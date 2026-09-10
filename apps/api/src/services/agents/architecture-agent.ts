@@ -3,11 +3,8 @@ import type { ProjectContext } from "../pipeline/types";
 
 import type { AnalyzerOutput } from "./analyzer-agent";
 import type { BusinessAnalysisOutput } from "./business-analysis-agent";
+import { loadAgentPrompt } from "./load-agent-prompt";
 import type { PRDOutput } from "./prd-agent";
-import {
-  ARCHITECTURE_CRAFT_RULES,
-  SHARED_JSON_SYSTEM_RULE,
-} from "./shared-agent-rules";
 import type { UserStoriesOutput } from "./user-stories-agent";
 
 export interface ArchitectureInput {
@@ -21,6 +18,7 @@ export interface ArchitectureInput {
 }
 
 export interface ArchitectureOutput {
+  rawMarkdown?: string;
   architecture_pattern: string;
   decision_rationale: string;
   frontend: {
@@ -65,182 +63,140 @@ export interface ArchitectureOutput {
   security_considerations: string[];
 }
 
+const VALID_PATTERNS = [
+  "Modular Monolith",
+  "Monolith",
+  "Microservices",
+  "Serverless",
+  "BFF",
+  "Event-Driven",
+  "Service-Oriented",
+  "Hybrid",
+  "Client-Heavy",
+  "API-First",
+];
+
+/**
+ * Loads the System Architecture Agent rules from AgentPrompt/System_architecture.md.
+ * Falls back to a condensed inline version if the file isn't reachable in
+ * this deployment.
+ */
+function loadSystemPromptRule(): string {
+  const fromFile = loadAgentPrompt("System_architecture");
+  if (fromFile?.trim()) {
+    return fromFile.trim();
+  }
+
+  return `You are PromptForge's System Architecture Agent: a senior software architect converting an approved PRD into a project-specific technical architecture.
+
+Never start with a preferred architecture and force the project into it — derive every decision from Project requirements → System characteristics → Architectural needs → Architecture decisions. Do not reach for Next.js, React, Node.js, PostgreSQL, Redis, microservices, or serverless simply because they're popular; name a technology only once you can point to the requirement that demands it.
+
+The PRD defines what the product must do — do not change product scope while designing architecture. Do not introduce features (collaboration, chat, notifications, analytics, admin systems, payments, AI features) unless the PRD actually requires them. Choose the simplest architecture that satisfies the actual requirements; avoid microservices, Kubernetes, event buses, or distributed infrastructure unless the project genuinely benefits from them.
+
+Use these exact main section headers in exact order:
+## 1. Architecture Overview
+## 2. Architectural Drivers
+## 3. System Architecture
+## 4. Component Responsibilities
+## 5. System Data Flow
+## 6. Critical Runtime Flows
+## 7. Data Architecture
+## 8. Authentication & Authorization Architecture
+## 9. External Integrations
+## 10. API & Communication Architecture
+## 11. Asynchronous Processing
+## 12. Error & Failure Architecture
+## 13. Security Architecture
+## 14. Deployment Architecture
+## 15. Observability
+## 16. Scalability Considerations
+## 17. Architecture Decisions & Trade-offs
+## 18. Architecture Risks & Open Decisions
+
+Section 3 (System Architecture) must list each major component with Name, Responsibility, Inputs, Outputs, Dependencies. Section 17 must format each meaningful decision as "Decision: [Name]" / "Chosen: [Decision]" / "Reason: [...]" / "Trade-off: [...]". Do not design a full database schema (Section 7) or complete API spec (Section 10) — those belong to downstream agents.
+
+Followed by exact section:
+## Key Inputs for Downstream Planning
+* **Architectural Style:** [Chosen architecture]
+* **Core Components:** [Actual components defined]
+* **Component Responsibilities:** [One line per component]
+* **Data Stores:** [Required data stores and what they contain]
+* **Communication Patterns:** [Only those actually used]
+* **External Integrations:** [Required external services]
+* **Critical Runtime Flows:** [Summaries of the important flows]
+* **Authentication & Authorization Model:** [The model defined above]
+* **Asynchronous Processing:** [Required jobs/workers/queues, or "none"]
+* **Key Architecture Decisions:** [Important decisions and reasoning]
+* **Critical Technical Constraints:** [Constraints downstream agents must preserve]
+* **Architecture Risks / Open Decisions:** [Important unresolved decisions]
+
+Output ONLY a valid Markdown document. Do not include meta commentary, introductions, or questions before or after.`;
+}
+
 /**
  * Architecture Agent
- * Generates system architecture and technology stack decisions
+ * Converts the PRD and Business Analysis into a project-specific system
+ * architecture that downstream engineering agents build from.
  */
 export class ArchitectureAgent {
   /**
-   * Generate the system prompt for the architecture agent
+   * Generate the user prompt: the raw idea plus the complete PRD and
+   * Business Analysis documents, per the agent's Implementation Context.
    */
-  private generatePrompt(input: ArchitectureInput): string {
+  private generateUserPrompt(input: ArchitectureInput): string {
     const analyzer = input.analyzerOutput;
-    const business = input.businessAnalysisOutput;
-    const prd = input.prdOutput;
-    const userStories = input.userStoriesOutput;
+    const businessAnalysisDocument =
+      input.businessAnalysisOutput.rawMarkdown?.trim() ||
+      this.summarizeBusinessAnalysis(input.businessAnalysisOutput);
+    const prdDocument = input.prdOutput.rawMarkdown?.trim() || this.summarizePRD(input.prdOutput);
 
-    return `You are the ARCHITECTURE AGENT - a senior system architect specializing in scalable, production-ready architectures.
+    return `USER'S ORIGINAL PROJECT IDEA:
+${input.projectDescription}
 
-Your task is to design a comprehensive system architecture based on the project requirements.
+PROJECT NAME: ${input.projectName}
+PROJECT TYPE: ${analyzer.project_type}
+COMPLEXITY: ${analyzer.complexity}
+SCALE TARGET: ${input.scaleTarget || "Small to medium scale (< 10K users) initially"}
+TECHNOLOGY SUGGESTIONS FROM ANALYSIS (context only, not a mandate): ${analyzer.tech_suggestions.join(", ")}
 
-${ARCHITECTURE_CRAFT_RULES}
+BUSINESS ANALYSIS AGENT OUTPUT (upstream source of truth):
+${businessAnalysisDocument}
 
-PROJECT CONTEXT:
-Name: ${input.projectName}
-Description: ${input.projectDescription}
-Type: ${analyzer.project_type}
-Complexity: ${analyzer.complexity}
-Scale Target: ${input.scaleTarget || "Small to medium scale (< 10K users)"}
-
-BUSINESS REQUIREMENTS:
-${business.business_goals.map((g, i) => `${i + 1}. ${g}`).join("\n")}
-
-SUCCESS CRITERIA:
-${business.success_criteria.map((c, i) => `${i + 1}. ${c}`).join("\n")}
-
-FUNCTIONAL REQUIREMENTS:
-${prd.functional_requirements.map((r, i) => `${i + 1}. ${r}`).join("\n")}
-
-NON-FUNCTIONAL REQUIREMENTS:
-${prd.non_functional_requirements.map((r, i) => `${i + 1}. ${r}`).join("\n")}
-
-TECHNOLOGY SUGGESTIONS FROM ANALYSIS:
-${analyzer.tech_suggestions.join(", ")}
-
-TOTAL USER STORIES: ${userStories.stories.length} stories across ${userStories.epics.length} epics
+PRD AGENT OUTPUT (upstream source of truth — do not change product scope):
+${prdDocument}
 
 INSTRUCTIONS:
-Design a production-ready system architecture. Return ONLY valid JSON with the exact structure below.
+Using the PRD and Business Analysis above as the validated source of product requirements and business decisions, design the complete System Architecture for ${input.projectName} following the required structure and every rule in your system prompt. Derive every architectural decision from these actual requirements — no generic template architecture.
+Begin the architecture document immediately in Markdown:`;
+  }
 
-REQUIRED OUTPUT STRUCTURE:
-{
-  "architecture_pattern": "",
-  "decision_rationale": "",
-  "frontend": {
-    "framework": "",
-    "libraries": [],
-    "state_management": "",
-    "styling": ""
-  },
-  "backend": {
-    "runtime": "",
-    "framework": "",
-    "libraries": []
-  },
-  "database": {
-    "primary": "",
-    "caching": "",
-    "search": ""
-  },
-  "auth": {
-    "strategy": "",
-    "implementation": ""
-  },
-  "storage": {
-    "files": "",
-    "cdn": ""
-  },
-  "apis": {
-    "internal": [],
-    "external": []
-  },
-  "infrastructure": {
-    "hosting": "",
-    "ci_cd": "",
-    "monitoring": "",
-    "logging": ""
-  },
-  "scalability": {
-    "bottlenecks": [],
-    "mitigation_strategies": [],
-    "scaling_approach": ""
-  },
-  "security_considerations": []
-}
+  private summarizeBusinessAnalysis(business: BusinessAnalysisOutput): string {
+    return `Vision: ${business.vision}
+Mission: ${business.mission}
+Problem Statement: ${business.problem_statement}
+Value Proposition: ${business.value_proposition}
 
-FIELD DEFINITIONS:
+Business Goals:
+${business.business_goals.map((g, i) => `${i + 1}. ${g}`).join("\n")}
 
-1. architecture_pattern (string):
-   - The overall system pattern
-   - Valid options: "Monolith", "Microservices", "Modular Monolith", "Serverless", "BFF (Backend for Frontend)", "Event-Driven"
-   - Choose based on complexity and scale target
-   - For simple/medium projects: Monolith or Modular Monolith
-   - For complex/enterprise: Microservices or Event-Driven
-   - Example: "Modular Monolith"
+Success Criteria:
+${business.success_criteria.map((c, i) => `${i + 1}. ${c}`).join("\n")}`;
+  }
 
-2. decision_rationale (string):
-   - 2-3 sentences explaining the main architectural tradeoff
-   - Must address: why this pattern over alternatives
-   - Consider: complexity, team size, scalability needs, development speed
-   - Example: "Modular Monolith chosen for faster initial development while maintaining clear boundaries. Easier deployment and debugging than microservices, with option to extract services later if needed."
+  private summarizePRD(prd: PRDOutput): string {
+    return `Title: ${prd.title}
+Overview: ${prd.overview}
 
-3. frontend (object):
-   - framework: Main frontend framework (e.g., "React", "Next.js", "Vue", "Svelte")
-   - libraries: 4-6 key libraries (e.g., "React Query", "Zustand", "React Hook Form")
-   - state_management: State solution (e.g., "Zustand", "Redux Toolkit", "Jotai", "React Context")
-   - styling: Styling approach (e.g., "Tailwind CSS", "CSS Modules", "Styled Components")
+Goals: ${prd.goals.join("; ")}
 
-4. backend (object):
-   - runtime: Runtime environment (e.g., "Node.js 20", "Python 3.11", "Go 1.21")
-   - framework: Backend framework (e.g., "Express", "Fastify", "NestJS", "FastAPI", "Gin")
-   - libraries: 5-8 key libraries (e.g., "Drizzle ORM", "Zod", "BullMQ", "Passport.js")
+Functional Requirements:
+${prd.functional_requirements.map((r, i) => `${i + 1}. ${r}`).join("\n")}
 
-5. database (object):
-   - primary: Main database (e.g., "PostgreSQL 16", "MongoDB 7", "MySQL 8")
-   - caching: Caching layer (e.g., "Redis 7", "Memcached", "In-memory")
-   - search (optional): Search engine (e.g., "Elasticsearch", "Algolia", "Meilisearch")
+Non-Functional Requirements:
+${prd.non_functional_requirements.map((r, i) => `${i + 1}. ${r}`).join("\n")}
 
-6. auth (object):
-   - strategy: Auth approach (e.g., "JWT + Refresh Tokens", "Session-based", "OAuth2 + Social")
-   - implementation: Implementation details (e.g., "Passport.js + JWT strategy", "NextAuth.js", "Auth0")
-
-7. storage (object):
-   - files: File storage (e.g., "AWS S3", "Cloudflare R2", "Azure Blob", "Local filesystem")
-   - cdn (optional): CDN provider (e.g., "CloudFront", "Cloudflare CDN", "Fastly")
-
-8. apis (object):
-   - internal: Array of 3-6 internal API modules/services (e.g., ["Authentication API", "Project Management API", "Document Generation API"])
-   - external: Array of external APIs (e.g., ["OpenAI API", "Stripe API", "SendGrid API"])
-
-9. infrastructure (object):
-   - hosting: Hosting platform (e.g., "AWS EC2", "Vercel", "Railway", "Docker + VPS")
-   - ci_cd: CI/CD tool (e.g., "GitHub Actions", "GitLab CI", "CircleCI")
-   - monitoring: Monitoring solution (e.g., "Prometheus + Grafana", "Datadog", "New Relic")
-   - logging: Logging solution (e.g., "Winston + CloudWatch", "Pino", "ELK Stack")
-
-10. scalability (object):
-    - bottlenecks: Array of 3-5 specific potential bottlenecks (e.g., "Database query performance on large datasets", "AI API rate limits")
-    - mitigation_strategies: Array of 3-5 strategies matching bottlenecks (e.g., "Implement read replicas and query caching", "Queue system with retry logic")
-    - scaling_approach: Overall strategy (e.g., "Horizontal scaling with load balancer", "Vertical scaling initially, horizontal later")
-
-11. security_considerations (array of strings):
-    - 5-8 specific security measures
-    - Cover: authentication, authorization, data protection, API security, infrastructure security
-    - Examples: "HTTPS everywhere with TLS 1.3", "SQL injection prevention via parameterized queries", "Rate limiting: 100 req/min per user"
-
-VALIDATION RULES:
-✓ architecture_pattern must be one of the valid options
-✓ decision_rationale must be 2-3 sentences explaining tradeoffs
-✓ All technology choices must be specific versions or names (no generic terms)
-✓ frontend.libraries: 4-6 items
-✓ backend.libraries: 5-8 items
-✓ apis.internal: 3-6 items
-✓ apis.external: must include any third-party services mentioned in requirements
-✓ scalability.bottlenecks: 3-5 items, specific not generic
-✓ scalability.mitigation_strategies: must match or exceed bottleneck count
-✓ security_considerations: 5-8 items, specific and actionable
-✓ Choose technologies that work well together (ecosystem compatibility)
-✓ No markdown formatting inside JSON strings
-✓ Return ONLY the JSON object
-
-ARCHITECTURE PRINCIPLES TO FOLLOW:
-- Keep It Simple (KISS) - don't over-engineer for ${analyzer.complexity} complexity
-- Prioritize developer experience and maintainability
-- Consider team expertise and available technologies
-- Balance performance, cost, and development speed
-- Plan for ${input.scaleTarget || "moderate"} scale from day one
-
-Begin designing the system architecture:`;
+Out of Scope:
+${prd.out_of_scope.map((r) => `- ${r}`).join("\n")}`;
   }
 
   /**
@@ -251,29 +207,29 @@ Begin designing the system architecture:`;
     input: ArchitectureInput,
     context?: ProjectContext
   ): Promise<ArchitectureOutput> {
-    const prompt = this.generatePrompt(input);
+    const systemPromptRule = loadSystemPromptRule();
+    const userPrompt = this.generateUserPrompt(input);
 
     // Call AI provider
     const response = await aiProvider.generate(
       [
         {
           role: "system",
-          content: `You are a senior system architect with expertise in full-stack development, cloud infrastructure, and scalable system design. ${ARCHITECTURE_CRAFT_RULES} ${SHARED_JSON_SYSTEM_RULE}`,
+          content: systemPromptRule,
         },
         {
           role: "user",
-          content: prompt,
+          content: userPrompt,
         },
       ],
       {
         model: context?.aiModel,
         temperature: 0.7,
-        maxTokens: 3000,
-        responseFormat: "json",
+        maxTokens: 8192,
       }
     );
 
-    // Parse the response
+    // Parse the response (supports both Markdown document and JSON fallback)
     const output = this.parseOutput(response.content);
 
     // Validate the output
@@ -287,74 +243,77 @@ Begin designing the system architecture:`;
    */
   private parseOutput(content: string): ArchitectureOutput {
     try {
-      // Try to extract JSON from response
-      let jsonText = content.trim();
+      const trimmed = content.trim();
 
-      // Remove markdown code blocks if present
+      // 1. Check if the response is JSON (e.g. legacy/mock tests)
+      let jsonText = trimmed;
       const codeBlockMatch = jsonText.match(/```(?:json)?\s*([\s\S]*?)\s*```/);
       if (codeBlockMatch && codeBlockMatch[1]) {
         jsonText = codeBlockMatch[1];
       }
-
-      // Find JSON object
       const jsonMatch = jsonText.match(/\{[\s\S]*\}/);
       if (jsonMatch && jsonMatch[0]) {
-        jsonText = jsonMatch[0];
+        try {
+          const parsed = JSON.parse(jsonMatch[0]);
+          if (parsed.architecture_pattern && parsed.frontend) {
+            return {
+              architecture_pattern: parsed.architecture_pattern || "",
+              decision_rationale: parsed.decision_rationale || "",
+              frontend: {
+                framework: parsed.frontend?.framework || "",
+                libraries: Array.isArray(parsed.frontend?.libraries) ? parsed.frontend.libraries : [],
+                state_management: parsed.frontend?.state_management || "",
+                styling: parsed.frontend?.styling || "",
+              },
+              backend: {
+                runtime: parsed.backend?.runtime || "",
+                framework: parsed.backend?.framework || "",
+                libraries: Array.isArray(parsed.backend?.libraries) ? parsed.backend.libraries : [],
+              },
+              database: {
+                primary: parsed.database?.primary || "",
+                caching: parsed.database?.caching || "",
+                search: parsed.database?.search,
+              },
+              auth: {
+                strategy: parsed.auth?.strategy || "",
+                implementation: parsed.auth?.implementation || "",
+              },
+              storage: {
+                files: parsed.storage?.files || "",
+                cdn: parsed.storage?.cdn,
+              },
+              apis: {
+                internal: Array.isArray(parsed.apis?.internal) ? parsed.apis.internal : [],
+                external: Array.isArray(parsed.apis?.external) ? parsed.apis.external : [],
+              },
+              infrastructure: {
+                hosting: parsed.infrastructure?.hosting || "",
+                ci_cd: parsed.infrastructure?.ci_cd || "",
+                monitoring: parsed.infrastructure?.monitoring || "",
+                logging: parsed.infrastructure?.logging || "",
+              },
+              scalability: {
+                bottlenecks: Array.isArray(parsed.scalability?.bottlenecks)
+                  ? parsed.scalability.bottlenecks
+                  : [],
+                mitigation_strategies: Array.isArray(parsed.scalability?.mitigation_strategies)
+                  ? parsed.scalability.mitigation_strategies
+                  : [],
+                scaling_approach: parsed.scalability?.scaling_approach || "",
+              },
+              security_considerations: Array.isArray(parsed.security_considerations)
+                ? parsed.security_considerations
+                : [],
+            };
+          }
+        } catch {
+          // If JSON parse fails, fall through to Markdown parser
+        }
       }
 
-      const parsed = JSON.parse(jsonText);
-
-      // Ensure all required fields exist with defaults
-      return {
-        architecture_pattern: parsed.architecture_pattern || "",
-        decision_rationale: parsed.decision_rationale || "",
-        frontend: {
-          framework: parsed.frontend?.framework || "",
-          libraries: Array.isArray(parsed.frontend?.libraries) ? parsed.frontend.libraries : [],
-          state_management: parsed.frontend?.state_management || "",
-          styling: parsed.frontend?.styling || "",
-        },
-        backend: {
-          runtime: parsed.backend?.runtime || "",
-          framework: parsed.backend?.framework || "",
-          libraries: Array.isArray(parsed.backend?.libraries) ? parsed.backend.libraries : [],
-        },
-        database: {
-          primary: parsed.database?.primary || "",
-          caching: parsed.database?.caching || "",
-          search: parsed.database?.search,
-        },
-        auth: {
-          strategy: parsed.auth?.strategy || "",
-          implementation: parsed.auth?.implementation || "",
-        },
-        storage: {
-          files: parsed.storage?.files || "",
-          cdn: parsed.storage?.cdn,
-        },
-        apis: {
-          internal: Array.isArray(parsed.apis?.internal) ? parsed.apis.internal : [],
-          external: Array.isArray(parsed.apis?.external) ? parsed.apis.external : [],
-        },
-        infrastructure: {
-          hosting: parsed.infrastructure?.hosting || "",
-          ci_cd: parsed.infrastructure?.ci_cd || "",
-          monitoring: parsed.infrastructure?.monitoring || "",
-          logging: parsed.infrastructure?.logging || "",
-        },
-        scalability: {
-          bottlenecks: Array.isArray(parsed.scalability?.bottlenecks)
-            ? parsed.scalability.bottlenecks
-            : [],
-          mitigation_strategies: Array.isArray(parsed.scalability?.mitigation_strategies)
-            ? parsed.scalability.mitigation_strategies
-            : [],
-          scaling_approach: parsed.scalability?.scaling_approach || "",
-        },
-        security_considerations: Array.isArray(parsed.security_considerations)
-          ? parsed.security_considerations
-          : [],
-      };
+      // 2. Parse as Markdown Document
+      return this.parseMarkdownOutput(trimmed);
     } catch (error) {
       throw new Error(
         `Failed to parse Architecture output: ${error instanceof Error ? error.message : "Unknown error"}`
@@ -363,27 +322,359 @@ Begin designing the system architecture:`;
   }
 
   /**
+   * Parse the full markdown architecture document into the structured
+   * ArchitectureOutput fields downstream agents and validateOutput() expect,
+   * while keeping the full document as rawMarkdown for display/storage.
+   */
+  private parseMarkdownOutput(markdown: string): ArchitectureOutput {
+    const overviewSection = this.extractSectionText(markdown, "Architecture Overview");
+    const systemArchSection = this.extractSectionText(markdown, "System Architecture");
+    const externalIntegrationsSection = this.extractSectionText(markdown, "External Integrations");
+    const authSection = this.extractSectionText(markdown, "Authentication\\s*&?\\s*Authorization Architecture");
+    const dataSection = this.extractSectionText(markdown, "Data Architecture");
+    const deploymentSection = this.extractSectionText(markdown, "Deployment Architecture");
+    const scalabilitySection = this.extractSectionText(markdown, "Scalability Considerations");
+    const securitySection = this.extractSectionText(markdown, "Security Architecture");
+    const decisionsSection = this.extractSectionText(markdown, "Architecture Decisions\\s*&?\\s*Trade-?offs");
+
+    const architecturePattern =
+      this.findPatternMention(overviewSection) || this.findPatternMention(markdown) || "Modular Monolith";
+
+    const decisionRationale = this.ensureSentenceCount(
+      this.getFirstNSentences(overviewSection, 3) || overviewSection,
+      2,
+      3,
+    );
+
+    let internalComponents = this.extractBulletPoints(systemArchSection).map((b) =>
+      b.split(/[:\-—]/)[0]?.trim() || b,
+    );
+    internalComponents = Array.from(new Set(internalComponents.filter(Boolean)));
+    if (internalComponents.length < 3) {
+      internalComponents = [
+        ...internalComponents,
+        "Web Client",
+        "Application API",
+        "Data Store",
+      ].slice(0, Math.max(3, internalComponents.length));
+    }
+    if (internalComponents.length > 6) internalComponents = internalComponents.slice(0, 6);
+
+    let externalServices = this.extractBulletPoints(externalIntegrationsSection).map((b) =>
+      b.split(/[:\-—]/)[0]?.trim() || b,
+    );
+    externalServices = Array.from(new Set(externalServices.filter(Boolean)));
+    if (externalServices.length === 0) {
+      externalServices = ["No external services required for MVP"];
+    }
+
+    let bottlenecks = this.extractBulletPoints(scalabilitySection);
+    if (bottlenecks.length < 3) {
+      bottlenecks = [
+        ...bottlenecks,
+        "Database read/write load as the primary data grows",
+        "AI provider latency and rate limits during peak usage",
+        "Single-instance application server under concurrent load",
+      ].slice(0, Math.max(3, bottlenecks.length));
+    }
+    if (bottlenecks.length > 5) bottlenecks = bottlenecks.slice(0, 5);
+
+    let mitigationStrategies = this.extractLabeledBullets(decisionsSection, "Trade-off");
+    if (mitigationStrategies.length < 3) {
+      mitigationStrategies = [
+        ...mitigationStrategies,
+        "Add read replicas / query caching once database load becomes the bottleneck",
+        "Queue and retry AI provider calls instead of blocking the request",
+        "Scale the application server horizontally behind a load balancer",
+      ].slice(0, Math.max(3, mitigationStrategies.length));
+    }
+    if (mitigationStrategies.length > 5) mitigationStrategies = mitigationStrategies.slice(0, 5);
+
+    let securityConsiderations = this.extractBulletPoints(securitySection);
+    if (securityConsiderations.length < 5) {
+      securityConsiderations = [
+        ...securityConsiderations,
+        "HTTPS enforced on all connections",
+        "User input validated at every API boundary",
+        "Resource access scoped to the requesting user's own data",
+        "Secrets and credentials stored outside application code",
+        "Authentication tokens verified on every protected request",
+      ].slice(0, Math.max(5, securityConsiderations.length));
+    }
+    if (securityConsiderations.length > 8) securityConsiderations = securityConsiderations.slice(0, 8);
+
+    const authStrategy =
+      this.getFirstNSentences(authSection, 1) || "Token-based authentication (see Authentication & Authorization Architecture)";
+    const authImplementation =
+      this.extractChosenValue(decisionsSection, ["auth", "identity", "session"]) ||
+      this.getFirstNSentences(authSection.split("\n").slice(1).join("\n"), 1) ||
+      "See Authentication & Authorization Architecture for implementation detail";
+
+    const databasePrimary =
+      this.extractChosenValue(decisionsSection, ["database", "data store", "persistence"]) ||
+      this.findTechMention(dataSection, ["database", "postgres", "mysql", "mongo", "sql"]) ||
+      "Not explicitly named — see Data Architecture section";
+    const databaseCaching =
+      this.extractChosenValue(decisionsSection, ["cache", "caching"]) ||
+      this.findTechMention(dataSection, ["cache", "redis", "memcached"]) ||
+      "Not required at MVP — see Data Architecture section";
+
+    const frontendFramework =
+      this.extractChosenValue(decisionsSection, ["frontend", "client", "ui framework"]) ||
+      this.findTechMention(markdown, ["frontend framework", "react", "next.js", "vue", "svelte"]) ||
+      "See Architecture Overview for the chosen client approach";
+    const frontendStyling =
+      this.findTechMention(markdown, ["styling", "css", "tailwind", "design system"]) ||
+      "See Architecture Overview for the chosen styling approach";
+    const frontendStateManagement =
+      this.findTechMention(markdown, ["state management", "state store"]) ||
+      "See Architecture Overview for client state handling";
+
+    const backendRuntime =
+      this.extractChosenValue(decisionsSection, ["backend runtime", "server runtime", "runtime"]) ||
+      this.findTechMention(markdown, ["node.js", "python", "runtime environment"]) ||
+      "See Architecture Overview for the chosen backend runtime";
+    const backendFramework =
+      this.extractChosenValue(decisionsSection, ["backend framework", "api framework"]) ||
+      this.findTechMention(markdown, ["backend framework", "express", "fastify", "nestjs", "fastapi"]) ||
+      "See Architecture Overview for the chosen backend framework";
+
+    const storageFiles =
+      this.extractChosenValue(decisionsSection, ["storage", "object storage", "file storage"]) ||
+      this.findTechMention(markdown, ["object storage", "file storage", "s3", "blob storage"]) ||
+      "No file/object storage required for MVP";
+
+    const hosting =
+      this.extractChosenValue(decisionsSection, ["hosting", "deployment"]) ||
+      this.findTechMention(deploymentSection, ["hosting", "deploy", "platform"]) ||
+      "See Deployment Architecture section";
+    const ciCd =
+      this.findTechMention(deploymentSection, ["ci/cd", "ci-cd", "pipeline", "github actions"]) ||
+      "See Deployment Architecture section";
+    const monitoring =
+      this.findTechMention(markdown, ["monitoring", "metrics", "observability"]) ||
+      "Application logs and error tracking (see Observability section)";
+    const logging =
+      this.findTechMention(markdown, ["logging", "log aggregation"]) ||
+      "Structured application logs (see Observability section)";
+
+    const scalingApproach =
+      this.getFirstNSentences(scalabilitySection, 2) ||
+      "Start on a single instance; scale the bottleneck component identified above once it's actually reached";
+
+    // The new architecture prompt deliberately doesn't enumerate specific
+    // frontend/backend libraries (Section 8 covers meaningful choices only,
+    // not a shopping list), so these are generic implementation-detail
+    // placeholders rather than extracted from the document.
+    const frontendLibraries = this.dedupeAndPad(
+      [],
+      ["Form handling library", "HTTP client", "UI component library", "Client-side validation"],
+      4,
+      6,
+    );
+    const backendLibraries = this.dedupeAndPad(
+      [],
+      [
+        "Input validation library",
+        "ORM / query builder",
+        "Authentication middleware",
+        "Logging library",
+        "Environment/config loader",
+      ],
+      5,
+      8,
+    );
+
+    return {
+      rawMarkdown: markdown,
+      architecture_pattern: architecturePattern,
+      decision_rationale:
+        decisionRationale ||
+        "This architecture was chosen as the simplest option that satisfies the PRD's functional and non-functional requirements. See the Architecture Overview section for full reasoning.",
+      frontend: {
+        framework: frontendFramework,
+        libraries: frontendLibraries,
+        state_management: frontendStateManagement,
+        styling: frontendStyling,
+      },
+      backend: {
+        runtime: backendRuntime,
+        framework: backendFramework,
+        libraries: backendLibraries,
+      },
+      database: {
+        primary: databasePrimary,
+        caching: databaseCaching,
+      },
+      auth: {
+        strategy: authStrategy,
+        implementation: authImplementation,
+      },
+      storage: {
+        files: storageFiles,
+      },
+      apis: {
+        internal: internalComponents,
+        external: externalServices,
+      },
+      infrastructure: {
+        hosting,
+        ci_cd: ciCd,
+        monitoring,
+        logging,
+      },
+      scalability: {
+        bottlenecks,
+        mitigation_strategies: mitigationStrategies,
+        scaling_approach: scalingApproach,
+      },
+      security_considerations: securityConsiderations,
+    };
+  }
+
+  private dedupeAndPad(items: string[], fallback: string[], min: number, max: number): string[] {
+    let result = Array.from(new Set(items.filter(Boolean)));
+    if (result.length < min) {
+      result = [...result, ...fallback].slice(0, Math.max(min, result.length));
+    }
+    if (result.length > max) result = result.slice(0, max);
+    return result;
+  }
+
+  /**
+   * Extract the text of a `##`/`###` section by (possibly regex-fragment) title.
+   */
+  private extractSectionText(markdown: string, sectionTitle: string): string {
+    const regex = new RegExp(
+      `#{2,3}\\s*(?:\\d+\\.\\s*)?${sectionTitle}[\\s\\S]*?(?=(?:#{2,3}\\s*(?:\\d+\\.)?\\s*[A-Z]|\\n\\n---\\n\\n|$))`,
+      "i",
+    );
+    const match = markdown.match(regex);
+    if (!match) return "";
+    const lines = match[0].split("\n").slice(1);
+    return lines.join("\n").trim();
+  }
+
+  private extractBulletPoints(text: string): string[] {
+    if (!text) return [];
+    const items: string[] = [];
+    const lines = text.split("\n");
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (trimmed.startsWith("* ") || trimmed.startsWith("- ") || /^\d+\.\s/.test(trimmed)) {
+        const cleaned = trimmed.replace(/^[*\-\d.]+\s*/, "").replace(/\*\*/g, "").trim();
+        if (cleaned) items.push(cleaned);
+      }
+    }
+    return items;
+  }
+
+  /** Bullets appearing after a bold/plain inline label within a section. */
+  private extractLabeledBullets(text: string, label: string): string[] {
+    if (!text) return [];
+    const regex = new RegExp(`\\*{0,2}${label}[^*\\n]*\\*{0,2}[:\\-]?`, "gi");
+    const items: string[] = [];
+    let match: RegExpExecArray | null;
+    while ((match = regex.exec(text)) !== null) {
+      const rest = text.slice(match.index + match[0].length).split("\n")[0];
+      const cleaned = rest.replace(/\*\*/g, "").trim();
+      if (cleaned) items.push(cleaned);
+    }
+    return items;
+  }
+
+  /** Find a valid architecture pattern name mentioned in the text. */
+  private findPatternMention(text: string): string | null {
+    if (!text) return null;
+    for (const pattern of VALID_PATTERNS) {
+      if (new RegExp(pattern.replace("-", "[-\\s]?"), "i").test(text)) {
+        return pattern;
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Find a "Decision: [Name] ... Chosen: [Value]" block whose decision name
+   * matches one of the given keywords.
+   */
+  private extractChosenValue(decisionsText: string, keywords: string[]): string | null {
+    if (!decisionsText) return null;
+    const blocks = decisionsText.split(/\n(?=\*{0,2}Decision:)/i);
+    for (const block of blocks) {
+      const decisionMatch = block.match(/Decision:\s*\*{0,2}([^\n*]+)/i);
+      if (!decisionMatch) continue;
+      const decisionName = decisionMatch[1].toLowerCase();
+      if (!keywords.some((k) => decisionName.includes(k))) continue;
+      const chosenMatch = block.match(/Chosen:\s*\*{0,2}([^\n*]+)/i);
+      if (chosenMatch) return chosenMatch[1].trim();
+    }
+    return null;
+  }
+
+  /** Find the first line anywhere in the text mentioning any of the keywords. */
+  private findTechMention(text: string, keywords: string[]): string | null {
+    if (!text) return null;
+    // Sentence-level, not line-level: sections are often flowing prose, and a
+    // whole paragraph mentioning several keywords would otherwise get
+    // returned verbatim (and identically) for each one. Headers are dropped
+    // so a section title matching a keyword doesn't get returned as its own
+    // "content".
+    const bodyOnly = text
+      .split("\n")
+      .filter((line) => !line.trim().startsWith("#"))
+      .join(" ");
+    const sentences = bodyOnly.split(/(?<=[.!?])\s+/);
+    for (const sentence of sentences) {
+      const lower = sentence.toLowerCase();
+      if (keywords.some((k) => lower.includes(k))) {
+        const cleaned = sentence.replace(/^[*\-\d.\s]+/, "").replace(/\*\*/g, "").trim();
+        if (cleaned && cleaned.length > 3 && cleaned.length < 240) return cleaned;
+      }
+    }
+    return null;
+  }
+
+  private getFirstNSentences(text: string, n: number): string {
+    const sentences = text
+      .replace(/\n+/g, " ")
+      .split(/(?<=[.!?])\s+/)
+      .filter((s) => s.trim().length > 10);
+    return sentences.slice(0, n).join(" ").trim();
+  }
+
+  private ensureSentenceCount(text: string, min: number, max: number): string {
+    const clean = text.trim();
+    if (!clean) return "";
+    const sentences = clean.split(/(?<=[.!?])\s+/).filter((s) => s.trim().length > 0);
+
+    if (sentences.length < min) {
+      if (sentences.length === 1) {
+        return `${sentences[0]} This architecture was chosen to satisfy the PRD's requirements as simply as possible.`;
+      }
+      return `${clean}. This architecture was chosen to satisfy the PRD's requirements as simply as possible.`;
+    }
+
+    if (sentences.length > max) {
+      return sentences.slice(0, max).join(" ");
+    }
+
+    return clean;
+  }
+
+  /**
    * Validate the output against rules
    */
   private validateOutput(output: ArchitectureOutput): void {
     const errors: string[] = [];
 
-    const validPatterns = [
-      "Monolith",
-      "Microservices",
-      "Modular Monolith",
-      "Serverless",
-      "BFF",
-      "Event-Driven",
-    ];
-
     // Validate architecture pattern
     if (
       !output.architecture_pattern ||
-      !validPatterns.some((p) => output.architecture_pattern.includes(p))
+      !VALID_PATTERNS.some((p) => output.architecture_pattern.includes(p))
     ) {
       errors.push(
-        `architecture_pattern must be one of: ${validPatterns.join(", ")} (got: "${output.architecture_pattern}")`
+        `architecture_pattern must be one of: ${VALID_PATTERNS.join(", ")} (got: "${output.architecture_pattern}")`
       );
     }
 

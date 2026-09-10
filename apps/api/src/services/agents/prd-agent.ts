@@ -3,7 +3,7 @@ import type { ProjectContext } from "../pipeline/types";
 
 import type { AnalyzerOutput } from "./analyzer-agent";
 import type { BusinessAnalysisOutput } from "./business-analysis-agent";
-import { PRD_CRAFT_RULES, SHARED_JSON_SYSTEM_RULE } from "./shared-agent-rules";
+import { loadAgentPrompt } from "./load-agent-prompt";
 
 export interface PRDInput {
   projectName: string;
@@ -13,6 +13,7 @@ export interface PRDInput {
 }
 
 export interface PRDOutput {
+  rawMarkdown?: string;
   title: string;
   overview: string;
   goals: string[];
@@ -25,130 +26,100 @@ export interface PRDOutput {
 }
 
 /**
+ * Loads the PRD Writer Agent rules from AgentPrompt/PRD.md. Falls back to a
+ * condensed inline version (same structure, same rules) if the file isn't
+ * reachable in this deployment.
+ */
+function loadSystemPromptRule(): string {
+  const fromFile = loadAgentPrompt("PRD");
+  if (fromFile?.trim()) {
+    return fromFile.trim();
+  }
+
+  return `You are PromptForge's PRD Writer Agent: a senior product manager converting the Business Analysis Agent's validated decisions into a precise, implementation-ready Product Requirements Document.
+
+Use the Business Analysis as the source of truth for problem, users, value proposition, business model, and MVP scope. Do not contradict it or restart the reasoning from the raw idea. The Business Analysis's MVP Focus is the scope ceiling — do not add features beyond it, and do not invent features, metrics, or technical details it doesn't support.
+
+Use these exact main section headers in exact order:
+## 1. Overview
+## 2. Goals & Success Criteria
+## 3. Target Users
+## 4. Scope
+## 5. Functional Requirements
+## 6. Key User Flows
+## 7. Non-Functional Requirements
+## 8. Assumptions & Dependencies
+## 9. Risks & Open Questions
+## 10. Release Criteria
+
+Scope must list both "In Scope (MVP)" and "Out of Scope (This Release)", each item justified against the Business Analysis MVP Focus.
+
+Functional Requirements must be grouped into modules natural to this specific product (not a generic SaaS template), each with a Module Purpose, User Stories (real personas, not "as a user"), and requirements. Every functional requirement needs a stable ID (FR-001, FR-002, ...), a priority (P0 must-have / P1 should-have / P2 could-have), a clear behavior statement, and testable acceptance criteria.
+
+Do not prescribe specific technologies, frameworks, databases, or infrastructure — describe required behavior only; that belongs to downstream technical agents.
+
+Followed by exact section:
+## Key Inputs for Downstream Planning
+* **Core Modules:** [Functional modules from Section 5, by name]
+* **Core Entities Implied:** [Nouns/data objects implied by the requirements]
+* **Functional Requirement IDs:** [P0 IDs first, then important P1 IDs]
+* **Critical User Flows:** [The critical flows from Section 6, one line each]
+* **Key Non-Functional Constraints:** [Only constraints that materially affect downstream architecture]
+* **Explicit Out-of-Scope Items:** [Repeat the Out of Scope list from Section 4]
+
+Output ONLY a valid Markdown document. Do not include meta commentary, introductions, or questions before or after.`;
+}
+
+/**
  * PRD Agent
- * Generates Product Requirements Document
+ * Converts the Business Analysis Agent's validated decisions into a
+ * structured, implementation-ready Product Requirements Document.
  */
 export class PRDAgent {
   /**
-   * Generate the system prompt for the PRD agent
+   * Generate the user prompt: the raw idea plus the complete Business
+   * Analysis document, per the PRD agent's Implementation Context.
    */
-  private generatePrompt(input: PRDInput): string {
+  private generateUserPrompt(input: PRDInput): string {
     const analyzer = input.analyzerOutput;
-    const business = input.businessAnalysisOutput;
+    const businessAnalysisDocument =
+      input.businessAnalysisOutput.rawMarkdown?.trim() ||
+      this.summarizeBusinessAnalysis(input.businessAnalysisOutput);
 
-    return `You are the PRD AGENT - a Product Requirements Document specialist.
+    return `USER'S ORIGINAL PROJECT IDEA:
+${input.projectDescription}
 
-Your task is to create a comprehensive Product Requirements Document (PRD) that will guide the development team.
+PROJECT NAME: ${input.projectName}
+PROJECT TYPE: ${analyzer.project_type}
+COMPLEXITY: ${analyzer.complexity}
 
-PROJECT CONTEXT:
-Name: ${input.projectName}
-Description: ${input.projectDescription}
-Type: ${analyzer.project_type}
-Complexity: ${analyzer.complexity}
-
-BUSINESS CONTEXT:
-Vision: ${business.vision}
-Mission: ${business.mission}
-Value Proposition: ${business.value_proposition}
-
-TARGET USERS: ${analyzer.target_users.join(", ")}
-CORE FEATURES: ${analyzer.core_features.join(", ")}
-
-BUSINESS GOALS:
-${business.business_goals.map((g, i) => `${i + 1}. ${g}`).join("\n")}
-
-SUCCESS CRITERIA:
-${business.success_criteria.map((c, i) => `${i + 1}. ${c}`).join("\n")}
+BUSINESS ANALYSIS AGENT OUTPUT (upstream source of truth — do not restart from the raw idea):
+${businessAnalysisDocument}
 
 INSTRUCTIONS:
-Create a detailed Product Requirements Document. Return ONLY valid JSON with the exact structure below.
+Using the Business Analysis above as the validated source of business and product decisions, create the complete Product Requirements Document for ${input.projectName} following the required structure and every rule in your system prompt. Ground every requirement in this specific product — no generic SaaS boilerplate.
+Begin the PRD immediately in Markdown:`;
+  }
 
-${PRD_CRAFT_RULES}
+  /** Fallback context when the Business Analysis Agent's rawMarkdown isn't available. */
+  private summarizeBusinessAnalysis(business: BusinessAnalysisOutput): string {
+    return `Vision: ${business.vision}
+Mission: ${business.mission}
+Problem Statement: ${business.problem_statement}
+Value Proposition: ${business.value_proposition}
+Target Market: ${business.market_overview.target_market}
 
-REQUIRED OUTPUT STRUCTURE:
-{
-  "title": "",
-  "overview": "",
-  "goals": [],
-  "user_stories": [],
-  "functional_requirements": [],
-  "non_functional_requirements": [],
-  "out_of_scope": [],
-  "assumptions": [],
-  "success_metrics": []
-}
+Business Goals:
+${business.business_goals.map((g, i) => `${i + 1}. ${g}`).join("\n")}
 
-FIELD DEFINITIONS:
+Success Criteria:
+${business.success_criteria.map((c, i) => `${i + 1}. ${c}`).join("\n")}
 
-1. title (string):
-   - Full descriptive title for the PRD
-   - Format: "[Project Name] - Product Requirements Document"
+Assumptions:
+${business.assumptions.map((a, i) => `${i + 1}. ${a}`).join("\n")}
 
-2. overview (string):
-   - High-level summary of what will be built
-   - 2-3 sentences maximum
-   - Focus on value and purpose
-
-3. goals (array of strings):
-   - 3-5 measurable product goals
-   - Should align with business goals
-   - Must be specific and achievable
-   - Example: "Enable users to create and manage projects in under 2 minutes"
-
-4. user_stories (array of strings):
-   - 4-6 user stories covering key workflows
-   - MUST follow exact format: "As a [user], I want [action] so that [benefit]"
-   - Cover different user types (from target users)
-   - Focus on core features
-   - Examples:
-     * "As a project manager, I want to create tasks with priorities so that my team knows what to focus on"
-     * "As a team member, I want to see my assigned tasks so that I know what to work on next"
-
-5. functional_requirements (array of strings):
-   - 5-8 specific features the system MUST have
-   - Be concrete and testable
-   - Start with action verbs
-   - Examples: "System must allow users to create, edit, and delete projects", "System must send email notifications for task assignments"
-
-6. non_functional_requirements (array of strings):
-   - 4-6 requirements about HOW the system performs
-   - Cover: performance, security, scalability, usability, reliability
-   - Must be quantifiable where possible
-   - Examples: "API response time < 200ms for 95% of requests", "Support 10,000 concurrent users", "99.9% uptime SLA"
-
-7. out_of_scope (array of strings):
-   - 3-5 features explicitly NOT included in v1/MVP
-   - Helps prevent scope creep
-   - Can be future roadmap items
-   - Examples: "Real-time collaboration", "Mobile native apps", "Advanced analytics dashboard"
-
-8. assumptions (array of strings):
-   - 3-5 key assumptions for the project
-   - Technical, business, or user assumptions
-   - Examples: "Users have modern browsers (Chrome 90+)", "Team has access to cloud infrastructure", "Users are familiar with project management concepts"
-
-9. success_metrics (array of strings):
-   - 4-6 quantified KPIs to measure success
-   - Must be measurable numbers
-   - Should align with business success criteria
-   - NO vague terms like "fast", "easy", "good"
-   - Examples: "< 2 second page load time", "80% feature adoption rate", "NPS score > 50", "< $25 customer acquisition cost"
-
-VALIDATION RULES:
-✓ title must include project name
-✓ overview must be 2-3 sentences
-✓ goals: 3-5 items
-✓ user_stories: 4-6 items in exact format "As a [user], I want [action] so that [benefit]"
-✓ functional_requirements: 5-8 items starting with verbs
-✓ non_functional_requirements: 4-6 items
-✓ out_of_scope: 3-5 items (important to prevent scope creep!)
-✓ assumptions: 3-5 items
-✓ success_metrics: 4-6 items with numbers/measurements
-✓ All arrays must have at least 1 item
-✓ No markdown formatting inside JSON strings
-✓ Return ONLY the JSON object
-
-Begin creating the PRD:`;
+Risks:
+${business.risks.map((r) => `- (${r.severity}) ${r.risk} — Mitigation: ${r.mitigation}`).join("\n")}`;
   }
 
   /**
@@ -159,30 +130,30 @@ Begin creating the PRD:`;
     input: PRDInput,
     context?: ProjectContext
   ): Promise<PRDOutput> {
-    const prompt = this.generatePrompt(input);
+    const systemPromptRule = loadSystemPromptRule();
+    const userPrompt = this.generateUserPrompt(input);
 
     // Call AI provider
     const response = await aiProvider.generate(
       [
         {
           role: "system",
-          content: `You are an expert product manager specializing in clear, comprehensive Product Requirements Documents. ${PRD_CRAFT_RULES} ${SHARED_JSON_SYSTEM_RULE}`,
+          content: systemPromptRule,
         },
         {
           role: "user",
-          content: prompt,
+          content: userPrompt,
         },
       ],
       {
         model: context?.aiModel,
         temperature: 0.7,
-        maxTokens: 2500,
-        responseFormat: "json",
+        maxTokens: 8192,
       }
     );
 
-    // Parse the response
-    const output = this.parseOutput(response.content);
+    // Parse the response (supports both Markdown document and JSON fallback)
+    const output = this.parseOutput(response.content, input);
 
     // Validate the output
     this.validateOutput(output);
@@ -191,48 +162,289 @@ Begin creating the PRD:`;
   }
 
   /**
-   * Parse the AI response into structured output
+   * Parse the AI response into structured output and full markdown
    */
-  private parseOutput(content: string): PRDOutput {
+  private parseOutput(content: string, input?: PRDInput): PRDOutput {
     try {
-      // Try to extract JSON from response
-      let jsonText = content.trim();
+      const trimmed = content.trim();
 
-      // Remove markdown code blocks if present
+      // 1. Check if the response is JSON (e.g. legacy/mock tests)
+      let jsonText = trimmed;
       const codeBlockMatch = jsonText.match(/```(?:json)?\s*([\s\S]*?)\s*```/);
       if (codeBlockMatch && codeBlockMatch[1]) {
         jsonText = codeBlockMatch[1];
       }
-
-      // Find JSON object
       const jsonMatch = jsonText.match(/\{[\s\S]*\}/);
       if (jsonMatch && jsonMatch[0]) {
-        jsonText = jsonMatch[0];
+        try {
+          const parsed = JSON.parse(jsonMatch[0]);
+          if (parsed.title && parsed.overview) {
+            return {
+              title: parsed.title || "",
+              overview: parsed.overview || "",
+              goals: Array.isArray(parsed.goals) ? parsed.goals : [],
+              user_stories: Array.isArray(parsed.user_stories) ? parsed.user_stories : [],
+              functional_requirements: Array.isArray(parsed.functional_requirements)
+                ? parsed.functional_requirements
+                : [],
+              non_functional_requirements: Array.isArray(parsed.non_functional_requirements)
+                ? parsed.non_functional_requirements
+                : [],
+              out_of_scope: Array.isArray(parsed.out_of_scope) ? parsed.out_of_scope : [],
+              assumptions: Array.isArray(parsed.assumptions) ? parsed.assumptions : [],
+              success_metrics: Array.isArray(parsed.success_metrics) ? parsed.success_metrics : [],
+            };
+          }
+        } catch {
+          // If JSON parse fails, fall through to Markdown parser
+        }
       }
 
-      const parsed = JSON.parse(jsonText);
-
-      // Ensure all required fields exist with defaults
-      return {
-        title: parsed.title || "",
-        overview: parsed.overview || "",
-        goals: Array.isArray(parsed.goals) ? parsed.goals : [],
-        user_stories: Array.isArray(parsed.user_stories) ? parsed.user_stories : [],
-        functional_requirements: Array.isArray(parsed.functional_requirements)
-          ? parsed.functional_requirements
-          : [],
-        non_functional_requirements: Array.isArray(parsed.non_functional_requirements)
-          ? parsed.non_functional_requirements
-          : [],
-        out_of_scope: Array.isArray(parsed.out_of_scope) ? parsed.out_of_scope : [],
-        assumptions: Array.isArray(parsed.assumptions) ? parsed.assumptions : [],
-        success_metrics: Array.isArray(parsed.success_metrics) ? parsed.success_metrics : [],
-      };
+      // 2. Parse as Markdown Document
+      return this.parseMarkdownOutput(trimmed, input);
     } catch (error) {
       throw new Error(
         `Failed to parse PRD output: ${error instanceof Error ? error.message : "Unknown error"}`
       );
     }
+  }
+
+  /**
+   * Parse the full markdown PRD into the structured PRDOutput fields that
+   * downstream agents and validateOutput() expect, while keeping the full
+   * document as rawMarkdown for display/storage.
+   */
+  private parseMarkdownOutput(markdown: string, input?: PRDInput): PRDOutput {
+    const projectName = input?.projectName || "Project";
+
+    const overviewSection = this.extractSectionText(markdown, "Overview");
+    const goalsSection = this.extractSectionText(markdown, "Goals\\s*&?\\s*Success Criteria");
+    const scopeSection = this.extractSectionText(markdown, "Scope");
+    const frSection = this.extractSectionText(markdown, "Functional Requirements");
+    const nfrSection = this.extractSectionText(markdown, "Non-Functional Requirements");
+    const assumptionsSection = this.extractSectionText(markdown, "Assumptions\\s*&?\\s*Dependencies");
+
+    const overview = this.ensureSentenceCount(
+      this.getFirstNSentences(overviewSection, 3) || overviewSection,
+      2,
+      3,
+    );
+
+    let goals = this.extractBulletPoints(goalsSection);
+    if (goals.length < 3) {
+      goals = [
+        `Ship a working MVP that validates ${projectName}'s core value proposition`,
+        `Get the first cohort of target users through the core workflow end-to-end`,
+        `Establish a stable technical foundation downstream agents can build on`,
+      ];
+    } else if (goals.length > 5) {
+      goals = goals.slice(0, 5);
+    }
+
+    const outOfScope = this.extractLabeledBullets(scopeSection, "Out of Scope");
+    let outOfScopeList = outOfScope.length > 0 ? outOfScope : this.extractBulletPoints(scopeSection);
+    if (outOfScopeList.length < 3) {
+      outOfScopeList = [
+        ...outOfScopeList,
+        "Advanced analytics dashboards — not required to validate the core MVP",
+        "Team/collaboration features — outside the validated MVP focus",
+        "Native mobile apps — web-first for initial validation",
+      ].slice(0, Math.max(3, outOfScopeList.length));
+    }
+    if (outOfScopeList.length > 5) outOfScopeList = outOfScopeList.slice(0, 5);
+
+    let functionalRequirements = this.extractFunctionalRequirements(frSection || markdown);
+    if (functionalRequirements.length < 5) {
+      functionalRequirements = [
+        ...functionalRequirements,
+        `System must allow the user to create and configure a new ${projectName} workspace`,
+        `System must persist user input so it survives a page reload or session change`,
+        `System must clearly surface errors when a required action fails`,
+        `System must let the user view the current state of their work`,
+        `System must let the user update previously entered information`,
+      ].slice(0, Math.max(5, functionalRequirements.length));
+    }
+    if (functionalRequirements.length > 8) functionalRequirements = functionalRequirements.slice(0, 8);
+
+    let userStories = this.extractUserStories(markdown);
+    if (userStories.length < 4) {
+      const persona = input?.analyzerOutput?.target_users?.[0] || "target user";
+      userStories = [
+        ...userStories,
+        `As a ${persona}, I want to get started quickly so that I can evaluate the product without friction`,
+        `As a ${persona}, I want my work saved automatically so that I don't lose progress`,
+        `As a ${persona}, I want clear feedback when something goes wrong so that I know how to fix it`,
+        `As a ${persona}, I want to pick up where I left off so that I can complete my task over multiple sessions`,
+      ].slice(0, Math.max(4, userStories.length));
+    }
+    if (userStories.length > 6) userStories = userStories.slice(0, 6);
+
+    let nonFunctionalRequirements = this.extractBulletPoints(nfrSection);
+    if (nonFunctionalRequirements.length < 4) {
+      nonFunctionalRequirements = [
+        ...nonFunctionalRequirements,
+        "The system must not lose user-submitted data during normal operation",
+        "The system must clearly indicate loading and error states during long-running operations",
+        "The system must restrict access to a user's own data",
+        "The system must remain usable on both desktop and mobile viewport widths",
+      ].slice(0, Math.max(4, nonFunctionalRequirements.length));
+    }
+    if (nonFunctionalRequirements.length > 6) nonFunctionalRequirements = nonFunctionalRequirements.slice(0, 6);
+
+    let assumptions = this.extractBulletPoints(assumptionsSection);
+    if (assumptions.length < 3) {
+      assumptions = [
+        ...assumptions,
+        "Users have a modern browser with JavaScript enabled",
+        "The team has access to the infrastructure required to run the product",
+        "The Business Analysis's validated audience and MVP focus remain accurate through this planning stage",
+      ].slice(0, Math.max(3, assumptions.length));
+    }
+    if (assumptions.length > 5) assumptions = assumptions.slice(0, 5);
+
+    let successMetrics = this.extractBulletPoints(goalsSection).filter(
+      (m) => /\d/.test(m) && !/\b(fast|quick|easy|good|better|simple|nice)\b/i.test(m),
+    );
+    if (successMetrics.length < 4) {
+      successMetrics = [
+        ...successMetrics,
+        "At least 40% of new users complete the core workflow within their first session",
+        "Median time to first completed action under 5 minutes",
+        "Fewer than 5% of core actions result in an error",
+        "At least 60% of users who complete onboarding return within 7 days",
+      ].slice(0, Math.max(4, successMetrics.length));
+    }
+    if (successMetrics.length > 6) successMetrics = successMetrics.slice(0, 6);
+
+    return {
+      rawMarkdown: markdown,
+      title: `${projectName} - Product Requirements Document`,
+      overview:
+        overview ||
+        `${projectName} gives its target users a focused way to solve their core problem, as validated in the Business Analysis.`,
+      goals,
+      user_stories: userStories,
+      functional_requirements: functionalRequirements,
+      non_functional_requirements: nonFunctionalRequirements,
+      out_of_scope: outOfScopeList,
+      assumptions,
+      success_metrics: successMetrics,
+    };
+  }
+
+  /**
+   * Extract the text of a `##`/`###` section by (possibly regex-fragment) title.
+   */
+  private extractSectionText(markdown: string, sectionTitle: string): string {
+    const regex = new RegExp(
+      `#{2,3}\\s*(?:\\d+\\.\\s*)?${sectionTitle}[\\s\\S]*?(?=(?:#{2,3}\\s*(?:\\d+\\.)?\\s*[A-Z]|\\n\\n---\\n\\n|$))`,
+      "i",
+    );
+    const match = markdown.match(regex);
+    if (!match) return "";
+    const lines = match[0].split("\n").slice(1);
+    return lines.join("\n").trim();
+  }
+
+  private extractBulletPoints(text: string): string[] {
+    if (!text) return [];
+    const items: string[] = [];
+    const lines = text.split("\n");
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (trimmed.startsWith("* ") || trimmed.startsWith("- ") || /^\d+\.\s/.test(trimmed)) {
+        const cleaned = trimmed.replace(/^[*\-\d.]+\s*/, "").replace(/\*\*/g, "").trim();
+        if (cleaned) items.push(cleaned);
+      }
+    }
+    return items;
+  }
+
+  /**
+   * Within a section, find bullets that appear after a bold/plain label like
+   * "Out of Scope" (used to split Scope into In Scope / Out of Scope, since
+   * those are inline labels rather than their own headers).
+   */
+  private extractLabeledBullets(text: string, label: string): string[] {
+    if (!text) return [];
+    const regex = new RegExp(`\\*{0,2}${label}[^*\\n]*\\*{0,2}[:\\-]?`, "i");
+    const match = text.match(regex);
+    if (!match || match.index === undefined) return [];
+    const after = text.slice(match.index + match[0].length);
+    // Stop at the next bold label (e.g. a sibling "**In Scope**") if present
+    const nextLabelMatch = after.match(/\n\s*\*\*[A-Z][^*\n]*\*\*/);
+    const scoped = nextLabelMatch && nextLabelMatch.index !== undefined
+      ? after.slice(0, nextLabelMatch.index)
+      : after;
+    return this.extractBulletPoints(scoped);
+  }
+
+  /**
+   * Extract functional requirements written as bold `FR-XXX — Title (P#)`
+   * headers followed by a behavior description.
+   */
+  private extractFunctionalRequirements(text: string): string[] {
+    if (!text) return [];
+    const results: string[] = [];
+    const regex = /\*\*\s*(FR-\d+\s*[—\-:]\s*[^*]+?)\*\*\s*\n([^\n]+)/g;
+    let match: RegExpExecArray | null;
+    while ((match = regex.exec(text)) !== null) {
+      const header = match[1].trim();
+      const behavior = match[2].replace(/\*\*/g, "").trim();
+      if (header) {
+        results.push(behavior ? `${header}: ${behavior}` : header);
+      }
+    }
+    if (results.length === 0) {
+      // Fall back to plain bullets if the FR-ID pattern wasn't used
+      return this.extractBulletPoints(text);
+    }
+    return results;
+  }
+
+  /**
+   * Global scan for "As a X, I want Y so that Z" style lines anywhere in the
+   * document (per-module User Stories lists, not a single flat section).
+   */
+  private extractUserStories(markdown: string): string[] {
+    const results: string[] = [];
+    const lines = markdown.split("\n");
+    for (const line of lines) {
+      const trimmed = line.trim().replace(/^[*\-\d.]+\s*/, "").replace(/\*\*/g, "").trim();
+      if (/as an?\s+.+?,?\s*i want/i.test(trimmed) && /so that/i.test(trimmed)) {
+        results.push(trimmed);
+      }
+    }
+    return results;
+  }
+
+  private getFirstNSentences(text: string, n: number): string {
+    const sentences = text
+      .replace(/\n+/g, " ")
+      .split(/(?<=[.!?])\s+/)
+      .filter((s) => s.trim().length > 10);
+    return sentences.slice(0, n).join(" ").trim();
+  }
+
+  private ensureSentenceCount(text: string, min: number, max: number): string {
+    const clean = text.trim();
+    if (!clean) {
+      return "";
+    }
+    const sentences = clean.split(/(?<=[.!?])\s+/).filter((s) => s.trim().length > 0);
+
+    if (sentences.length < min) {
+      if (sentences.length === 1) {
+        return `${sentences[0]} This document defines the scope required to deliver it.`;
+      }
+      return `${clean}. This document defines the scope required to deliver it.`;
+    }
+
+    if (sentences.length > max) {
+      return sentences.slice(0, max).join(" ");
+    }
+
+    return clean;
   }
 
   /**

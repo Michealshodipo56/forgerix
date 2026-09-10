@@ -16,6 +16,7 @@ import {
 import React, { useState, useEffect } from "react";
 
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/data-display/Card";
+import { ConfirmModal } from "@/components/feedback/ConfirmModal";
 import { useToast } from "@/components/feedback/Toast";
 import { Input } from "@/components/forms/Input";
 import { Badge } from "@/components/foundation/Badge";
@@ -140,7 +141,9 @@ export default function AIConfigPage() {
     toast({ title, variant });
   };
 
-  const [providers, setProviders] = useLocalStorage<AIProvider[]>("ai-providers", 
+  const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
+
+  const [providers, setProviders] = useLocalStorage<AIProvider[]>("ai-providers",
     DEFAULT_PROVIDERS.map(p => ({ ...p, apiKey: "" }))
   );
   const [agentConfigs, setAgentConfigs] = useLocalStorage<AgentConfig[]>("agent-configs", 
@@ -238,17 +241,15 @@ export default function AIConfigPage() {
   };
 
   const resetToDefaults = () => {
-    if (confirm("This will reset all AI configuration to defaults. Continue?")) {
-      setProviders(DEFAULT_PROVIDERS.map(p => ({ ...p, apiKey: "" })));
-      setAgentConfigs(AGENT_TYPES.map(type => ({
-        agentType: type,
-        temperature: 0.7,
-        maxTokens: 4000,
-        retryAttempts: 3,
-        timeout: 120,
-      })));
-      showToast("Configuration reset to defaults", "success");
-    }
+    setProviders(DEFAULT_PROVIDERS.map(p => ({ ...p, apiKey: "" })));
+    setAgentConfigs(AGENT_TYPES.map(type => ({
+      agentType: type,
+      temperature: 0.7,
+      maxTokens: 4000,
+      retryAttempts: 3,
+      timeout: 120,
+    })));
+    showToast("Configuration reset to defaults", "success");
   };
 
   const getAvailableModels = () => {
@@ -280,7 +281,7 @@ export default function AIConfigPage() {
             </Badge>
           )}
           
-          <Button variant="outline" onClick={resetToDefaults}>
+          <Button variant="outline" onClick={() => setResetConfirmOpen(true)}>
             <RotateCcw size={16} />
             Reset to Defaults
           </Button>
@@ -674,6 +675,16 @@ export default function AIConfigPage() {
           </div>
         )}
       </div>
+
+      <ConfirmModal
+        isOpen={resetConfirmOpen}
+        title="Reset AI Configuration"
+        description="This will reset all AI configuration to defaults. This can't be undone."
+        confirmLabel="Reset to Defaults"
+        variant="danger"
+        onConfirm={resetToDefaults}
+        onCancel={() => setResetConfirmOpen(false)}
+      />
     </div>
   );
 }
