@@ -20,7 +20,9 @@ import {
 } from "lucide-react";
 import React, { useEffect, useRef, useState } from "react";
 
+import { useToast } from "@/components/feedback/Toast";
 import { useUsage } from "@/context/UsageContext";
+import { promptsApi } from "@/lib/api/prompts";
 import { estimateTokensFromText } from "@/lib/usageStats";
 
 import styles from "./page.module.css";
@@ -87,33 +89,17 @@ const AI_MODELS = [
   { id: "llama-31-70b", label: "Llama 3.1 70B" },
 ];
 
-/**
- * Derive a quality score (0-100) from the raw prompt and the chosen
- * enhancement level. Longer, more detailed inputs and deeper enhancement
- * levels score higher, reflecting how much structure the output gains.
- */
-function computeQualityScore(
-  rawText: string,
-  level: "Standard" | "Detailed" | "Advanced",
-): number {
-  const words = rawText.trim().split(/\s+/).filter(Boolean).length;
-
-  // Base from input richness — rewards detail up to a soft ceiling.
-  let score = 55 + Math.min(25, Math.round(words * 1.2));
-
-  // Deeper enhancement levels add more structure to the final prompt.
-  const levelBonus = { Standard: 6, Detailed: 12, Advanced: 18 }[level];
-  score += levelBonus;
-
-  // Signals that the input already carries useful intent.
-  if (/\b(you are|act as|role|persona)\b/i.test(rawText)) score += 3;
-  if (/[.!?]/.test(rawText)) score += 2;
-
-  return Math.max(0, Math.min(100, score));
-}
+const DEFAULT_CHECKLIST = [
+  "Clarifying intent",
+  "Adding context",
+  "Structuring output",
+  "Improving clarity",
+  "Optimizing for models",
+];
 
 export default function PromptsPage() {
   const { recordUsage } = useUsage();
+  const { showToast } = useToast();
 
   const [promptInput, setPromptInput] = useState("");
   const [currentBatchIdx, setCurrentBatchIdx] = useState(0);
@@ -125,6 +111,8 @@ export default function PromptsPage() {
   const [isEnhancing, setIsEnhancing] = useState(false);
   const [enhancedOutput, setEnhancedOutput] = useState<string | null>(null);
   const [qualityScore, setQualityScore] = useState<number | null>(null);
+  const [improvementsApplied, setImprovementsApplied] = useState<string[]>([]);
+  const [assumptions, setAssumptions] = useState<string[]>([]);
 
   const [copied, setCopied] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -154,92 +142,57 @@ export default function PromptsPage() {
     setPromptInput(text);
   };
 
-  // Enhance prompt function
-  const handleEnhancePrompt = () => {
+  // Enhance prompt function — calls the Prompt Enhancer agent on the API.
+  const handleEnhancePrompt = async () => {
     if (!promptInput.trim() || isEnhancing) return;
+
+    const rawText = promptInput.trim();
 
     setIsEnhancing(true);
     setEnhancedOutput(null);
     setQualityScore(null);
+    setImprovementsApplied([]);
+    setAssumptions([]);
 
-    setTimeout(() => {
-      let output = "";
-      const rawText = promptInput.trim();
+    try {
+      const { data } = await promptsApi.enhance({
+        prompt: rawText,
+        level: enhancementLevel,
+        creativity,
+        targetModel: selectedModel,
+      });
 
-      if (enhancementLevel === "Standard") {
-        output = `### 🎯 System Role & Persona
-You are an expert AI Assistant specialized in content creation and problem-solving. Your objective is to deliver precise, well-formatted, and high-impact responses.
-
-### 📋 Objective
-${rawText}
-
-### 🔍 Context & Guidelines
-- Tone: Professional, clear, and engaging.
-- Target Audience: Developers, tech founders, and product creators.
-- Output Format: Well-structured Markdown with descriptive headers, bullet points, and actionable takeaways.
-
-### ⚡ Step-by-Step Instructions
-1. Analyze the core topic and structure key arguments logically.
-2. Provide concise, clear explanations supported by realistic examples.
-3. Conclude with immediate actionable recommendations or next steps.`;
-      } else if (enhancementLevel === "Detailed") {
-        output = `### 🎯 Expert Persona
-Act as a Senior AI Solutions Architect with deep domain expertise. You provide comprehensive, production-ready outputs with minimal fluff.
-
-### 📌 Core Task
-${rawText}
-
-### 💡 Detailed Requirements
-1. **Clarity & Structure:** Break complex concepts into easily digestible sections.
-2. **Contextual Rigor:** Include real-world constraints, edge cases, and industry standards.
-3. **Format Standards:**
-   - Use clean Markdown syntax.
-   - Include code snippets or JSON blocks where relevant.
-   - Provide executive summaries upfront.
-
-### 🚫 Constraints
-- Do not make unverified assumptions.
-- Avoid vague language; offer specific, executable instructions.`;
-      } else {
-        output = `### 🧠 Advanced Prompt Architecture (${selectedModel} Optimized)
-
-[ROLE]
-You are a World-Class Specialist operating under zero-shot precision parameters.
-
-[PRIMARY PROMPT]
-${rawText}
-
-[EXECUTION PARAMETERS]
-- Creativity Threshold: ${creativity}%
-- Enhancement Profile: ${enhancementLevel} Level Architecture
-- Optimization Target: ${selectedModel}
-
-[EXPECTED OUTPUT FRAMEWORK]
-1. Executive Abstract & High-Level Summary
-2. Core Technical Architecture / In-Depth Content
-3. Edge Cases, Failure Modes & Mitigation Strategies
-4. Step-by-Step Execution Plan with Code/Data Blueprints`;
-      }
-
-      setEnhancedOutput(output);
-      setQualityScore(computeQualityScore(rawText, enhancementLevel));
+      setEnhancedOutput(data.enhancedPrompt);
+      setQualityScore(data.qualityScore);
+      setImprovementsApplied(data.improvementsApplied);
+      setAssumptions(data.assumptions);
       setSaved(false);
-      setIsEnhancing(false);
 
       // Reflect the "1 credit" cost in the account usage stats.
       recordUsage({
-        tokens: estimateTokensFromText(rawText + output),
+        tokens: estimateTokensFromText(rawText + data.enhancedPrompt),
         tasks: 1,
       });
-    }, 1200);
+    } catch (error) {
+      showToast(
+        error instanceof Error ? error.message : "Failed to enhance prompt. Please try again.",
+        "error",
+      );
+    } finally {
+      setIsEnhancing(false);
+    }
   };
 
   // Copy output to clipboard
-  const handleCopyOutput = () => {
+  const handleCopyOutput = async () => {
     if (!enhancedOutput) return;
-    void navigator.clipboard.writeText(enhancedOutput);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    try {
+      await navigator.clipboard.writeText(enhancedOutput);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      showToast("Couldn't copy to clipboard. Try selecting and copying manually.", "error");
+    }
   };
 
   // Save (bookmark) the enhanced prompt to localStorage
@@ -806,28 +759,39 @@ ${rawText}
             </div>
 
             <p className={styles.qualityHintText}>
-              {qualityScore !== null
-                ? "Excellent prompt structure and model optimization!"
-                : "Quality score will appear here after enhancement."}
+              {qualityScore === null
+                ? "Quality score will appear here after enhancement."
+                : qualityScore >= 85
+                  ? "Excellent prompt structure and model optimization!"
+                  : qualityScore >= 65
+                    ? "Solid prompt — clear and well-structured."
+                    : "Usable, but the original prompt left little to work with."}
             </p>
           </div>
 
           {/* Checklist */}
           <div className={styles.checklistSection}>
-            <h3 className={styles.checklistTitle}>We improve your prompt by:</h3>
+            <h3 className={styles.checklistTitle}>
+              {improvementsApplied.length > 0 ? "We improved your prompt by:" : "We improve your prompt by:"}
+            </h3>
 
-            {[
-              "Clarifying intent",
-              "Adding context",
-              "Structuring output",
-              "Improving clarity",
-              "Optimizing for models",
-            ].map((item) => (
+            {(improvementsApplied.length > 0 ? improvementsApplied : DEFAULT_CHECKLIST).map((item) => (
               <div key={item} className={styles.checkItem}>
                 <CheckCircle2 size={15} className={styles.checkIcon} />
                 <span>{item}</span>
               </div>
             ))}
+
+            {assumptions.length > 0 && (
+              <div className={styles.assumptionsBox}>
+                <h3 className={styles.checklistTitle}>Assumptions made:</h3>
+                {assumptions.map((item) => (
+                  <p key={item} className={styles.assumptionItem}>
+                    {item}
+                  </p>
+                ))}
+              </div>
+            )}
           </div>
         </motion.div>
       </div>
