@@ -16,6 +16,13 @@ const ROTATING_WORDS = [
   "SYSTEMS",
 ];
 
+// Reserves enough width for the widest word up front so shorter/longer words
+// swapping in don't resize the container and shove the rest of the layout
+// (the hero card stack on the right) around as they rotate.
+const LONGEST_ROTATING_WORD = ROTATING_WORDS.reduce((longest, word) =>
+  word.length > longest.length ? word : longest,
+);
+
 const capabilityCards = [
   {
     title: "AI AGENTS PIPELINE",
@@ -67,7 +74,7 @@ export function LandingHero() {
             <span className={styles.titleStar}>✦</span>
             <span className={styles.wordRotateContainer}>
               <span className={styles.wordRotateSizer} aria-hidden="true">
-                PIPELINES
+                {LONGEST_ROTATING_WORD}
               </span>
               <AnimatePresence mode="popLayout" initial={false}>
                 <m.span
@@ -107,24 +114,26 @@ export function LandingHero() {
 
       <div className={styles.heroRight}>
         <HeroSpotlight />
-        
-        <div className={styles.heroGlassCardStack}>
-          {capabilityCards.map((card) => {
-            const Icon = card.icon;
-            return (
-              <div key={card.title} className={styles.refGlassCard} data-cursor-hover>
-                <div className={styles.refGlassIconBox}>
-                  <Icon size={16} />
-                </div>
-                <div className={styles.refGlassTextWrap}>
-                  <div className={styles.refGlassTitle}>{card.title}</div>
-                  <div className={styles.refGlassDesc}>{card.desc}</div>
-                </div>
-                <ChevronRight size={14} className={styles.refGlassArrow} />
+      </div>
+
+      {/* Positioned independently of .heroLeft/.heroRight on purpose: it must
+          never move when the rotating headline word changes width. */}
+      <div className={styles.heroGlassCardStack}>
+        {capabilityCards.map((card) => {
+          const Icon = card.icon;
+          return (
+            <div key={card.title} className={styles.refGlassCard} data-cursor-hover>
+              <div className={styles.refGlassIconBox}>
+                <Icon size={16} />
               </div>
-            );
-          })}
-        </div>
+              <div className={styles.refGlassTextWrap}>
+                <div className={styles.refGlassTitle}>{card.title}</div>
+                <div className={styles.refGlassDesc}>{card.desc}</div>
+              </div>
+              <ChevronRight size={14} className={styles.refGlassArrow} />
+            </div>
+          );
+        })}
       </div>
     </section>
   );

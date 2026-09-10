@@ -1,11 +1,22 @@
 "use client";
 
-import { Home, Box, LayoutGrid, FileText, HelpCircle, Sun } from "lucide-react";
+import { ArrowUp, Box, FileText, HelpCircle, Home, LayoutGrid } from "lucide-react";
 import Link from "next/link";
 
 import styles from "./landing.module.css";
 
+const RAIL_LINKS = [
+  { href: "#product", label: "Product", icon: Box },
+  { href: "#agents", label: "Features", icon: LayoutGrid },
+  { href: "#docs", label: "Docs", icon: FileText },
+  { href: "#faq", label: "FAQ", icon: HelpCircle },
+];
+
 export function GlassRail() {
+  const scrollToTop = () => {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
   return (
     <aside className={styles.glassRail} aria-label="Site sidebar">
       <div className={styles.railTop}>
@@ -14,38 +25,40 @@ export function GlassRail() {
           <img
             src="/landing/logo.webp"
             alt="PromptForge Logo"
-            width={38}
-            height={38}
+            width={34}
+            height={34}
             className={styles.railLogo}
           />
         </Link>
       </div>
 
-      <div className={styles.railNavIcons}>
-        <div className={`${styles.railIconBox} ${styles.railIconActive}`}>
+      <nav className={styles.railNavIcons} aria-label="Section links">
+        <Link
+          href="/"
+          aria-label="Home"
+          className={`${styles.railIconBox} ${styles.railIconActive}`}
+        >
           <Home size={16} />
-        </div>
-        <div className={styles.railIconBox}>
-          <Box size={16} />
-        </div>
-        <div className={styles.railIconBox}>
-          <LayoutGrid size={16} />
-        </div>
-        <div className={styles.railIconBox}>
-          <FileText size={16} />
-        </div>
-        <div className={styles.railIconBox}>
-          <HelpCircle size={16} />
-        </div>
-      </div>
+        </Link>
+        {RAIL_LINKS.map(({ href, label, icon: Icon }) => (
+          <a key={href} href={href} aria-label={label} className={styles.railIconBox}>
+            <Icon size={16} />
+          </a>
+        ))}
+      </nav>
 
       <div className={styles.verticalCopyright}>
         © 2024 PROMPTFORGE. ALL RIGHTS RESERVED.
       </div>
 
       <div className={styles.railBottom}>
-        <button type="button" className={styles.railThemeBtn} aria-label="Toggle theme">
-          <Sun size={15} />
+        <button
+          type="button"
+          className={styles.railActionBtn}
+          aria-label="Scroll to top"
+          onClick={scrollToTop}
+        >
+          <ArrowUp size={15} />
         </button>
       </div>
     </aside>
