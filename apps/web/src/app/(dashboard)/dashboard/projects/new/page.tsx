@@ -31,7 +31,8 @@ import {
   Terminal,
 } from "lucide-react";
 import Link from "next/link";
-import React, { useState, useRef, useEffect } from "react";
+import { useSearchParams } from "next/navigation";
+import React, { Suspense, useState, useRef, useEffect } from "react";
 
 import { useProjects, ProjectLimitError, type UserProject } from "@/context/ProjectsContext";
 import { DocumentViewer } from "@/components/documents/DocumentViewer";
@@ -115,6 +116,20 @@ function fallbackDomainStrings(idea: string): string[] {
     `${base}.dev`,
   ];
 }
+
+/** Matches the dashboard's mini "Templates" quick-start cards (?template=<title>). */
+const LEGACY_TEMPLATE_IDEAS: Record<string, string> = {
+  "SaaS Starter":
+    "A multi-tenant SaaS platform with team workspaces, role-based permissions, subscription billing, and an admin dashboard for managing customers.",
+  "Web Application":
+    "A modern web application with authentication, a responsive dashboard, and CRUD-based data management.",
+  "Mobile App":
+    "A cross-platform mobile app with authentication, offline-first data sync, and push notifications for key events.",
+  "API Service":
+    "A production-ready REST API with authentication, request validation, rate limiting, and auto-generated documentation.",
+  "AI Tool / Platform":
+    "An AI-powered tool that takes a plain-language task description and returns structured, editable output.",
+};
 
 // ── Document Viewer Modal ──────────────────────────────────────────────────────
 function DocModal({
@@ -317,7 +332,8 @@ function DomainRow({ domain }: { domain: Domain }) {
 }
 
 // ── Generating Animation ───────────────────────────────────────────────────────
-export default function NewProjectPage() {
+function NewProjectPageInner() {
+  const searchParams = useSearchParams();
   const { addProject, updateProject: updateLocalProject, projectLimitReached, maxProjects, projects } = useProjects();
   const [idea, setIdea] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
@@ -344,6 +360,22 @@ export default function NewProjectPage() {
   ];
 
   const [exampleIdx, setExampleIdx] = useState(0);
+
+  // Prefill from a template: /dashboard/projects/new?idea=... (Template Library,
+  // "Use Template"), with a legacy ?template=<title> fallback for older links.
+  useEffect(() => {
+    const ideaParam = searchParams.get("idea");
+    if (ideaParam?.trim()) {
+      setIdea(ideaParam);
+      return;
+    }
+
+    const templateParam = searchParams.get("template");
+    if (templateParam && LEGACY_TEMPLATE_IDEAS[templateParam]) {
+      setIdea(LEGACY_TEMPLATE_IDEAS[templateParam]);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   /**
    * Fire-and-forget: asks the naming agent for a real, brand-fitting project
@@ -853,5 +885,13 @@ export default function NewProjectPage() {
         )}
       </AnimatePresence>
     </div>
+  );
+}
+
+export default function NewProjectPage() {
+  return (
+    <Suspense fallback={<div className={styles.page} />}>
+      <NewProjectPageInner />
+    </Suspense>
   );
 }

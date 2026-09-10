@@ -1,454 +1,1068 @@
 "use client";
 
-import { Search, Plus, Star, Download, Eye, Filter, Grid, List } from "lucide-react";
-import React, { useState, useEffect } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import {
+  Search,
+  Plus,
+  Eye,
+  ChevronDown,
+  Grid,
+  List,
+  Layers,
+  Zap,
+  Globe,
+  Smartphone,
+  Server,
+  Gamepad2,
+  Cpu,
+  ShoppingBag,
+  Terminal,
+  Users,
+  BarChart2,
+  X,
+  Trash2,
+  ArrowRight,
+} from "lucide-react";
+import Link from "next/link";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 
-import { Card, CardHeader, CardTitle, CardContent } from "@/components/data-display/Card";
 import { useToast } from "@/components/feedback/Toast";
-import { Input } from "@/components/forms/Input";
-import { Badge } from "@/components/foundation/Badge";
-import { Button } from "@/components/foundation/Button";
 import { useDebounce } from "@/hooks/useDebounce";
 
 import styles from "./page.module.css";
 
+// ── Types ─────────────────────────────────────────────────────────────────────
+type Category =
+  | "SaaS"
+  | "Web App"
+  | "Mobile"
+  | "API"
+  | "Game"
+  | "AI"
+  | "Ecommerce"
+  | "Developer Tools";
+
+type Complexity = "Beginner" | "Intermediate" | "Advanced";
+
 interface Template {
   id: string;
   name: string;
+  category: Category;
   description: string;
-  category: string;
-  tags: string[];
-  author: string;
-  downloads: number;
-  rating: number;
-  ratingCount: number;
-  isOfficial: boolean;
-  isFeatured: boolean;
-  thumbnail?: string;
-  createdAt: string;
-  updatedAt: string;
   techStack: string[];
-  complexity: "beginner" | "intermediate" | "advanced";
+  complexity: Complexity;
+  uses: number;
+  featured?: boolean;
+  /** Prefills the idea textarea on the New Project page. */
+  starterIdea: string;
+  custom?: boolean;
 }
 
-const TEMPLATE_CATEGORIES = [
-  "All",
-  "E-commerce",
+const CATEGORIES: Category[] = [
   "SaaS",
-  "Mobile App",
-  "Web Application",
-  "API & Backend",
-  "Desktop App",
-  "IoT & Hardware",
-  "Blockchain",
-  "AI & ML",
-  "Game Development",
-  "Educational",
+  "Web App",
+  "Mobile",
+  "API",
+  "Game",
+  "AI",
+  "Ecommerce",
+  "Developer Tools",
 ];
 
-const COMPLEXITY_COLORS = {
-  beginner: "success",
-  intermediate: "warning", 
-  advanced: "error",
-} as const;
+const CATEGORY_META: Record<Category, { icon: React.ElementType; color: string }> = {
+  SaaS: { icon: Zap, color: "#5b42f3" },
+  "Web App": { icon: Globe, color: "#059669" },
+  Mobile: { icon: Smartphone, color: "#0284c7" },
+  API: { icon: Server, color: "#ea580c" },
+  Game: { icon: Gamepad2, color: "#dc2626" },
+  AI: { icon: Cpu, color: "#7c3aed" },
+  Ecommerce: { icon: ShoppingBag, color: "#db2777" },
+  "Developer Tools": { icon: Terminal, color: "#475569" },
+};
 
-export default function TemplatesPage() {
-  const { toast } = useToast();
-  const showToast = (title: string, variant: "default" | "success" | "error" = "default") => {
-    toast({ title, variant });
-  };
+// ── Built-in template catalog ───────────────────────────────────────────────
+const TEMPLATES: Template[] = [
+  {
+    id: "saas-starter",
+    name: "SaaS Starter",
+    category: "SaaS",
+    description: "Multi-tenant SaaS foundation with auth, billing, teams, and admin.",
+    techStack: ["Next.js", "PostgreSQL", "Stripe"],
+    complexity: "Intermediate",
+    uses: 12400,
+    featured: true,
+    starterIdea:
+      "A multi-tenant SaaS platform with team workspaces, role-based permissions, Stripe subscription billing, and an admin dashboard for managing customers.",
+  },
+  {
+    id: "subscription-billing",
+    name: "Subscription Billing Platform",
+    category: "SaaS",
+    description: "Usage-based billing engine with plans, metering, invoices, and dunning.",
+    techStack: ["Next.js", "Stripe", "Supabase"],
+    complexity: "Advanced",
+    uses: 3200,
+    starterIdea:
+      "A subscription billing platform that meters usage per customer, supports tiered plans, generates invoices automatically, and handles failed-payment dunning flows.",
+  },
+  {
+    id: "analytics-dashboard",
+    name: "Analytics Dashboard",
+    category: "SaaS",
+    description: "Data dashboard with charts, filters, and export capabilities.",
+    techStack: ["Next.js", "PostgreSQL", "Chart.js"],
+    complexity: "Intermediate",
+    uses: 3900,
+    starterIdea:
+      "An analytics dashboard that visualizes product usage metrics with interactive charts, date-range filters, saved views, and CSV/PDF export.",
+  },
+  {
+    id: "portfolio-blog",
+    name: "Portfolio & Blog Platform",
+    category: "Web App",
+    description: "Personal site with an MDX-powered blog, project gallery, and contact form.",
+    techStack: ["Next.js", "MDX", "Tailwind CSS"],
+    complexity: "Beginner",
+    uses: 5400,
+    starterIdea:
+      "A personal portfolio website with an MDX-powered blog, a filterable project gallery, and a contact form that emails submissions.",
+  },
+  {
+    id: "realtime-board",
+    name: "Real-time Collaboration Board",
+    category: "Web App",
+    description: "Shared kanban/whiteboard with live cursors and presence.",
+    techStack: ["React", "Socket.io", "Redis"],
+    complexity: "Advanced",
+    uses: 2600,
+    starterIdea:
+      "A real-time collaborative kanban board where teammates see each other's live cursors, drag cards together, and get instant presence indicators.",
+  },
+  {
+    id: "booking-scheduling",
+    name: "Booking & Scheduling App",
+    category: "Web App",
+    description: "Calendar-based booking flow with availability rules and reminders.",
+    techStack: ["Next.js", "PostgreSQL", "FullCalendar"],
+    complexity: "Intermediate",
+    uses: 3100,
+    starterIdea:
+      "A booking and scheduling app where clients pick open time slots based on staff availability rules, with automated email/SMS reminders.",
+  },
+  {
+    id: "mobile-app",
+    name: "Mobile App",
+    category: "Mobile",
+    description: "Cross-platform mobile foundation with authentication and offline-ready data.",
+    techStack: ["React Native", "Expo"],
+    complexity: "Intermediate",
+    uses: 5800,
+    starterIdea:
+      "A cross-platform mobile app with email/social authentication, offline-first data sync, and push notifications for key events.",
+  },
+  {
+    id: "fitness-tracker",
+    name: "Fitness Tracking App",
+    category: "Mobile",
+    description: "Workout logging with progress charts and device health sync.",
+    techStack: ["React Native", "HealthKit", "Firebase"],
+    complexity: "Intermediate",
+    uses: 2900,
+    starterIdea:
+      "A fitness tracking app that logs workouts, charts progress over time, and syncs step/heart-rate data from the phone's health APIs.",
+  },
+  {
+    id: "social-client",
+    name: "Social Media Client",
+    category: "Mobile",
+    description: "Feed, profiles, likes/comments, and push notifications.",
+    techStack: ["React Native", "GraphQL"],
+    complexity: "Advanced",
+    uses: 2100,
+    starterIdea:
+      "A social media client with an infinite-scroll feed, user profiles, likes and threaded comments, and real-time push notifications.",
+  },
+  {
+    id: "rest-api",
+    name: "REST API Service",
+    category: "API",
+    description: "Production-ready API foundation with authentication, validation, rate limits, and docs.",
+    techStack: ["Node.js", "Express", "PostgreSQL"],
+    complexity: "Intermediate",
+    uses: 8700,
+    starterIdea:
+      "A production-ready REST API with JWT authentication, request validation, per-key rate limiting, and auto-generated OpenAPI documentation.",
+  },
+  {
+    id: "graphql-backend",
+    name: "GraphQL Backend",
+    category: "API",
+    description: "Schema-first GraphQL server with resolvers, caching, and subscriptions.",
+    techStack: ["Node.js", "Apollo", "PostgreSQL"],
+    complexity: "Advanced",
+    uses: 3300,
+    starterIdea:
+      "A schema-first GraphQL backend with typed resolvers, query-level caching, and real-time subscriptions for live data updates.",
+  },
+  {
+    id: "webhook-automation",
+    name: "Webhook Automation Service",
+    category: "API",
+    description: "Reliable webhook ingestion, retries, and event routing.",
+    techStack: ["Node.js", "Redis", "BullMQ"],
+    complexity: "Intermediate",
+    uses: 1800,
+    starterIdea:
+      "A webhook automation service that ingests events from third-party providers, retries failed deliveries, and routes events to configurable destinations.",
+  },
+  {
+    id: "2d-game-starter",
+    name: "2D Game Starter",
+    category: "Game",
+    description: "Clean foundation for a browser game with scenes, input, and game state.",
+    techStack: ["TypeScript", "Phaser"],
+    complexity: "Beginner",
+    uses: 4200,
+    starterIdea:
+      "A 2D browser platformer game with multiple scenes, keyboard/touch input, collectibles, and a persistent high-score system.",
+  },
+  {
+    id: "multiplayer-lobby",
+    name: "Multiplayer Lobby System",
+    category: "Game",
+    description: "Matchmaking, room state, and reconnect handling for multiplayer games.",
+    techStack: ["Node.js", "Socket.io", "Redis"],
+    complexity: "Advanced",
+    uses: 1500,
+    starterIdea:
+      "A multiplayer lobby system with matchmaking queues, shared room state, and graceful reconnect handling when a player's connection drops.",
+  },
+  {
+    id: "idle-clicker",
+    name: "Idle / Clicker Game",
+    category: "Game",
+    description: "Incremental game loop with upgrades, prestige, and offline progress.",
+    techStack: ["TypeScript", "Canvas API"],
+    complexity: "Beginner",
+    uses: 2700,
+    starterIdea:
+      "An idle/clicker game with an incremental resource loop, purchasable upgrades, a prestige reset mechanic, and offline progress calculation.",
+  },
+  {
+    id: "ai-workspace",
+    name: "AI Workspace",
+    category: "AI",
+    description: "AI-powered workspace for structured generation and project workflows.",
+    techStack: ["Next.js", "TypeScript", "AI SDK"],
+    complexity: "Intermediate",
+    uses: 7100,
+    starterIdea:
+      "An AI-powered workspace where users describe a task in plain language and get structured, editable output organized into a project workflow.",
+  },
+  {
+    id: "rag-assistant",
+    name: "RAG Knowledge Assistant",
+    category: "AI",
+    description: "Chat assistant grounded in your own documents via retrieval-augmented generation.",
+    techStack: ["Python", "LangChain", "Pinecone"],
+    complexity: "Advanced",
+    uses: 3600,
+    starterIdea:
+      "A retrieval-augmented chat assistant that answers questions grounded in a company's uploaded documents, with citations back to the source pages.",
+  },
+  {
+    id: "ai-content-generator",
+    name: "AI Content Generator",
+    category: "AI",
+    description: "Templated content generation with brand voice, history, and export.",
+    techStack: ["Next.js", "OpenAI API", "PostgreSQL"],
+    complexity: "Intermediate",
+    uses: 4400,
+    starterIdea:
+      "An AI content generator that produces on-brand marketing copy from reusable templates, keeps a version history, and exports to common formats.",
+  },
+  {
+    id: "ecommerce-store",
+    name: "E-commerce Store",
+    category: "Ecommerce",
+    description: "Modern storefront with catalog, cart, checkout, and inventory.",
+    techStack: ["Next.js", "PostgreSQL", "Stripe"],
+    complexity: "Advanced",
+    uses: 6300,
+    starterIdea:
+      "A modern e-commerce storefront with a searchable product catalog, cart and checkout flow, Stripe payments, and inventory tracking.",
+  },
+  {
+    id: "digital-marketplace",
+    name: "Digital Marketplace",
+    category: "Ecommerce",
+    description: "Multi-vendor marketplace with split payments and seller dashboards.",
+    techStack: ["Next.js", "Stripe Connect", "PostgreSQL"],
+    complexity: "Advanced",
+    uses: 2400,
+    starterIdea:
+      "A multi-vendor digital marketplace where sellers list products, payments split automatically between seller and platform, and each seller gets their own dashboard.",
+  },
+  {
+    id: "subscription-box",
+    name: "Subscription Box Service",
+    category: "Ecommerce",
+    description: "Recurring box orders with plan tiers, pause/skip, and shipment tracking.",
+    techStack: ["Next.js", "Stripe", "PostgreSQL"],
+    complexity: "Intermediate",
+    uses: 1700,
+    starterIdea:
+      "A subscription box service with recurring monthly orders, plan tiers, the ability to pause or skip a shipment, and delivery tracking.",
+  },
+  {
+    id: "cli-tool-starter",
+    name: "CLI Tool Starter",
+    category: "Developer Tools",
+    description: "Command-line tool foundation with subcommands, config, and auto-updates.",
+    techStack: ["Node.js", "TypeScript", "Commander.js"],
+    complexity: "Beginner",
+    uses: 3800,
+    starterIdea:
+      "A command-line developer tool with subcommands, a local config file, colored output, and a built-in self-update check.",
+  },
+  {
+    id: "api-docs-portal",
+    name: "API Documentation Portal",
+    category: "Developer Tools",
+    description: "Interactive API reference generated from an OpenAPI spec.",
+    techStack: ["Next.js", "MDX", "OpenAPI"],
+    complexity: "Intermediate",
+    uses: 2200,
+    starterIdea:
+      "An interactive API documentation portal generated from an OpenAPI spec, with a live request tester and versioned reference pages.",
+  },
+  {
+    id: "design-system",
+    name: "Component Library / Design System",
+    category: "Developer Tools",
+    description: "Reusable component library with theming, docs, and visual tests.",
+    techStack: ["React", "TypeScript", "Storybook"],
+    complexity: "Intermediate",
+    uses: 3000,
+    starterIdea:
+      "A reusable component library and design system with light/dark theming, interactive Storybook documentation, and visual regression tests.",
+  },
+];
 
-  const [templates, setTemplates] = useState<Template[]>([]);
-  const [filteredTemplates, setFilteredTemplates] = useState<Template[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState("All");
-  const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
-  const [sortBy, setSortBy] = useState<"popular" | "newest" | "rating">("popular");
-  const [showFilters, setShowFilters] = useState(false);
-  
-  const debouncedSearch = useDebounce(searchQuery, 300);
+const CUSTOM_TEMPLATES_KEY = "promptforge_custom_templates";
+
+function loadCustomTemplates(): Template[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = localStorage.getItem(CUSTOM_TEMPLATES_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as Template[];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function persistCustomTemplates(templates: Template[]) {
+  try {
+    localStorage.setItem(CUSTOM_TEMPLATES_KEY, JSON.stringify(templates));
+  } catch {
+    /* storage unavailable — skip */
+  }
+}
+
+// ── Small reusable filter dropdown ──────────────────────────────────────────
+function FilterDropdown({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  options: string[];
+  onChange: (value: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    loadTemplates();
+    const onDocClick = (e: MouseEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", onDocClick);
+    return () => document.removeEventListener("mousedown", onDocClick);
   }, []);
 
-  useEffect(() => {
-    filterTemplates();
-  }, [templates, debouncedSearch, selectedCategory, sortBy]);
+  return (
+    <div className={styles.filterDropdown} ref={ref}>
+      <button
+        type="button"
+        className={styles.filterBtn}
+        onClick={() => setOpen((o) => !o)}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+      >
+        <span className={styles.filterLabel}>{label}:</span>
+        <span className={styles.filterValue}>{value}</span>
+        <ChevronDown size={14} className={open ? styles.chevronOpen : undefined} />
+      </button>
+      <AnimatePresence>
+        {open && (
+          <motion.ul
+            className={styles.filterMenu}
+            role="listbox"
+            initial={{ opacity: 0, y: -4, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -4, scale: 0.97 }}
+            transition={{ duration: 0.15 }}
+          >
+            {options.map((opt) => (
+              <li
+                key={opt}
+                role="option"
+                aria-selected={value === opt}
+                className={`${styles.filterOption} ${value === opt ? styles.filterOptionActive : ""}`}
+                onClick={() => {
+                  onChange(opt);
+                  setOpen(false);
+                }}
+              >
+                {opt}
+              </li>
+            ))}
+          </motion.ul>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
 
-  const loadTemplates = async () => {
-    try {
-      setLoading(true);
-      
-      // Mock template data - replace with actual API call
-      const mockTemplates: Template[] = [
-        {
-          id: "1",
-          name: "E-commerce Marketplace",
-          description: "Full-featured marketplace with vendor management, payments, and analytics",
-          category: "E-commerce",
-          tags: ["react", "node.js", "mongodb", "stripe", "aws"],
-          author: "PromptForge Team",
-          downloads: 1247,
-          rating: 4.8,
-          ratingCount: 156,
-          isOfficial: true,
-          isFeatured: true,
-          createdAt: "2024-01-15T00:00:00Z",
-          updatedAt: "2024-02-20T00:00:00Z",
-          techStack: ["React", "Node.js", "MongoDB", "Redis", "AWS"],
-          complexity: "advanced",
-        },
-        {
-          id: "2",
-          name: "SaaS Starter Kit",
-          description: "Complete SaaS boilerplate with authentication, billing, and admin panel",
-          category: "SaaS",
-          tags: ["nextjs", "prisma", "postgresql", "stripe", "tailwind"],
-          author: "John Smith",
-          downloads: 2843,
-          rating: 4.9,
-          ratingCount: 234,
-          isOfficial: false,
-          isFeatured: true,
-          createdAt: "2024-01-10T00:00:00Z",
-          updatedAt: "2024-02-18T00:00:00Z",
-          techStack: ["Next.js", "Prisma", "PostgreSQL", "Tailwind CSS"],
-          complexity: "intermediate",
-        },
-        {
-          id: "3",
-          name: "Mobile Banking App",
-          description: "Secure mobile banking application with biometric authentication",
-          category: "Mobile App",
-          tags: ["react-native", "firebase", "biometric", "banking"],
-          author: "Sarah Johnson",
-          downloads: 892,
-          rating: 4.7,
-          ratingCount: 98,
-          isOfficial: false,
-          isFeatured: false,
-          createdAt: "2024-02-01T00:00:00Z",
-          updatedAt: "2024-02-15T00:00:00Z",
-          techStack: ["React Native", "Firebase", "Node.js", "MongoDB"],
-          complexity: "advanced",
-        },
-        {
-          id: "4",
-          name: "Learning Management System",
-          description: "Educational platform with courses, quizzes, and student progress tracking",
-          category: "Educational",
-          tags: ["vue", "laravel", "mysql", "education"],
-          author: "EduTech Solutions",
-          downloads: 567,
-          rating: 4.5,
-          ratingCount: 67,
-          isOfficial: false,
-          isFeatured: false,
-          createdAt: "2024-01-25T00:00:00Z",
-          updatedAt: "2024-02-10T00:00:00Z",
-          techStack: ["Vue.js", "Laravel", "MySQL", "Redis"],
-          complexity: "intermediate",
-        },
-        {
-          id: "5",
-          name: "Task Management Tool",
-          description: "Simple and efficient task management with team collaboration features",
-          category: "Web Application",
-          tags: ["react", "express", "postgresql", "realtime"],
-          author: "TaskMaster Inc",
-          downloads: 1456,
-          rating: 4.6,
-          ratingCount: 189,
-          isOfficial: false,
-          isFeatured: true,
-          createdAt: "2024-01-20T00:00:00Z",
-          updatedAt: "2024-02-12T00:00:00Z",
-          techStack: ["React", "Express", "PostgreSQL", "Socket.io"],
-          complexity: "beginner",
-        },
-      ];
-      
-      setTemplates(mockTemplates);
-    } catch (error) {
-      showToast("Failed to load templates", "error");
-    } finally {
-      setLoading(false);
-    }
-  };
+// ── Template thumbnail (gradient + icon, no image assets needed) ───────────
+function TemplateThumbnail({ template }: { template: Template }) {
+  const meta = CATEGORY_META[template.category];
+  const Icon = meta.icon;
+  return (
+    <div
+      className={styles.thumbnail}
+      style={{
+        background: `linear-gradient(135deg, ${meta.color}1a 0%, ${meta.color}05 100%)`,
+      }}
+    >
+      <div className={styles.thumbnailIcon} style={{ background: meta.color }}>
+        <Icon size={22} color="#ffffff" />
+      </div>
+    </div>
+  );
+}
 
-  const filterTemplates = () => {
-    let filtered = templates;
+// ── Template Card ────────────────────────────────────────────────────────────
+function TemplateCard({
+  template,
+  onPreview,
+  onUse,
+  onDelete,
+}: {
+  template: Template;
+  onPreview: () => void;
+  onUse: () => void;
+  onDelete?: () => void;
+}) {
+  const meta = CATEGORY_META[template.category];
 
-    // Filter by category
-    if (selectedCategory !== "All") {
-      filtered = filtered.filter(template => template.category === selectedCategory);
-    }
+  return (
+    <motion.div
+      className={styles.templateCard}
+      whileHover={{ y: -3 }}
+      transition={{ duration: 0.18 }}
+    >
+      <TemplateThumbnail template={template} />
 
-    // Filter by search query
-    if (debouncedSearch) {
-      filtered = filtered.filter(template =>
-        template.name.toLowerCase().includes(debouncedSearch.toLowerCase()) ||
-        template.description.toLowerCase().includes(debouncedSearch.toLowerCase()) ||
-        template.tags.some(tag => tag.toLowerCase().includes(debouncedSearch.toLowerCase()))
-      );
-    }
+      <div className={styles.cardBody}>
+        <div className={styles.cardTopRow}>
+          <span className={styles.categoryBadge} style={{ color: meta.color, background: `${meta.color}14` }}>
+            {template.category}
+          </span>
+          {template.custom && <span className={styles.customBadge}>Custom</span>}
+          {onDelete && (
+            <button
+              type="button"
+              className={styles.deleteBtn}
+              onClick={onDelete}
+              title="Delete custom template"
+              aria-label="Delete custom template"
+            >
+              <Trash2 size={13} />
+            </button>
+          )}
+        </div>
 
-    // Sort templates
-    switch (sortBy) {
-      case "popular":
-        filtered.sort((a, b) => b.downloads - a.downloads);
-        break;
-      case "newest":
-        filtered.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-        break;
-      case "rating":
-        filtered.sort((a, b) => b.rating - a.rating);
-        break;
-    }
+        <h3 className={styles.cardTitle}>{template.name}</h3>
+        <p className={styles.cardDesc}>{template.description}</p>
 
-    setFilteredTemplates(filtered);
-  };
+        <div className={styles.techStackRow}>
+          {template.techStack.map((tech) => (
+            <span key={tech} className={styles.techBadge}>
+              {tech}
+            </span>
+          ))}
+        </div>
 
-  const handleUseTemplate = async (template: Template) => {
-    try {
-      // In real implementation, this would create a new project from template
-      showToast(`Creating project from "${template.name}" template...`, "default");
-      
-      // Simulate template usage
-      setTimeout(() => {
-        showToast("Project created successfully!", "success");
-        // Navigate to new project
-        // router.push(`/projects/new-project-id`);
-      }, 2000);
-    } catch (error) {
-      showToast("Failed to create project from template", "error");
-    }
-  };
+        <div className={styles.cardStatsRow}>
+          <span className={styles.statItem}>
+            <BarChart2 size={12} />
+            {template.complexity}
+          </span>
+          <span className={styles.statItem}>
+            <Users size={12} />
+            {template.uses.toLocaleString()} uses
+          </span>
+        </div>
 
-  const handlePreviewTemplate = () => {
-    // Open template preview modal or navigate to preview page
-    showToast("Template preview coming soon!", "default");
-  };
+        <div className={styles.cardActions}>
+          <button type="button" className={styles.previewBtn} onClick={onPreview}>
+            <Eye size={14} />
+            <span>Preview</span>
+          </button>
+          <button type="button" className={styles.useBtn} onClick={onUse}>
+            <span>Use Template</span>
+            <ArrowRight size={14} />
+          </button>
+        </div>
+      </div>
+    </motion.div>
+  );
+}
 
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('en-US', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
+// ── Create Template Modal ────────────────────────────────────────────────────
+function CreateTemplateModal({
+  onClose,
+  onCreate,
+}: {
+  onClose: () => void;
+  onCreate: (template: Template) => void;
+}) {
+  const [name, setName] = useState("");
+  const [category, setCategory] = useState<Category>("SaaS");
+  const [complexity, setComplexity] = useState<Complexity>("Intermediate");
+  const [description, setDescription] = useState("");
+  const [techStackInput, setTechStackInput] = useState("");
+  const [starterIdea, setStarterIdea] = useState("");
+
+  const canSubmit = name.trim().length > 0 && starterIdea.trim().length >= 10;
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!canSubmit) return;
+
+    const techStack = techStackInput
+      .split(",")
+      .map((t) => t.trim())
+      .filter(Boolean)
+      .slice(0, 6);
+
+    onCreate({
+      id: `custom-${Date.now()}`,
+      name: name.trim(),
+      category,
+      description: description.trim() || "A custom template you created.",
+      techStack: techStack.length > 0 ? techStack : ["Custom"],
+      complexity,
+      uses: 0,
+      starterIdea: starterIdea.trim(),
+      custom: true,
     });
-  };
-
-  const renderStars = (rating: number) => {
-    return Array.from({ length: 5 }, (_, i) => (
-      <Star
-        key={i}
-        size={12}
-        className={i < Math.floor(rating) ? styles.starFilled : styles.starEmpty}
-      />
-    ));
+    onClose();
   };
 
   return (
-    <div className={styles.container}>
-      <div className={styles.header}>
-        <div className={styles.headerContent}>
-          <h1 className={styles.title}>Template Library</h1>
-          <p className={styles.subtitle}>
-            Jumpstart your projects with professionally crafted templates
-          </p>
+    <div className={styles.modalOverlay} onClick={onClose}>
+      <motion.div
+        className={styles.modalCard}
+        initial={{ scale: 0.95, opacity: 0 }}
+        animate={{ scale: 1, opacity: 1 }}
+        exit={{ scale: 0.95, opacity: 0 }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className={styles.modalHeader}>
+          <h3 className={styles.modalTitle}>Create Template</h3>
+          <button type="button" className={styles.closeModalBtn} onClick={onClose} aria-label="Close">
+            <X size={18} />
+          </button>
         </div>
-        
-        <Button className={styles.createButton}>
-          <Plus size={20} />
-          Create Template
-        </Button>
-      </div>
 
-      {/* Search and Filters */}
-      <div className={styles.searchSection}>
-        <div className={styles.searchBar}>
-          <div className={styles.searchInput}>
-            <Search size={20} className={styles.searchIcon} />
-            <Input
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search templates..."
-              className={styles.input}
+        <form className={styles.modalForm} onSubmit={handleSubmit}>
+          <label className={styles.formLabel}>
+            Name
+            <input
+              className={styles.formInput}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="e.g. Internal Tools Dashboard"
+              maxLength={80}
+              required
             />
+          </label>
+
+          <div className={styles.formRow}>
+            <label className={styles.formLabel}>
+              Category
+              <select
+                className={styles.formSelect}
+                value={category}
+                onChange={(e) => setCategory(e.target.value as Category)}
+              >
+                {CATEGORIES.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className={styles.formLabel}>
+              Complexity
+              <select
+                className={styles.formSelect}
+                value={complexity}
+                onChange={(e) => setComplexity(e.target.value as Complexity)}
+              >
+                {(["Beginner", "Intermediate", "Advanced"] as Complexity[]).map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            </label>
           </div>
-          
-          <div className={styles.controls}>
-            <Button
-              variant={showFilters ? "primary" : "outline"}
-              onClick={() => setShowFilters(!showFilters)}
-            >
-              <Filter size={16} />
-              Filters
-            </Button>
-            
-            <div className={styles.viewToggle}>
-              <Button
-                variant={viewMode === "grid" ? "primary" : "ghost"}
-                size="sm"
-                onClick={() => setViewMode("grid")}
-              >
-                <Grid size={16} />
-              </Button>
-              <Button
-                variant={viewMode === "list" ? "primary" : "ghost"}
-                size="sm"
-                onClick={() => setViewMode("list")}
-              >
-                <List size={16} />
-              </Button>
+
+          <label className={styles.formLabel}>
+            Description
+            <textarea
+              className={styles.formTextarea}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="One sentence describing what this template ships."
+              rows={2}
+              maxLength={200}
+            />
+          </label>
+
+          <label className={styles.formLabel}>
+            Tech stack (comma-separated)
+            <input
+              className={styles.formInput}
+              value={techStackInput}
+              onChange={(e) => setTechStackInput(e.target.value)}
+              placeholder="Next.js, PostgreSQL, Stripe"
+            />
+          </label>
+
+          <label className={styles.formLabel}>
+            Starter idea
+            <textarea
+              className={styles.formTextarea}
+              value={starterIdea}
+              onChange={(e) => setStarterIdea(e.target.value)}
+              placeholder="The prompt used to generate a project from this template — be specific."
+              rows={3}
+              maxLength={500}
+              required
+            />
+          </label>
+
+          <div className={styles.modalFooter}>
+            <button type="button" className={styles.cancelBtn} onClick={onClose}>
+              Cancel
+            </button>
+            <button type="submit" className={styles.submitBtn} disabled={!canSubmit}>
+              <Plus size={15} />
+              <span>Create Template</span>
+            </button>
+          </div>
+        </form>
+      </motion.div>
+    </div>
+  );
+}
+
+// ── Preview Modal ─────────────────────────────────────────────────────────────
+function PreviewModal({ template, onClose, onUse }: { template: Template; onClose: () => void; onUse: () => void }) {
+  const meta = CATEGORY_META[template.category];
+  const Icon = meta.icon;
+
+  return (
+    <div className={styles.modalOverlay} onClick={onClose}>
+      <motion.div
+        className={styles.modalCard}
+        initial={{ scale: 0.95, opacity: 0 }}
+        animate={{ scale: 1, opacity: 1 }}
+        exit={{ scale: 0.95, opacity: 0 }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className={styles.modalHeader}>
+          <div className={styles.previewHeaderLeft}>
+            <div className={styles.previewIconCircle} style={{ background: meta.color }}>
+              <Icon size={18} color="#ffffff" />
+            </div>
+            <div>
+              <h3 className={styles.modalTitle}>{template.name}</h3>
+              <span className={styles.categoryBadge} style={{ color: meta.color, background: `${meta.color}14` }}>
+                {template.category}
+              </span>
             </div>
           </div>
+          <button type="button" className={styles.closeModalBtn} onClick={onClose} aria-label="Close">
+            <X size={18} />
+          </button>
         </div>
 
-        {showFilters && (
-          <div className={styles.filtersPanel}>
-            <div className={styles.filterGroup}>
-              <label className={styles.filterLabel}>Category:</label>
-              <div className={styles.categoryTabs}>
-                {TEMPLATE_CATEGORIES.map((category) => (
-                  <button
-                    key={category}
-                    className={`${styles.categoryTab} ${
-                      selectedCategory === category ? styles.active : ""
-                    }`}
-                    onClick={() => setSelectedCategory(category)}
-                  >
-                    {category}
-                  </button>
+        <div className={styles.previewBody}>
+          <p className={styles.previewDesc}>{template.description}</p>
+
+          <div className={styles.previewSection}>
+            <h4 className={styles.previewSectionTitle}>Tech Stack</h4>
+            <div className={styles.techStackRow}>
+              {template.techStack.map((tech) => (
+                <span key={tech} className={styles.techBadge}>
+                  {tech}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          <div className={styles.previewSection}>
+            <h4 className={styles.previewSectionTitle}>Starter Idea</h4>
+            <p className={styles.previewIdea}>{template.starterIdea}</p>
+          </div>
+
+          <div className={styles.cardStatsRow}>
+            <span className={styles.statItem}>
+              <BarChart2 size={12} />
+              {template.complexity}
+            </span>
+            <span className={styles.statItem}>
+              <Users size={12} />
+              {template.uses.toLocaleString()} uses
+            </span>
+          </div>
+        </div>
+
+        <div className={styles.modalFooter}>
+          <button type="button" className={styles.cancelBtn} onClick={onClose}>
+            Close
+          </button>
+          <button type="button" className={styles.submitBtn} onClick={onUse}>
+            <span>Use Template</span>
+            <ArrowRight size={14} />
+          </button>
+        </div>
+      </motion.div>
+    </div>
+  );
+}
+
+// ── Main Page ─────────────────────────────────────────────────────────────────
+export default function TemplatesPage() {
+  const { showToast } = useToast();
+
+  const [customTemplates, setCustomTemplates] = useState<Template[]>([]);
+  const [loaded, setLoaded] = useState(false);
+
+  const [searchQuery, setSearchQuery] = useState("");
+  const debouncedSearch = useDebounce(searchQuery, 250);
+  const [selectedCategory, setSelectedCategory] = useState<"All" | Category>("All");
+  const [selectedComplexity, setSelectedComplexity] = useState<"All" | Complexity>("All");
+  const [selectedStack, setSelectedStack] = useState("All");
+  const [sortBy, setSortBy] = useState<"Popular" | "Newest" | "A-Z">("Popular");
+  const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
+
+  const [previewTemplate, setPreviewTemplate] = useState<Template | null>(null);
+  const [createOpen, setCreateOpen] = useState(false);
+
+  useEffect(() => {
+    setCustomTemplates(loadCustomTemplates());
+    setLoaded(true);
+  }, []);
+
+  const allTemplates = useMemo(() => [...customTemplates, ...TEMPLATES], [customTemplates]);
+
+  const stackOptions = useMemo(() => {
+    const stacks = new Set<string>();
+    allTemplates.forEach((t) => t.techStack.forEach((s) => stacks.add(s)));
+    return ["All", ...Array.from(stacks).sort()];
+  }, [allTemplates]);
+
+  const featured = useMemo(() => allTemplates.find((t) => t.featured) ?? null, [allTemplates]);
+
+  const filtered = useMemo(() => {
+    // When nothing is filtered/searched, keep the featured template out of the
+    // grid below since it already has its own hero banner.
+    const isUnfiltered =
+      selectedCategory === "All" && !debouncedSearch && selectedComplexity === "All" && selectedStack === "All";
+    let list = isUnfiltered ? allTemplates.filter((t) => !t.featured) : allTemplates;
+
+    if (selectedCategory !== "All") {
+      list = list.filter((t) => t.category === selectedCategory);
+    }
+    if (selectedComplexity !== "All") {
+      list = list.filter((t) => t.complexity === selectedComplexity);
+    }
+    if (selectedStack !== "All") {
+      list = list.filter((t) => t.techStack.includes(selectedStack));
+    }
+    if (debouncedSearch.trim()) {
+      const q = debouncedSearch.toLowerCase();
+      list = list.filter(
+        (t) =>
+          t.name.toLowerCase().includes(q) ||
+          t.description.toLowerCase().includes(q) ||
+          t.techStack.some((s) => s.toLowerCase().includes(q)),
+      );
+    }
+
+    const sorted = [...list];
+    if (sortBy === "Popular") {
+      sorted.sort((a, b) => b.uses - a.uses);
+    } else if (sortBy === "A-Z") {
+      sorted.sort((a, b) => a.name.localeCompare(b.name));
+    } else {
+      // "Newest" — custom (user-created) templates first, then built-ins in catalog order.
+      sorted.sort((a, b) => Number(b.custom) - Number(a.custom));
+    }
+
+    return sorted;
+  }, [allTemplates, selectedCategory, selectedComplexity, selectedStack, debouncedSearch, sortBy]);
+
+  const handleCreateTemplate = (template: Template) => {
+    const updated = [template, ...customTemplates];
+    setCustomTemplates(updated);
+    persistCustomTemplates(updated);
+    showToast(`"${template.name}" template created`, "success");
+  };
+
+  const handleDeleteTemplate = (id: string) => {
+    const updated = customTemplates.filter((t) => t.id !== id);
+    setCustomTemplates(updated);
+    persistCustomTemplates(updated);
+    showToast("Template deleted", "default");
+  };
+
+  const getTemplateHref = (template: Template) =>
+    `/dashboard/projects/new?idea=${encodeURIComponent(template.starterIdea)}`;
+
+  return (
+    <div className={styles.container}>
+      {/* ── Hero Banner ── */}
+      <motion.div
+        className={styles.heroBanner}
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4 }}
+      >
+        <div className={styles.heroLeft}>
+          <div className={styles.heroIconBadge}>
+            <Layers size={22} />
+          </div>
+          <div>
+            <h1 className={styles.heroTitle}>Template Library</h1>
+            <p className={styles.heroSubtitle}>Start with a proven blueprint, then make it yours.</p>
+          </div>
+        </div>
+
+        <button type="button" className={styles.createTemplateBtn} onClick={() => setCreateOpen(true)}>
+          <Plus size={16} />
+          <span>Create Template</span>
+        </button>
+      </motion.div>
+
+      {/* ── Search + Filters ── */}
+      <div className={styles.controlsRow}>
+        <div className={styles.searchBox}>
+          <Search size={16} className={styles.searchIcon} />
+          <input
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search templates..."
+            className={styles.searchInput}
+          />
+        </div>
+
+        <div className={styles.filtersGroup}>
+          <FilterDropdown
+            label="Category"
+            value={selectedCategory}
+            options={["All", ...CATEGORIES]}
+            onChange={(v) => setSelectedCategory(v as "All" | Category)}
+          />
+          <FilterDropdown
+            label="Complexity"
+            value={selectedComplexity}
+            options={["All", "Beginner", "Intermediate", "Advanced"]}
+            onChange={(v) => setSelectedComplexity(v as "All" | Complexity)}
+          />
+          <FilterDropdown
+            label="Stack"
+            value={selectedStack}
+            options={stackOptions}
+            onChange={setSelectedStack}
+          />
+          <FilterDropdown
+            label="Sort by"
+            value={sortBy}
+            options={["Popular", "Newest", "A-Z"]}
+            onChange={(v) => setSortBy(v as "Popular" | "Newest" | "A-Z")}
+          />
+        </div>
+      </div>
+
+      {/* ── Category Pills ── */}
+      <div className={styles.categoryPillsRow}>
+        <button
+          type="button"
+          className={`${styles.categoryPill} ${selectedCategory === "All" ? styles.categoryPillActive : ""}`}
+          onClick={() => setSelectedCategory("All")}
+        >
+          All
+        </button>
+        {CATEGORIES.map((cat) => {
+          const Icon = CATEGORY_META[cat].icon;
+          return (
+            <button
+              key={cat}
+              type="button"
+              className={`${styles.categoryPill} ${selectedCategory === cat ? styles.categoryPillActive : ""}`}
+              onClick={() => setSelectedCategory(cat)}
+            >
+              <Icon size={14} />
+              <span>{cat}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* ── Featured Template ── */}
+      {featured && selectedCategory === "All" && !debouncedSearch && selectedComplexity === "All" && selectedStack === "All" && (
+        <motion.div
+          className={styles.featuredCard}
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4, delay: 0.1 }}
+        >
+          <span className={styles.featuredTag}>★ Featured</span>
+          <div className={styles.featuredContent}>
+            <TemplateThumbnail template={featured} />
+            <div className={styles.featuredInfo}>
+              <span
+                className={styles.categoryBadge}
+                style={{ color: CATEGORY_META[featured.category].color, background: `${CATEGORY_META[featured.category].color}14` }}
+              >
+                {featured.category}
+              </span>
+              <h2 className={styles.featuredTitle}>{featured.name}</h2>
+              <p className={styles.featuredDesc}>{featured.description}</p>
+              <div className={styles.techStackRow}>
+                {featured.techStack.map((tech) => (
+                  <span key={tech} className={styles.techBadge}>
+                    {tech}
+                  </span>
                 ))}
               </div>
             </div>
-
-            <div className={styles.filterGroup}>
-              <label className={styles.filterLabel}>Sort by:</label>
-              <select
-                value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
-                className={styles.sortSelect}
-              >
-                <option value="popular">Most Popular</option>
-                <option value="newest">Newest</option>
-                <option value="rating">Highest Rated</option>
-              </select>
+          </div>
+          <div className={styles.featuredRight}>
+            <span className={styles.statItem}>
+              <BarChart2 size={12} />
+              {featured.complexity}
+            </span>
+            <span className={styles.statItem}>
+              <Users size={12} />
+              {featured.uses.toLocaleString()} uses
+            </span>
+            <div className={styles.featuredActions}>
+              <button type="button" className={styles.previewBtn} onClick={() => setPreviewTemplate(featured)}>
+                <Eye size={14} />
+                <span>Preview</span>
+              </button>
+              <Link href={getTemplateHref(featured)} className={styles.useBtn}>
+                <span>Use Template</span>
+                <ArrowRight size={14} />
+              </Link>
             </div>
           </div>
-        )}
+        </motion.div>
+      )}
+
+      {/* ── Results Header ── */}
+      <div className={styles.resultsHeader}>
+        <span className={styles.resultsCount}>{filtered.length} templates</span>
+        <div className={styles.viewToggle}>
+          <button
+            type="button"
+            className={`${styles.viewBtn} ${viewMode === "grid" ? styles.viewBtnActive : ""}`}
+            onClick={() => setViewMode("grid")}
+            aria-label="Grid view"
+          >
+            <Grid size={15} />
+            <span>View as grid</span>
+          </button>
+          <button
+            type="button"
+            className={`${styles.viewBtn} ${viewMode === "list" ? styles.viewBtnActive : ""}`}
+            onClick={() => setViewMode("list")}
+            aria-label="List view"
+          >
+            <List size={15} />
+            <span>View as list</span>
+          </button>
+        </div>
       </div>
 
-      {/* Templates Grid/List */}
-      <div className={styles.templatesSection}>
-        {loading ? (
-          <div className={styles.loading}>
-            <div className={styles.loadingSpinner} />
-            <p>Loading templates...</p>
-          </div>
-        ) : filteredTemplates.length === 0 ? (
-          <div className={styles.emptyState}>
-            <Search size={48} />
-            <h3>No templates found</h3>
-            <p>Try adjusting your search terms or filters</p>
-          </div>
-        ) : (
-          <div className={`${styles.templatesGrid} ${viewMode === "list" ? styles.listView : ""}`}>
-            {filteredTemplates.map((template) => (
-              <Card key={template.id} className={styles.templateCard}>
-                <CardHeader className={styles.cardHeader}>
-                  <div className={styles.templateMeta}>
-                    {template.isFeatured && (
-                      <Badge variant="primary" className={styles.featuredBadge}>
-                        Featured
-                      </Badge>
-                    )}
-                    {template.isOfficial && (
-                      <Badge variant="success" className={styles.officialBadge}>
-                        Official
-                      </Badge>
-                    )}
-                    <Badge 
-                      variant={COMPLEXITY_COLORS[template.complexity]}
-                      className={styles.complexityBadge}
-                    >
-                      {template.complexity}
-                    </Badge>
-                  </div>
-                  
-                  <CardTitle className={styles.templateTitle}>
-                    {template.name}
-                  </CardTitle>
-                  
-                  <div className={styles.templateStats}>
-                    <div className={styles.rating}>
-                      <div className={styles.stars}>
-                        {renderStars(template.rating)}
-                      </div>
-                      <span className={styles.ratingText}>
-                        {template.rating} ({template.ratingCount})
-                      </span>
-                    </div>
-                    <span className={styles.downloads}>
-                      <Download size={12} />
-                      {template.downloads.toLocaleString()}
-                    </span>
-                  </div>
-                </CardHeader>
+      {/* ── Templates Grid/List ── */}
+      {!loaded ? (
+        <div className={styles.emptyState}>
+          <div className={styles.loadingSpinner} />
+        </div>
+      ) : filtered.length === 0 ? (
+        <div className={styles.emptyState}>
+          <Search size={40} />
+          <h3>No templates found</h3>
+          <p>Try adjusting your search or filters.</p>
+        </div>
+      ) : (
+        <div className={`${styles.templatesGrid} ${viewMode === "list" ? styles.listView : ""}`}>
+          {filtered.map((template) => (
+            <TemplateCard
+              key={template.id}
+              template={template}
+              onPreview={() => setPreviewTemplate(template)}
+              onUse={() => {
+                window.location.href = getTemplateHref(template);
+              }}
+              onDelete={template.custom ? () => handleDeleteTemplate(template.id) : undefined}
+            />
+          ))}
+        </div>
+      )}
 
-                <CardContent className={styles.cardContent}>
-                  <p className={styles.templateDescription}>
-                    {template.description}
-                  </p>
-
-                  <div className={styles.techStack}>
-                    {template.techStack.slice(0, 3).map((tech) => (
-                      <Badge key={tech} variant="default" className={styles.techBadge}>
-                        {tech}
-                      </Badge>
-                    ))}
-                    {template.techStack.length > 3 && (
-                      <span className={styles.moretech}>
-                        +{template.techStack.length - 3} more
-                      </span>
-                    )}
-                  </div>
-
-                  <div className={styles.templateFooter}>
-                    <div className={styles.authorInfo}>
-                      <span className={styles.author}>by {template.author}</span>
-                      <span className={styles.date}>
-                        Updated {formatDate(template.updatedAt)}
-                      </span>
-                    </div>
-
-                    <div className={styles.templateActions}>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => handlePreviewTemplate()}
-                      >
-                        <Eye size={16} />
-                        Preview
-                      </Button>
-                      <Button
-                        size="sm"
-                        onClick={() => handleUseTemplate(template)}
-                      >
-                        <Plus size={16} />
-                        Use Template
-                      </Button>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
+      {/* ── Modals ── */}
+      <AnimatePresence>
+        {previewTemplate && (
+          <PreviewModal
+            template={previewTemplate}
+            onClose={() => setPreviewTemplate(null)}
+            onUse={() => {
+              window.location.href = getTemplateHref(previewTemplate);
+            }}
+          />
         )}
-      </div>
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {createOpen && (
+          <CreateTemplateModal onClose={() => setCreateOpen(false)} onCreate={handleCreateTemplate} />
+        )}
+      </AnimatePresence>
     </div>
   );
 }
