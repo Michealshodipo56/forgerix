@@ -522,6 +522,13 @@ ${output.security_considerations.map((consideration: string, i: number) => `${i 
    * Format database output as markdown
    */
   private formatDatabaseOutput(output: any): string {
+    if (typeof output === "string" && output.trim()) {
+      return output.trim();
+    }
+    if (output && typeof output === "object" && typeof output.rawMarkdown === "string" && output.rawMarkdown.trim()) {
+      return output.rawMarkdown.trim();
+    }
+
     return `# Database Schema
 
 ## Database Type
@@ -573,6 +580,13 @@ ${output.design_notes.map((note: string, i: number) => `${i + 1}. ${note}`).join
    * Format backend output as markdown
    */
   private formatBackendOutput(output: any): string {
+    if (typeof output === "string" && output.trim()) {
+      return output.trim();
+    }
+    if (output && typeof output === "object" && typeof output.rawMarkdown === "string" && output.rawMarkdown.trim()) {
+      return output.rawMarkdown.trim();
+    }
+
     return `# Backend Architecture
 
 ## Services
@@ -631,6 +645,13 @@ ${output.business_logic_notes.map((note: string, i: number) => `${i + 1}. ${note
    * Format frontend output as markdown
    */
   private formatFrontendOutput(output: any): string {
+    if (typeof output === "string" && output.trim()) {
+      return output.trim();
+    }
+    if (output && typeof output === "object" && typeof output.rawMarkdown === "string" && output.rawMarkdown.trim()) {
+      return output.rawMarkdown.trim();
+    }
+
     return `# Frontend Architecture
 
 ## Pages

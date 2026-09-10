@@ -545,9 +545,14 @@ ${prd.out_of_scope.map((r) => `- ${r}`).join("\n")}`;
    * Extract the text of a `##`/`###` section by (possibly regex-fragment) title.
    */
   private extractSectionText(markdown: string, sectionTitle: string): string {
+    // Stop only at the next *same-level* (`##`) header, not a `###`/`####`
+    // sub-header — those are content that belongs to this section (e.g. a
+    // per-component breakdown), not a section boundary. `^##(?!#)` with the
+    // `m` flag anchors to true line-starts, since `(?!#)` alone can still
+    // match partway into a run of three-or-more hashes.
     const regex = new RegExp(
-      `#{2,3}\\s*(?:\\d+\\.\\s*)?${sectionTitle}[\\s\\S]*?(?=(?:#{2,3}\\s*(?:\\d+\\.)?\\s*[A-Z]|\\n\\n---\\n\\n|$))`,
-      "i",
+      `^##(?!#)\\s*(?:\\d+\\.\\s*)?${sectionTitle}[\\s\\S]*?(?=(?:^##(?!#)\\s*(?:\\d+\\.)?\\s*[A-Z]|\\n\\n---\\n\\n|(?![\\s\\S])))`,
+      "im",
     );
     const match = markdown.match(regex);
     if (!match) return "";

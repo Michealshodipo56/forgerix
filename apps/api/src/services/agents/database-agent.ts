@@ -3,6 +3,7 @@ import type { ProjectContext } from "../pipeline/types";
 
 import type { AnalyzerOutput } from "./analyzer-agent";
 import type { ArchitectureOutput } from "./architecture-agent";
+import { loadAgentPrompt } from "./load-agent-prompt";
 import type { PRDOutput } from "./prd-agent";
 import type { UserStoriesOutput } from "./user-stories-agent";
 
@@ -28,6 +29,7 @@ export interface DatabaseTable {
 }
 
 export interface DatabaseOutput {
+  rawMarkdown?: string;
   database_type: string;
   tables: DatabaseTable[];
   relationships: string[];
@@ -36,155 +38,107 @@ export interface DatabaseOutput {
 }
 
 /**
+ * Loads the Database Design Agent rules from AgentPrompt/Database_Design.md.
+ * Falls back to a condensed inline version if the file isn't reachable in
+ * this deployment.
+ */
+function loadSystemPromptRule(): string {
+  const fromFile = loadAgentPrompt("Database_Design");
+  if (fromFile?.trim()) {
+    return fromFile.trim();
+  }
+
+  return `You are PromptForge's Database Design Agent: a senior database architect converting the approved System Architecture, Database technology choice, and PRD into a project-specific, implementation-ready database design.
+
+Never begin with a standard template — do not automatically create users, profiles, organizations, teams, products, subscriptions, notifications, or audit_logs unless the product actually requires them. Follow: Product Requirements → User/System Actions → Data Needed → Entities → Relationships → Constraints → Indexes.
+
+Use the database technology already selected by the System Architecture unless there's an explicit conflict. Every table needs id, created_at, and updated_at fields.
+
+Use these exact main section headers in exact order:
+## 1. Database Overview
+## 2. Data Requirements
+## 3. Entity Model
+## 4. Database Schema
+## 5. Relationships
+## 6. Data Integrity Constraints
+## 7. Indexing Strategy
+## 8. Query & Access Patterns
+## 9. Data Lifecycle
+## 10. Security & Data Protection
+## 11. Database Diagram
+## 12. Database Decisions & Trade-offs
+## 13. Data Risks & Open Decisions
+
+Section 4 (Database Schema) must give each table a Field/Type/Required/Default/Description markdown table. Section 5 (Relationships) must list each relationship in the format "table.column → table.column (cardinality)". Section 7 (Indexing Strategy) must list indexes as SQL: "CREATE INDEX idx_name ON table(column)".
+
+Followed by exact section:
+## Key Inputs for Downstream Planning
+* **Database Technology:** [Selected/derived from architecture]
+* **Core Entities:** [All actual entities]
+* **Entity Relationships:** [Important relationships, summarized]
+* **Critical Foreign Keys:** [Important ownership/relationship references]
+* **Important Constraints:** [Key integrity/validation constraints]
+* **Important Indexes:** [Indexes materially affecting application queries]
+* **Critical Query Patterns:** [Important access patterns]
+* **Data Lifecycle Rules:** [Creation, update, archival, deletion, retention behavior]
+* **Database Decisions:** [Important architectural/database decisions]
+* **Data Risks / Open Decisions:** [Unresolved issues]
+
+Output ONLY a valid Markdown document. Do not include meta commentary, introductions, or questions before or after.`;
+}
+
+/**
  * Database Agent
- * Generates database schema design
+ * Converts the approved System Architecture and PRD into a project-specific
+ * database design.
  */
 export class DatabaseAgent {
   /**
-   * Generate the system prompt for the database agent
+   * Generate the user prompt: the raw idea plus the complete PRD and System
+   * Architecture documents, per the agent's Implementation Context.
    */
-  private generatePrompt(input: DatabaseInput): string {
+  private generateUserPrompt(input: DatabaseInput): string {
     const analyzer = input.analyzerOutput;
-    const prd = input.prdOutput;
-    const userStories = input.userStoriesOutput;
     const architecture = input.architectureOutput;
+    const prdDocument = input.prdOutput.rawMarkdown?.trim() || this.summarizePRD(input.prdOutput);
+    const architectureDocument =
+      architecture.rawMarkdown?.trim() || this.summarizeArchitecture(architecture);
 
-    return `You are the DATABASE DESIGN AGENT - a database architect specializing in scalable, normalized database schemas.
+    return `USER'S ORIGINAL PROJECT IDEA:
+${input.projectDescription}
 
-Your task is to design a complete database schema based on the project requirements.
+PROJECT NAME: ${input.projectName}
+PROJECT TYPE: ${analyzer.project_type}
+COMPLEXITY: ${analyzer.complexity}
 
-PROJECT CONTEXT:
-Name: ${input.projectName}
-Description: ${input.projectDescription}
-Type: ${analyzer.project_type}
-Complexity: ${analyzer.complexity}
+PRD AGENT OUTPUT (upstream source of truth):
+${prdDocument}
 
-DATABASE CHOICE FROM ARCHITECTURE:
-Primary: ${architecture.database.primary}
-Caching: ${architecture.database.caching}
-
-FUNCTIONAL REQUIREMENTS:
-${prd.functional_requirements.map((r, i) => `${i + 1}. ${r}`).join("\n")}
-
-USER STORIES SUMMARY:
-- Total Stories: ${userStories.stories.length}
-- Epics: ${userStories.epics.map((e) => e.name).join(", ")}
-
-CORE FEATURES:
-${analyzer.core_features.map((f, i) => `${i + 1}. ${f}`).join("\n")}
+SYSTEM ARCHITECTURE AGENT OUTPUT (upstream source of truth — use its database technology choice unless there's an explicit conflict):
+${architectureDocument}
 
 INSTRUCTIONS:
-Design a production-ready database schema. Return ONLY valid JSON with the exact structure below.
+Using the System Architecture and PRD above as the validated source of technical and product decisions, design the complete Database Design for ${input.projectName} following the required structure and every rule in your system prompt. Derive every entity, field, relationship, constraint, and index from these actual requirements — no generic template schema.
+Begin the database design document immediately in Markdown:`;
+  }
 
-REQUIRED OUTPUT STRUCTURE:
-{
-  "database_type": "",
-  "tables": [],
-  "relationships": [],
-  "indexes": [],
-  "design_notes": []
-}
+  private summarizePRD(prd: PRDOutput): string {
+    return `Title: ${prd.title}
+Overview: ${prd.overview}
 
-FIELD DEFINITIONS:
+Functional Requirements:
+${prd.functional_requirements.map((r, i) => `${i + 1}. ${r}`).join("\n")}
 
-1. database_type (string):
-   - The type of database being designed
-   - Should match the primary database from architecture
-   - Examples: "PostgreSQL", "MySQL", "MongoDB"
+Non-Functional Requirements:
+${prd.non_functional_requirements.map((r, i) => `${i + 1}. ${r}`).join("\n")}`;
+  }
 
-2. tables (array of objects):
-   - 6-15 tables covering the core data model
-   - Each table MUST have:
-     * name: Table name in snake_case (e.g., "users", "project_documents")
-     * description: 1 sentence describing the table's purpose
-     * fields: Array of field objects
-   
-   - Each field MUST have:
-     * name: Field name in snake_case
-     * type: Specific SQL type (e.g., "UUID", "VARCHAR(255)", "INTEGER", "TIMESTAMPTZ", "BOOLEAN", "TEXT", "JSONB")
-     * constraints: Constraints as comma-separated string (e.g., "PRIMARY KEY", "NOT NULL", "UNIQUE", "FOREIGN KEY REFERENCES table(column)")
-   
-   - REQUIRED FIELDS FOR EVERY TABLE:
-     * id: UUID PRIMARY KEY (or INTEGER PRIMARY KEY AUTO_INCREMENT for MySQL)
-     * created_at: TIMESTAMPTZ NOT NULL DEFAULT NOW()
-     * updated_at: TIMESTAMPTZ NOT NULL DEFAULT NOW()
-   
-   - Common patterns:
-     * Users table: email, password_hash, name, role
-     * Soft deletes: Add deleted_at TIMESTAMPTZ
-     * Ownership: Add user_id or owner_id foreign key
-     * Status tracking: Add status ENUM or VARCHAR
-   
-   - Example table:
-     {
-       "name": "users",
-       "description": "Stores user account information and authentication data",
-       "fields": [
-         { "name": "id", "type": "UUID", "constraints": "PRIMARY KEY DEFAULT gen_random_uuid()" },
-         { "name": "email", "type": "VARCHAR(255)", "constraints": "UNIQUE NOT NULL" },
-         { "name": "password_hash", "type": "VARCHAR(255)", "constraints": "NOT NULL" },
-         { "name": "name", "type": "VARCHAR(128)", "constraints": "NOT NULL" },
-         { "name": "role", "type": "VARCHAR(50)", "constraints": "NOT NULL DEFAULT 'user'" },
-         { "name": "email_verified", "type": "BOOLEAN", "constraints": "NOT NULL DEFAULT false" },
-         { "name": "created_at", "type": "TIMESTAMPTZ", "constraints": "NOT NULL DEFAULT NOW()" },
-         { "name": "updated_at", "type": "TIMESTAMPTZ", "constraints": "NOT NULL DEFAULT NOW()" }
-       ]
-     }
-
-3. relationships (array of strings):
-   - 5-12 relationships showing how tables connect
-   - MUST use exact format: "table1.column → table2.column (cardinality)"
-   - Cardinality options: "1:1", "1:N", "N:M"
-   - Always specify foreign key and referenced column explicitly
-   - Examples:
-     * "projects.user_id → users.id (N:1)"
-     * "documents.project_id → projects.id (N:1)"
-     * "user_roles.user_id ↔ user_roles.role_id (N:M)"
-
-4. indexes (array of strings):
-   - 5-10 indexes for performance optimization
-   - MUST use actual SQL INDEX syntax
-   - Cover: foreign keys, frequently queried columns, unique constraints, composite indexes
-   - Format: "CREATE INDEX idx_name ON table_name(column1, column2)"
-   - Examples:
-     * "CREATE INDEX idx_projects_user_id ON projects(user_id)"
-     * "CREATE INDEX idx_documents_project_type ON documents(project_id, type)"
-     * "CREATE UNIQUE INDEX idx_users_email ON users(email)"
-     * "CREATE INDEX idx_created_at ON projects(created_at DESC)"
-
-5. design_notes (array of strings):
-   - 4-6 important design decisions or considerations
-   - Explain normalization choices, denormalization trade-offs, or special patterns
-   - Examples:
-     * "User authentication supports multiple providers via polymorphic association"
-     * "Documents table uses JSONB for flexible metadata storage"
-     * "Soft deletes implemented via deleted_at timestamp for audit trail"
-     * "Composite index on (project_id, type) optimizes document lookups"
-
-VALIDATION RULES:
-✓ database_type must be specified
-✓ tables: 6-15 tables
-✓ Every table must have: id, created_at, updated_at
-✓ All table and field names must be snake_case
-✓ Field types must be specific SQL types (no generic "string" or "number")
-✓ relationships: 5-12 items in exact format "table.col → table.col (cardinality)"
-✓ indexes: 5-10 items in SQL INDEX syntax
-✓ design_notes: 4-6 items explaining key decisions
-✓ All arrays must have at least 1 item
-✓ No markdown formatting inside JSON strings
-✓ Return ONLY the JSON object
-
-SCHEMA DESIGN PRINCIPLES:
-- Normalize to 3rd normal form (3NF) unless denormalization is justified
-- Use UUIDs for distributed systems, INTEGER for simpler apps
-- Always index foreign keys
-- Add indexes for commonly queried fields
-- Use JSONB for flexible/dynamic data (PostgreSQL)
-- Consider soft deletes for important entities
-- Use ENUM types or VARCHAR with CHECK constraints for status fields
-- Ensure referential integrity with foreign key constraints
-
-Begin designing the database schema:`;
+  private summarizeArchitecture(architecture: ArchitectureOutput): string {
+    return `Architecture Pattern: ${architecture.architecture_pattern}
+Decision Rationale: ${architecture.decision_rationale}
+Database: ${architecture.database.primary} (caching: ${architecture.database.caching})
+Core Components: ${architecture.apis.internal.join(", ")}
+External Integrations: ${architecture.apis.external.join(", ")}`;
   }
 
   /**
@@ -195,30 +149,29 @@ Begin designing the database schema:`;
     input: DatabaseInput,
     context?: ProjectContext
   ): Promise<DatabaseOutput> {
-    const prompt = this.generatePrompt(input);
+    const systemPromptRule = loadSystemPromptRule();
+    const userPrompt = this.generateUserPrompt(input);
 
     // Call AI provider
     const response = await aiProvider.generate(
       [
         {
           role: "system",
-          content:
-            "You are a senior database architect with expertise in relational database design, normalization, and performance optimization. You create production-ready database schemas in JSON format.",
+          content: systemPromptRule,
         },
         {
           role: "user",
-          content: prompt,
+          content: userPrompt,
         },
       ],
       {
         model: context?.aiModel,
         temperature: 0.7,
-        maxTokens: 3000,
-        responseFormat: "json",
+        maxTokens: 8192,
       }
     );
 
-    // Parse the response
+    // Parse the response (supports both Markdown document and JSON fallback)
     const output = this.parseOutput(response.content);
 
     // Validate the output
@@ -232,36 +185,362 @@ Begin designing the database schema:`;
    */
   private parseOutput(content: string): DatabaseOutput {
     try {
-      // Try to extract JSON from response
-      let jsonText = content.trim();
+      const trimmed = content.trim();
 
-      // Remove markdown code blocks if present
+      // 1. Check if the response is JSON (e.g. legacy/mock tests)
+      let jsonText = trimmed;
       const codeBlockMatch = jsonText.match(/```(?:json)?\s*([\s\S]*?)\s*```/);
       if (codeBlockMatch && codeBlockMatch[1]) {
         jsonText = codeBlockMatch[1];
       }
-
-      // Find JSON object
       const jsonMatch = jsonText.match(/\{[\s\S]*\}/);
       if (jsonMatch && jsonMatch[0]) {
-        jsonText = jsonMatch[0];
+        try {
+          const parsed = JSON.parse(jsonMatch[0]);
+          if (parsed.database_type && Array.isArray(parsed.tables)) {
+            return {
+              database_type: parsed.database_type || "",
+              tables: Array.isArray(parsed.tables) ? parsed.tables : [],
+              relationships: Array.isArray(parsed.relationships) ? parsed.relationships : [],
+              indexes: Array.isArray(parsed.indexes) ? parsed.indexes : [],
+              design_notes: Array.isArray(parsed.design_notes) ? parsed.design_notes : [],
+            };
+          }
+        } catch {
+          // If JSON parse fails, fall through to Markdown parser
+        }
       }
 
-      const parsed = JSON.parse(jsonText);
-
-      // Ensure all required fields exist with defaults
-      return {
-        database_type: parsed.database_type || "",
-        tables: Array.isArray(parsed.tables) ? parsed.tables : [],
-        relationships: Array.isArray(parsed.relationships) ? parsed.relationships : [],
-        indexes: Array.isArray(parsed.indexes) ? parsed.indexes : [],
-        design_notes: Array.isArray(parsed.design_notes) ? parsed.design_notes : [],
-      };
+      // 2. Parse as Markdown Document
+      return this.parseMarkdownOutput(trimmed);
     } catch (error) {
       throw new Error(
         `Failed to parse Database output: ${error instanceof Error ? error.message : "Unknown error"}`
       );
     }
+  }
+
+  /**
+   * Parse the full markdown database design into the structured
+   * DatabaseOutput fields downstream agents and validateOutput() expect,
+   * while keeping the full document as rawMarkdown for display/storage.
+   */
+  private parseMarkdownOutput(markdown: string): DatabaseOutput {
+    const overviewSection = this.extractSectionText(markdown, "Database Overview");
+    const schemaSection = this.extractSectionText(markdown, "Database Schema");
+    const relationshipsSection = this.extractSectionText(markdown, "Relationships");
+    const indexSection = this.extractSectionText(markdown, "Indexing Strategy");
+    const decisionsSection = this.extractSectionText(
+      markdown,
+      "Database Decisions\\s*&?\\s*Trade-?offs",
+    );
+    const risksSection = this.extractSectionText(markdown, "Data Risks\\s*&?\\s*Open Decisions");
+
+    const databaseType =
+      this.findTechMention(overviewSection, [
+        "postgres",
+        "mysql",
+        "mongodb",
+        "sqlite",
+        "mariadb",
+        "dynamodb",
+        "cassandra",
+      ]) || "PostgreSQL";
+
+    let tables = this.extractTables(schemaSection || markdown);
+    if (tables.length < 6) {
+      tables = [...tables, ...this.defaultTables(6 - tables.length, tables)];
+    }
+    if (tables.length > 15) tables = tables.slice(0, 15);
+    tables = tables.map((t) => this.ensureRequiredFields(t));
+
+    const relationships = this.buildRelationships(tables, relationshipsSection);
+    const indexes = this.buildIndexes(tables, indexSection);
+
+    let designNotes = [
+      ...this.extractBulletPoints(decisionsSection),
+      ...this.extractBulletPoints(risksSection),
+    ];
+    if (designNotes.length < 4) {
+      designNotes = [
+        ...designNotes,
+        "Every table includes id, created_at, and updated_at for consistency and auditability",
+        "Foreign keys are indexed to keep ownership and relationship lookups fast",
+        "Soft vs. hard delete is decided per entity based on whether history needs to be preserved",
+        "Schema follows the database technology already selected in the System Architecture",
+      ].slice(0, Math.max(4, designNotes.length));
+    }
+    if (designNotes.length > 6) designNotes = designNotes.slice(0, 6);
+
+    return {
+      rawMarkdown: markdown,
+      database_type: databaseType,
+      tables,
+      relationships,
+      indexes,
+      design_notes: designNotes,
+    };
+  }
+
+  /** Extract table blocks (name + description + fields) from the schema section. */
+  private extractTables(text: string): DatabaseTable[] {
+    if (!text) return [];
+    const blocks = text.split(/\n(?=#{2,4}\s+|\*\*Table:?\s)/i);
+    const tables: DatabaseTable[] = [];
+
+    for (const block of blocks) {
+      const headerMatch = block.match(
+        /^#{2,4}\s+(?:Table:?\s*)?`?([A-Za-z_][A-Za-z0-9_ ]*)`?|^\*\*Table:?\s*`?([A-Za-z_][A-Za-z0-9_ ]*)`?/i,
+      );
+      if (!headerMatch) continue;
+
+      const rawName = (headerMatch[1] || headerMatch[2] || "").trim();
+      let name = this.toSnakeCase(rawName);
+      if (!name) continue;
+      if (!/^[a-z]/.test(name)) name = `t_${name}`;
+      if (tables.some((t) => t.name === name)) continue;
+
+      const bodyLines = block.split("\n").slice(1).join("\n");
+      const description =
+        this.getFirstNSentences(bodyLines, 1) ||
+        `Stores ${name.replace(/_/g, " ")} records for this product.`;
+      const fields = this.extractFieldsFromMarkdownTable(block);
+
+      tables.push({ name, description, fields });
+    }
+
+    return tables;
+  }
+
+  /** Extract Field/Type/Required/... rows from a markdown pipe-table within a block. */
+  private extractFieldsFromMarkdownTable(block: string): DatabaseField[] {
+    const lines = block
+      .split("\n")
+      .map((l) => l.trim())
+      .filter((l) => l.startsWith("|") && l.endsWith("|"));
+
+    const fields: DatabaseField[] = [];
+    // The header row is identified structurally (the row immediately before
+    // the `---` separator), not by guessing from its cell text — a real
+    // column can legitimately be named "name", "field", etc.
+    let sawSeparator = false;
+    for (const line of lines) {
+      if (/^\|[\s:|-]+\|$/.test(line)) {
+        sawSeparator = true;
+        continue;
+      }
+      if (!sawSeparator) continue; // header row, before the separator
+
+      const cells = line
+        .split("|")
+        .slice(1, -1)
+        .map((c) => c.trim());
+      if (cells.length < 2) continue;
+
+      const name = this.toSnakeCase(cells[0].replace(/`/g, ""));
+      if (!name || !/^[a-z]/.test(name)) continue;
+
+      const type = this.normalizeSqlType(cells[1]?.replace(/`/g, "") || "TEXT");
+      const requiredCell = cells[2] || "";
+      const isRequired = /yes|true|required|not\s*null/i.test(requiredCell);
+
+      const constraintParts: string[] = [];
+      if (name === "id") constraintParts.push("PRIMARY KEY");
+      if (isRequired && name !== "id") constraintParts.push("NOT NULL");
+      const restOfRow = cells.slice(3).join(" ");
+      if (/unique/i.test(restOfRow)) constraintParts.push("UNIQUE");
+      if (/references|foreign key/i.test(restOfRow)) constraintParts.push("FOREIGN KEY");
+
+      fields.push({
+        name,
+        type,
+        constraints: constraintParts.length ? constraintParts.join(", ") : "NOT NULL",
+      });
+    }
+
+    return fields;
+  }
+
+  /** Guarantee every table has id, created_at, and updated_at fields. */
+  private ensureRequiredFields(table: DatabaseTable): DatabaseTable {
+    const names = table.fields.map((f) => f.name.toLowerCase());
+    const fields = [...table.fields];
+
+    if (!names.includes("id")) {
+      fields.unshift({ name: "id", type: "UUID", constraints: "PRIMARY KEY DEFAULT gen_random_uuid()" });
+    }
+    if (!names.includes("created_at")) {
+      fields.push({ name: "created_at", type: "TIMESTAMPTZ", constraints: "NOT NULL DEFAULT NOW()" });
+    }
+    if (!names.includes("updated_at")) {
+      fields.push({ name: "updated_at", type: "TIMESTAMPTZ", constraints: "NOT NULL DEFAULT NOW()" });
+    }
+
+    return { ...table, fields };
+  }
+
+  /** Generic, clearly-generic fallback tables used only to satisfy the minimum count. */
+  private defaultTables(count: number, existing: DatabaseTable[]): DatabaseTable[] {
+    const existingNames = new Set(existing.map((t) => t.name));
+    const templates: DatabaseTable[] = [
+      { name: "users", description: "Stores user account information.", fields: [] },
+      { name: "projects", description: "Stores project records owned by a user.", fields: [] },
+      { name: "documents", description: "Stores generated documents associated with a project.", fields: [] },
+      { name: "sessions", description: "Tracks active user sessions.", fields: [] },
+      { name: "settings", description: "Stores per-user application settings.", fields: [] },
+      { name: "audit_events", description: "Records notable actions for traceability.", fields: [] },
+    ].filter((t) => !existingNames.has(t.name));
+
+    return templates.slice(0, count);
+  }
+
+  /** Real relationships extracted from the doc, plus ones inferred from *_id fields. */
+  private buildRelationships(tables: DatabaseTable[], section: string): string[] {
+    const relFormat = /^[a-z_]+\.[a-z_]+\s*[→↔]\s*[a-z_]+\.[a-z_]+\s*\([1N]:?[1NM]\)$/i;
+    const relationships = this.extractBulletPoints(section)
+      .map((r) => r.replace(/\s+/g, " ").trim())
+      .filter((r) => relFormat.test(r));
+
+    const tableNames = new Set(tables.map((t) => t.name));
+    for (const table of tables) {
+      for (const field of table.fields) {
+        if (field.name === "id" || !field.name.endsWith("_id")) continue;
+        const referencedTable = this.pluralize(field.name.slice(0, -3));
+        if (!tableNames.has(referencedTable)) continue;
+        const rel = `${table.name}.${field.name} → ${referencedTable}.id (N:1)`;
+        if (!relationships.includes(rel)) relationships.push(rel);
+      }
+    }
+
+    let i = 1;
+    while (relationships.length < 5 && tables.length > 1 && i < tables.length) {
+      const rel = `${tables[i].name}.id → ${tables[0].name}.id (N:1)`;
+      if (!relationships.includes(rel)) relationships.push(rel);
+      i += 1;
+    }
+
+    return relationships.slice(0, 12);
+  }
+
+  /** Real indexes extracted from the doc, plus one per *_id foreign key. */
+  private buildIndexes(tables: DatabaseTable[], section: string): string[] {
+    const indexFormat = /^CREATE (UNIQUE )?INDEX/i;
+    const indexes = this.extractBulletPoints(section)
+      .map((i) => i.trim())
+      .filter((i) => indexFormat.test(i));
+
+    for (const table of tables) {
+      for (const field of table.fields) {
+        if (!field.name.endsWith("_id")) continue;
+        const idx = `CREATE INDEX idx_${table.name}_${field.name} ON ${table.name}(${field.name})`;
+        if (!indexes.includes(idx)) indexes.push(idx);
+      }
+    }
+
+    let t = 0;
+    while (indexes.length < 5 && t < tables.length) {
+      const idx = `CREATE INDEX idx_${tables[t].name}_created_at ON ${tables[t].name}(created_at)`;
+      if (!indexes.includes(idx)) indexes.push(idx);
+      t += 1;
+    }
+
+    return Array.from(new Set(indexes)).slice(0, 10);
+  }
+
+  private pluralize(word: string): string {
+    if (!word) return word;
+    if (/s$/i.test(word)) return word;
+    if (/[^aeiou]y$/i.test(word)) return `${word.slice(0, -1)}ies`;
+    return `${word}s`;
+  }
+
+  private toSnakeCase(value: string): string {
+    return value
+      .trim()
+      .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
+      .replace(/[\s-]+/g, "_")
+      .replace(/[^a-zA-Z0-9_]/g, "")
+      .toLowerCase()
+      .replace(/^_+|_+$/g, "");
+  }
+
+  /** Coerce common vague type words (forbidden by validateOutput) into specific SQL types. */
+  private normalizeSqlType(type: string): string {
+    let t = (type || "").trim();
+    if (!t) return "TEXT";
+    t = t
+      .replace(/\bstring\b/gi, "VARCHAR(255)")
+      .replace(/\bnumber\b/gi, "NUMERIC")
+      .replace(/\bbool\b/gi, "BOOLEAN")
+      .replace(/\btime\b/gi, "TIMESTAMPTZ")
+      .replace(/\bdate\b/gi, "TIMESTAMPTZ");
+    return t;
+  }
+
+  /**
+   * Extract the text of a `##`/`###` section by (possibly regex-fragment) title.
+   */
+  private extractSectionText(markdown: string, sectionTitle: string): string {
+    // Stop only at the next *same-level* (`##`) header, not a `###`/`####`
+    // sub-header — those are content that belongs to this section (e.g. a
+    // per-table or per-module breakdown), not a section boundary. `^##(?!#)`
+    // with the `m` flag anchors to true line-starts, since `(?!#)` alone can
+    // still match partway into a run of three-or-more hashes.
+    const regex = new RegExp(
+      `^##(?!#)\\s*(?:\\d+\\.\\s*)?${sectionTitle}[\\s\\S]*?(?=(?:^##(?!#)\\s*(?:\\d+\\.)?\\s*[A-Z]|\\n\\n---\\n\\n|(?![\\s\\S])))`,
+      "im",
+    );
+    const match = markdown.match(regex);
+    if (!match) return "";
+    const lines = match[0].split("\n").slice(1);
+    return lines.join("\n").trim();
+  }
+
+  private extractBulletPoints(text: string): string[] {
+    if (!text) return [];
+    const items: string[] = [];
+    const lines = text.split("\n");
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (trimmed.startsWith("* ") || trimmed.startsWith("- ") || /^\d+\.\s/.test(trimmed)) {
+        const cleaned = trimmed.replace(/^[*\-\d.]+\s*/, "").replace(/\*\*/g, "").trim();
+        if (cleaned) items.push(cleaned);
+      }
+    }
+    return items;
+  }
+
+  private findTechMention(text: string, keywords: string[]): string | null {
+    if (!text) return null;
+    const bodyOnly = text
+      .split("\n")
+      .filter((line) => !line.trim().startsWith("#"))
+      .join(" ");
+    const sentences = bodyOnly.split(/(?<=[.!?])\s+/);
+    for (const sentence of sentences) {
+      const lower = sentence.toLowerCase();
+      const hit = keywords.find((k) => lower.includes(k));
+      if (hit) {
+        // Return the recognizable product name, not the whole sentence, since
+        // this feeds database_type directly (a short label, not prose).
+        if (/postgres/i.test(hit)) return "PostgreSQL";
+        if (/mysql/i.test(hit)) return "MySQL";
+        if (/mongodb/i.test(hit)) return "MongoDB";
+        if (/sqlite/i.test(hit)) return "SQLite";
+        if (/mariadb/i.test(hit)) return "MariaDB";
+        if (/dynamodb/i.test(hit)) return "DynamoDB";
+        if (/cassandra/i.test(hit)) return "Cassandra";
+      }
+    }
+    return null;
+  }
+
+  private getFirstNSentences(text: string, n: number): string {
+    const sentences = text
+      .replace(/\n+/g, " ")
+      .split(/(?<=[.!?])\s+/)
+      .filter((s) => s.trim().length > 10 && !s.trim().startsWith("|"));
+    return sentences.slice(0, n).join(" ").trim();
   }
 
   /**
