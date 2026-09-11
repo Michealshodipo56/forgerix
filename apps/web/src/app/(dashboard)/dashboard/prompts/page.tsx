@@ -18,10 +18,12 @@ import {
   X,
   Download,
 } from "lucide-react";
+import Link from "next/link";
 import React, { useEffect, useRef, useState } from "react";
 
 import { useToast } from "@/components/feedback/Toast";
 import { useUsage } from "@/context/UsageContext";
+import { modelsApi } from "@/lib/api/models";
 import { promptsApi } from "@/lib/api/prompts";
 import { estimateTokensFromText } from "@/lib/usageStats";
 
@@ -29,6 +31,8 @@ import styles from "./page.module.css";
 
 // Persisted store of saved (bookmarked) enhanced prompts
 const SAVED_PROMPTS_KEY = "promptforge_saved_prompts";
+const KEYS_STORAGE_KEY = "promptforge_api_keys";
+const AVAILABLE_MODELS_STORAGE_KEY = "promptforge_available_models";
 
 interface SavedPrompt {
   id: string;
@@ -63,6 +67,40 @@ function persistSavedPrompts(prompts: SavedPrompt[]) {
   }
 }
 
+/** Read the user's pasted API key from Agents page storage. */
+function loadUserApiKey(): string | null {
+  try {
+    const raw = localStorage.getItem(KEYS_STORAGE_KEY);
+    if (!raw) return null;
+    const keys = JSON.parse(raw) as Array<{ provider: string; key?: string }>;
+    if (!Array.isArray(keys)) return null;
+    const general = keys.find((k) => k.provider === "general" && (k.key?.length ?? 0) > 0);
+    const other = keys.find((k) => k.provider !== "general" && (k.key?.length ?? 0) > 0);
+    return general?.key || other?.key || null;
+  } catch {
+    return null;
+  }
+}
+
+function loadCachedModels(): string[] {
+  try {
+    const raw = localStorage.getItem(AVAILABLE_MODELS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((m): m is string => typeof m === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+function persistAvailableModels(models: string[]) {
+  try {
+    localStorage.setItem(AVAILABLE_MODELS_STORAGE_KEY, JSON.stringify(models));
+  } catch {
+    /* ignore */
+  }
+}
+
 // Example prompt batches for rotation
 const EXAMPLE_BATCHES = [
   [
@@ -82,13 +120,6 @@ const EXAMPLE_BATCHES = [
   ],
 ];
 
-const AI_MODELS = [
-  { id: "gpt-4o", label: "GPT-4o" },
-  { id: "claude-35-sonnet", label: "Claude 3.5 Sonnet" },
-  { id: "gemini-15-pro", label: "Gemini 1.5 Pro" },
-  { id: "llama-31-70b", label: "Llama 3.1 70B" },
-];
-
 const DEFAULT_CHECKLIST = [
   "Clarifying intent",
   "Adding context",
@@ -103,7 +134,9 @@ export default function PromptsPage() {
 
   const [promptInput, setPromptInput] = useState("");
   const [currentBatchIdx, setCurrentBatchIdx] = useState(0);
-  const [selectedModel, setSelectedModel] = useState("GPT-4o");
+  const [availableModels, setAvailableModels] = useState<string[]>([]);
+  const [selectedModel, setSelectedModel] = useState("");
+  const [modelsLoading, setModelsLoading] = useState(true);
   const [modelDropdownOpen, setModelDropdownOpen] = useState(false);
   const [enhancementLevel, setEnhancementLevel] = useState<"Standard" | "Detailed" | "Advanced">("Standard");
   const [creativity, setCreativity] = useState(40);
@@ -132,6 +165,57 @@ export default function PromptsPage() {
     return () => document.removeEventListener("mousedown", onDocClick);
   }, []);
 
+  // Load models from the user's pasted API key (same source as Agents page)
+  useEffect(() => {
+    let cancelled = false;
+
+    const hydrateModels = async () => {
+      setModelsLoading(true);
+
+      const cached = loadCachedModels();
+      if (cached.length > 0 && !cancelled) {
+        setAvailableModels(cached);
+        setSelectedModel((prev) => (prev && cached.includes(prev) ? prev : cached[0]));
+      }
+
+      const apiKey = loadUserApiKey();
+      if (!apiKey) {
+        if (!cancelled) {
+          setAvailableModels([]);
+          setSelectedModel("");
+          persistAvailableModels([]);
+          setModelsLoading(false);
+        }
+        return;
+      }
+
+      try {
+        const result = await modelsApi.detect(apiKey);
+        const models = (result.models ?? [])
+          .map((m) => m.name || m.id)
+          .filter((name): name is string => Boolean(name));
+
+        if (cancelled) return;
+
+        setAvailableModels(models);
+        persistAvailableModels(models);
+        setSelectedModel((prev) => (prev && models.includes(prev) ? prev : models[0] || ""));
+      } catch {
+        if (!cancelled && cached.length === 0) {
+          setAvailableModels([]);
+          setSelectedModel("");
+        }
+      } finally {
+        if (!cancelled) setModelsLoading(false);
+      }
+    };
+
+    void hydrateModels();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   // Cycle inspiration examples
   const handleRefreshExamples = () => {
     setCurrentBatchIdx((prev) => (prev + 1) % EXAMPLE_BATCHES.length);
@@ -145,6 +229,11 @@ export default function PromptsPage() {
   // Enhance prompt function — calls the Prompt Enhancer agent on the API.
   const handleEnhancePrompt = async () => {
     if (!promptInput.trim() || isEnhancing) return;
+
+    if (!selectedModel) {
+      showToast("Add an API key on Agents / API to load available models.", "error");
+      return;
+    }
 
     const rawText = promptInput.trim();
 
@@ -511,29 +600,46 @@ export default function PromptsPage() {
             <button
               type="button"
               className={styles.modelSelectBtn}
-              onClick={() => setModelDropdownOpen(!modelDropdownOpen)}
+              onClick={() => {
+                if (modelsLoading || availableModels.length === 0) return;
+                setModelDropdownOpen(!modelDropdownOpen);
+              }}
+              disabled={modelsLoading || availableModels.length === 0}
+              aria-haspopup="listbox"
+              aria-expanded={modelDropdownOpen}
             >
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                 <Wand2 size={14} color="#5b42f3" />
-                <span>{selectedModel}</span>
+                <span>
+                  {modelsLoading
+                    ? "Loading models…"
+                    : selectedModel || "No models available"}
+                </span>
               </div>
               <ChevronDown size={14} color="#64748b" />
             </button>
 
-            {modelDropdownOpen && (
-              <div className={styles.dropdownMenu}>
-                {AI_MODELS.map((m) => (
+            {!modelsLoading && availableModels.length === 0 && (
+              <p className={styles.modelHint}>
+                Paste an API key on{" "}
+                <Link href="/dashboard/agents">Agents / API</Link> to load your models.
+              </p>
+            )}
+
+            {modelDropdownOpen && availableModels.length > 0 && (
+              <div className={styles.dropdownMenu} role="listbox">
+                {availableModels.map((model) => (
                   <button
-                    key={m.id}
+                    key={model}
                     type="button"
-                    className={`${styles.dropdownOption} ${selectedModel === m.label ? styles.dropdownOptionActive : ""}`}
+                    className={`${styles.dropdownOption} ${selectedModel === model ? styles.dropdownOptionActive : ""}`}
                     onClick={() => {
-                      setSelectedModel(m.label);
+                      setSelectedModel(model);
                       setModelDropdownOpen(false);
                     }}
                   >
-                    <span>{m.label}</span>
-                    {selectedModel === m.label && <Check size={13} />}
+                    <span>{model}</span>
+                    {selectedModel === model && <Check size={13} />}
                   </button>
                 ))}
               </div>
@@ -584,7 +690,7 @@ export default function PromptsPage() {
             type="button"
             className={styles.enhancePrimaryBtn}
             onClick={handleEnhancePrompt}
-            disabled={!promptInput.trim() || isEnhancing}
+            disabled={!promptInput.trim() || isEnhancing || !selectedModel}
           >
             {isEnhancing ? (
               <>
