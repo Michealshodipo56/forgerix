@@ -29,6 +29,8 @@ export interface Project {
   memory?: ProjectMemory;
   scaleTarget?: string;
   documentsCount: number;
+  /** Number of times generation has run for this project. */
+  generationCount?: number;
   lastGeneratedAt?: string;
 }
 

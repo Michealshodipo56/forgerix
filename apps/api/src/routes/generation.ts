@@ -1,88 +1,70 @@
+import { eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyRequest, FastifyReply } from "fastify";
-import { z } from "zod";
 
+import { db } from "../db";
+import { projects } from "../db/schema";
+import { verifyNeonAuthToken } from "../lib/auth/neon-auth";
 import { agentExecutionTracker } from "../services/pipeline/agent-execution-tracker";
 import { agentScheduler } from "../services/pipeline/agent-scheduler";
 import { orchestrator } from "../services/pipeline/orchestrator";
-import type { StartGenerationInput } from "../services/pipeline/orchestrator";
 import { queueManager } from "../services/pipeline/queue-manager";
 
-const startGenerationSchema = z.object({
-  projectId: z.string().uuid(),
-  projectName: z.string().min(1),
-  projectDescription: z.string().min(10),
-  techPreferences: z.record(z.any()).optional(),
-  memory: z
-    .object({
-      schema: z.literal(1).optional(),
-      facts: z
-        .array(
-          z.object({
-            id: z.string().optional(),
-            content: z.string(),
-            tags: z.array(z.string()).optional(),
-            createdAt: z.number().optional(),
-          }),
-        )
-        .optional(),
-      constraints: z.array(z.string()).optional(),
-      stack: z.array(z.string()).optional(),
-      preferences: z.record(z.string()).optional(),
-    })
-    .optional(),
-  scaleTarget: z.enum(["small", "medium", "large", "enterprise"]).optional(),
-  aiProvider: z.string(),
-  aiModel: z.string().optional(),
-  generationOptions: z.record(z.any()).optional(),
-});
+/**
+ * Verifies the requesting user owns the project a generation job belongs to.
+ * Throws (caller should reply 404/403 accordingly) rather than returning a
+ * boolean, so every route handles it the same way.
+ */
+async function assertJobOwnership(jobId: string, userId: string): Promise<void> {
+  const job = await queueManager.getJob(jobId);
+  if (!job) {
+    throw new JobNotFoundError();
+  }
+  const [project] = await db
+    .select({ userId: projects.userId })
+    .from(projects)
+    .where(eq(projects.id, job.projectId))
+    .limit(1);
+  if (!project || project.userId !== userId) {
+    throw new JobForbiddenError();
+  }
+}
+
+class JobNotFoundError extends Error {}
+class JobForbiddenError extends Error {}
+class AuthError extends Error {}
+
+async function requireAuth(request: FastifyRequest): Promise<{ sub: string }> {
+  try {
+    await request.jwtVerify();
+  } catch {
+    throw new AuthError();
+  }
+  return request.user as { sub: string };
+}
+
+function sendJobError(reply: FastifyReply, error: unknown): FastifyReply {
+  if (error instanceof AuthError) {
+    return reply.code(401).send({ success: false, error: "Unauthorized" });
+  }
+  if (error instanceof JobNotFoundError) {
+    return reply.code(404).send({ success: false, error: "Job not found" });
+  }
+  if (error instanceof JobForbiddenError) {
+    return reply.code(403).send({ success: false, error: "Forbidden" });
+  }
+  return reply.code(500).send({
+    success: false,
+    error: error instanceof Error ? error.message : "Internal server error",
+  });
+}
 
 export default async function generationRoutes(server: FastifyInstance) {
-  /**
-   * Start a new generation pipeline
-   * POST /api/v1/generation/start
-   */
-  await server.post("/generation/start", async (request: FastifyRequest, reply: FastifyReply) => {
-    try {
-      // TODO: Add authentication
-      // const userId = request.user.id;
-
-      const body = startGenerationSchema.parse(request.body);
-
-      const input: StartGenerationInput = {
-        projectId: body.projectId,
-        projectName: body.projectName,
-        projectDescription: body.projectDescription,
-        techPreferences: body.techPreferences,
-        memory: body.memory as StartGenerationInput["memory"],
-        scaleTarget: body.scaleTarget,
-        aiProvider: body.aiProvider,
-        aiModel: body.aiModel,
-        generationOptions: body.generationOptions,
-        userId: "temp-user-id", // TODO: Get from auth
-      };
-
-      const jobId = await orchestrator.startGeneration(input);
-
-      return reply.code(201).send({
-        success: true,
-        data: { jobId },
-      });
-    } catch (error) {
-      if (error instanceof z.ZodError) {
-        return reply.code(400).send({
-          success: false,
-          error: "Validation error",
-          details: error.errors,
-        });
-      }
-
-      server.log.error(error);
-      return reply.code(500).send({
-        success: false,
-        error: error instanceof Error ? error.message : "Internal server error",
-      });
-    }
-  });
+  // All routes here operate on a generation job and require the caller to
+  // own the job's parent project. Auth is applied per-route (not via a
+  // shared preValidation hook) because the SSE progress route can't carry
+  // an Authorization header — EventSource has no custom-header support —
+  // so it verifies a token passed as a query param instead of the header
+  // every other route uses.
 
   /**
    * Get generation job status
@@ -90,82 +72,71 @@ export default async function generationRoutes(server: FastifyInstance) {
    */
   await server.get("/generation/:jobId/status", async (request: FastifyRequest, reply: FastifyReply) => {
     try {
+      const user = await requireAuth(request);
       const { jobId } = request.params as { jobId: string };
+      await assertJobOwnership(jobId, user.sub);
 
       const status = await orchestrator.getJobStatus(jobId);
-      
       if (!status) {
-        return reply.code(404).send({
-          success: false,
-          error: "Job not found",
-        });
+        return reply.code(404).send({ success: false, error: "Job not found" });
       }
 
-      return reply.send({
-        success: true,
-        data: status,
-      });
+      return reply.send({ success: true, data: status });
     } catch (error) {
-      server.log.error(error);
-      return reply.code(500).send({
-        success: false,
-        error: error instanceof Error ? error.message : "Internal server error",
-      });
+      if (!(error instanceof AuthError || error instanceof JobNotFoundError || error instanceof JobForbiddenError)) {
+        server.log.error(error);
+      }
+      return sendJobError(reply, error);
     }
   });
 
   /**
    * Stream generation progress via Server-Sent Events (SSE)
-   * GET /api/v1/generation/:jobId/progress
+   * GET /api/v1/generation/:jobId/progress?token=<bearer access token>
    */
   await server.get("/generation/:jobId/progress", async (request: FastifyRequest, reply: FastifyReply) => {
     try {
       const { jobId } = request.params as { jobId: string };
+      const { token } = request.query as { token?: string };
 
-      // Check if job exists
+      if (!token) {
+        return reply.code(401).send({ success: false, error: "Missing token" });
+      }
+      const user = await verifyNeonAuthToken(token);
+      await assertJobOwnership(jobId, user.sub);
+
       const job = await queueManager.getJob(jobId);
       if (!job) {
-        return reply.code(404).send({
-          success: false,
-          error: "Job not found",
-        });
+        return reply.code(404).send({ success: false, error: "Job not found" });
       }
 
-      // Set SSE headers
       reply.raw.writeHead(200, {
         "Content-Type": "text/event-stream",
         "Cache-Control": "no-cache",
         "Connection": "keep-alive",
-        "Access-Control-Allow-Origin": "*",
       });
 
-      // Send initial status
       const initialStatus = await orchestrator.getJobStatus(jobId);
       if (initialStatus) {
         reply.raw.write(`data: ${JSON.stringify(initialStatus)}\n\n`);
       }
 
-      // Subscribe to progress updates
       const unsubscribe = orchestrator.subscribeToProgress(jobId, (update) => {
         reply.raw.write(`data: ${JSON.stringify(update)}\n\n`);
-
-        // Close connection if job is complete or failed
         if (update.status === "completed" || update.status === "failed" || update.status === "cancelled") {
           reply.raw.end();
         }
       });
 
-      // Handle client disconnect
       request.raw.on("close", () => {
         unsubscribe();
       });
-
     } catch (error) {
+      if (error instanceof JobForbiddenError) {
+        return reply.code(403).send({ success: false, error: "Forbidden" });
+      }
       server.log.error(error);
-      return reply.code(500).send({
-        success: false,
-        error: error instanceof Error ? error.message : "Internal server error",
-      });
+      return reply.code(401).send({ success: false, error: "Unauthorized" });
     }
   });
 
@@ -175,20 +146,18 @@ export default async function generationRoutes(server: FastifyInstance) {
    */
   await server.post("/generation/:jobId/cancel", async (request: FastifyRequest, reply: FastifyReply) => {
     try {
+      const user = await requireAuth(request);
       const { jobId } = request.params as { jobId: string };
+      await assertJobOwnership(jobId, user.sub);
 
       await orchestrator.cancelJob(jobId);
 
-      return reply.send({
-        success: true,
-        message: "Job cancelled successfully",
-      });
+      return reply.send({ success: true, message: "Job cancelled successfully" });
     } catch (error) {
-      server.log.error(error);
-      return reply.code(500).send({
-        success: false,
-        error: error instanceof Error ? error.message : "Internal server error",
-      });
+      if (!(error instanceof AuthError || error instanceof JobNotFoundError || error instanceof JobForbiddenError)) {
+        server.log.error(error);
+      }
+      return sendJobError(reply, error);
     }
   });
 
@@ -198,7 +167,9 @@ export default async function generationRoutes(server: FastifyInstance) {
    */
   await server.get("/generation/:jobId/logs", async (request: FastifyRequest, reply: FastifyReply) => {
     try {
+      const user = await requireAuth(request);
       const { jobId } = request.params as { jobId: string };
+      await assertJobOwnership(jobId, user.sub);
 
       const executions = await agentExecutionTracker.getExecutionsForJob(jobId);
       const statistics = await agentExecutionTracker.getJobStatistics(jobId);
@@ -221,19 +192,12 @@ export default async function generationRoutes(server: FastifyInstance) {
           : null,
       }));
 
-      return reply.send({
-        success: true,
-        data: {
-          logs,
-          statistics,
-        },
-      });
+      return reply.send({ success: true, data: { logs, statistics } });
     } catch (error) {
-      server.log.error(error);
-      return reply.code(500).send({
-        success: false,
-        error: error instanceof Error ? error.message : "Internal server error",
-      });
+      if (!(error instanceof AuthError || error instanceof JobNotFoundError || error instanceof JobForbiddenError)) {
+        server.log.error(error);
+      }
+      return sendJobError(reply, error);
     }
   });
 
@@ -243,14 +207,13 @@ export default async function generationRoutes(server: FastifyInstance) {
    */
   await server.get("/generation/:jobId/agents", async (request: FastifyRequest, reply: FastifyReply) => {
     try {
+      const user = await requireAuth(request);
       const { jobId } = request.params as { jobId: string };
+      await assertJobOwnership(jobId, user.sub);
 
       const job = await queueManager.getJob(jobId);
       if (!job) {
-        return reply.code(404).send({
-          success: false,
-          error: "Job not found",
-        });
+        return reply.code(404).send({ success: false, error: "Job not found" });
       }
 
       const completedAgents = (job.completedAgents as string[]) || [];
@@ -259,7 +222,7 @@ export default async function generationRoutes(server: FastifyInstance) {
 
       const agentsStatus = allAgents.map((agent) => {
         let status: "waiting" | "completed" | "failed" | "running" = "waiting";
-        
+
         if (completedAgents.includes(agent)) {
           status = "completed";
         } else if (failedAgents.includes(agent)) {
@@ -284,11 +247,10 @@ export default async function generationRoutes(server: FastifyInstance) {
         },
       });
     } catch (error) {
-      server.log.error(error);
-      return reply.code(500).send({
-        success: false,
-        error: error instanceof Error ? error.message : "Internal server error",
-      });
+      if (!(error instanceof AuthError || error instanceof JobNotFoundError || error instanceof JobForbiddenError)) {
+        server.log.error(error);
+      }
+      return sendJobError(reply, error);
     }
   });
 }

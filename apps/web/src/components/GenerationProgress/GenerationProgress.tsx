@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { getApiOrigin } from "@/lib/api/base-url";
+import { getBearerToken } from "@/lib/api/client";
 
 import styles from "./GenerationProgress.module.css";
 
@@ -102,58 +103,70 @@ export default function GenerationProgress({
     }));
     setAgents(initialAgents);
 
-    // Connect to SSE endpoint
-    const apiUrl = getApiOrigin();
-    const eventSource = new EventSource(`${apiUrl}/api/v1/generation/${jobId}/progress`);
+    let eventSource: EventSource | null = null;
+    let cancelled = false;
 
-    eventSource.onopen = () => {
-      setIsConnected(true);
-    };
+    void (async () => {
+      // EventSource can't send custom headers, so the access token travels
+      // as a query param here and is verified server-side against it.
+      const token = await getBearerToken();
+      if (cancelled || !token) return;
 
-    eventSource.onmessage = (event) => {
-      try {
-        const update = JSON.parse(event.data) as ProgressUpdate;
-        setProgress(update);
-        onProgress?.(update);
+      const apiUrl = getApiOrigin();
+      eventSource = new EventSource(
+        `${apiUrl}/api/v1/generation/${jobId}/progress?token=${encodeURIComponent(token)}`,
+      );
 
-        // Update agent statuses
-        const updatedAgents = initialAgents.map((agent) => {
-          if (update.completedAgents.includes(agent.type)) {
-            return { ...agent, status: "completed" as const };
+      eventSource.onopen = () => {
+        setIsConnected(true);
+      };
+
+      eventSource.onmessage = (event) => {
+        try {
+          const update = JSON.parse(event.data) as ProgressUpdate;
+          setProgress(update);
+          onProgress?.(update);
+
+          // Update agent statuses
+          const updatedAgents = initialAgents.map((agent) => {
+            if (update.completedAgents.includes(agent.type)) {
+              return { ...agent, status: "completed" as const };
+            }
+            if (update.failedAgents.includes(agent.type)) {
+              return { ...agent, status: "failed" as const };
+            }
+            if (update.currentAgent === agent.type) {
+              return { ...agent, status: "running" as const };
+            }
+            return agent;
+          });
+          setAgents(updatedAgents);
+
+          // Handle completion
+          if (update.status === "completed" && onComplete) {
+            onComplete();
           }
-          if (update.failedAgents.includes(agent.type)) {
-            return { ...agent, status: "failed" as const };
-          }
-          if (update.currentAgent === agent.type) {
-            return { ...agent, status: "running" as const };
-          }
-          return agent;
-        });
-        setAgents(updatedAgents);
 
-        // Handle completion
-        if (update.status === "completed" && onComplete) {
-          onComplete();
+          // Handle error
+          if (update.status === "failed" && update.error && onError) {
+            onError(update.error);
+          }
+        } catch (error) {
+          console.error("Error parsing SSE message:", error);
         }
+      };
 
-        // Handle error
-        if (update.status === "failed" && update.error && onError) {
-          onError(update.error);
-        }
-      } catch (error) {
-        console.error("Error parsing SSE message:", error);
-      }
-    };
-
-    eventSource.onerror = (error) => {
-      console.error("SSE error:", error);
-      setIsConnected(false);
-      eventSource.close();
-    };
+      eventSource.onerror = (error) => {
+        console.error("SSE error:", error);
+        setIsConnected(false);
+        eventSource?.close();
+      };
+    })();
 
     // Cleanup
     return () => {
-      eventSource.close();
+      cancelled = true;
+      eventSource?.close();
       setIsConnected(false);
     };
   }, [jobId, onComplete, onError, onProgress]);

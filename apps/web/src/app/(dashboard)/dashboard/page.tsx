@@ -33,8 +33,20 @@ import React, { useState, useMemo } from "react";
 
 import { useToast } from "@/components/feedback/Toast";
 import { useProjects } from "@/context/ProjectsContext";
+import type { Project } from "@/lib/projects";
 
 import styles from "./page.module.css";
+
+function getTechTags(project: Project): string[] {
+  const stack = (project.techPreferences?.stackSummary ?? {}) as Record<string, unknown>;
+  return Object.values(stack).filter((v): v is string => typeof v === "string" && v.length > 0);
+}
+
+function getDisplayProgress(project: Project): number {
+  if (project.status === "completed") return 100;
+  if (project.status === "generating") return project.progress || 50;
+  return 0;
+}
 
 // ── Status Config ────────────────────────────────────────────────────────────
 type ProjectStatus = "draft" | "generating" | "completed" | "failed";
@@ -379,8 +391,8 @@ export default function DashboardPage() {
       href: "/dashboard/prompts",
     },
     {
-      title: "IMPORT DOC / PRD",
-      desc: "Upload an existing document and enhance it with AI insights.",
+      title: "REFINE A PROMPT",
+      desc: "Paste an existing brief or prompt and structure it with AI.",
       icon: FileText,
       href: "/dashboard/prompts",
     },

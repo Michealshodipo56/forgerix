@@ -35,11 +35,11 @@ const INITIAL_NOTIFICATIONS: NotificationItem[] = [
   },
   {
     id: "welcome-2",
-    title: "AI Engine Connected",
-    sub: "GPT-4o and Claude 3.5 Sonnet available for synthesis",
+    title: "Connect your AI provider",
+    sub: "Add your own API key to power generation, prompts, and domain brainstorming",
     timestamp: "5m ago",
     read: false,
-    link: "/dashboard/ai-config",
+    link: "/dashboard/agents",
     type: "system",
   },
 ];

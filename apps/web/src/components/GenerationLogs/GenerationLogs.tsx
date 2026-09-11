@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback } from "react";
 
 import { getApiOrigin } from "@/lib/api/base-url";
+import { getBearerToken } from "@/lib/api/client";
 
 import styles from "./GenerationLogs.module.css";
 
@@ -50,8 +51,11 @@ export default function GenerationLogs({
   const fetchLogs = useCallback(async () => {
     try {
       const apiUrl = getApiOrigin();
-      const response = await fetch(`${apiUrl}/api/v1/generation/${jobId}/logs`);
-      
+      const token = await getBearerToken();
+      const response = await fetch(`${apiUrl}/api/v1/generation/${jobId}/logs`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+
       if (!response.ok) {
         throw new Error("Failed to fetch logs");
       }

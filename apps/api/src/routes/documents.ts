@@ -1,8 +1,35 @@
+import { eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyRequest, FastifyReply } from "fastify";
 
+import { db } from "../db";
+import { projects } from "../db/schema";
 import { documentStore } from "../services/documents";
 
+class ForbiddenError extends Error {}
+
+async function assertProjectOwnership(projectId: string, userId: string): Promise<void> {
+  const [project] = await db
+    .select({ userId: projects.userId })
+    .from(projects)
+    .where(eq(projects.id, projectId))
+    .limit(1);
+  if (!project || project.userId !== userId) {
+    throw new ForbiddenError();
+  }
+}
+
 export default async function documentRoutes(server: FastifyInstance) {
+  // Every route here reads or writes generated document content that
+  // belongs to a specific project — require the caller to be signed in and
+  // to own that project before touching it.
+  server.addHook("preValidation", async (request, reply) => {
+    try {
+      await request.jwtVerify();
+    } catch (_err) {
+      void reply.status(401).send({ error: "Unauthorized" });
+    }
+  });
+
   /**
    * Get all documents for a project
    * GET /api/v1/projects/:projectId/documents
@@ -11,7 +38,9 @@ export default async function documentRoutes(server: FastifyInstance) {
     "/projects/:projectId/documents",
     async (request: FastifyRequest, reply: FastifyReply) => {
       try {
+        const user = request.user as { sub: string };
         const { projectId } = request.params as { projectId: string };
+        await assertProjectOwnership(projectId, user.sub);
 
         const docs = await documentStore.getDocumentsForProject(projectId);
 
@@ -20,6 +49,9 @@ export default async function documentRoutes(server: FastifyInstance) {
           data: docs,
         });
       } catch (error) {
+        if (error instanceof ForbiddenError) {
+          return reply.code(403).send({ success: false, error: "Forbidden" });
+        }
         server.log.error(error);
         return reply.code(500).send({
           success: false,
@@ -37,6 +69,7 @@ export default async function documentRoutes(server: FastifyInstance) {
     "/documents/:documentId",
     async (request: FastifyRequest, reply: FastifyReply) => {
       try {
+        const user = request.user as { sub: string };
         const { documentId } = request.params as { documentId: string };
 
         const document = await documentStore.getDocument(documentId);
@@ -48,11 +81,16 @@ export default async function documentRoutes(server: FastifyInstance) {
           });
         }
 
+        await assertProjectOwnership(document.projectId, user.sub);
+
         return reply.send({
           success: true,
           data: document,
         });
       } catch (error) {
+        if (error instanceof ForbiddenError) {
+          return reply.code(403).send({ success: false, error: "Forbidden" });
+        }
         server.log.error(error);
         return reply.code(500).send({
           success: false,
@@ -70,10 +108,12 @@ export default async function documentRoutes(server: FastifyInstance) {
     "/projects/:projectId/documents/:documentType/latest",
     async (request: FastifyRequest, reply: FastifyReply) => {
       try {
+        const user = request.user as { sub: string };
         const { projectId, documentType } = request.params as {
           projectId: string;
           documentType: string;
         };
+        await assertProjectOwnership(projectId, user.sub);
 
         const document = await documentStore.getLatestDocument(projectId, documentType);
 
@@ -89,6 +129,9 @@ export default async function documentRoutes(server: FastifyInstance) {
           data: document,
         });
       } catch (error) {
+        if (error instanceof ForbiddenError) {
+          return reply.code(403).send({ success: false, error: "Forbidden" });
+        }
         server.log.error(error);
         return reply.code(500).send({
           success: false,
@@ -106,6 +149,7 @@ export default async function documentRoutes(server: FastifyInstance) {
     "/documents/:documentId",
     async (request: FastifyRequest, reply: FastifyReply) => {
       try {
+        const user = request.user as { sub: string };
         const { documentId } = request.params as { documentId: string };
         const { content, title } = request.body as { content?: string; title?: string };
 
@@ -125,6 +169,8 @@ export default async function documentRoutes(server: FastifyInstance) {
           });
         }
 
+        await assertProjectOwnership(existing.projectId, user.sub);
+
         const updated = await documentStore.updateDocument(
           documentId,
           content ?? existing.content,
@@ -136,6 +182,9 @@ export default async function documentRoutes(server: FastifyInstance) {
           data: updated,
         });
       } catch (error) {
+        if (error instanceof ForbiddenError) {
+          return reply.code(403).send({ success: false, error: "Forbidden" });
+        }
         server.log.error(error);
         return reply.code(500).send({
           success: false,
@@ -153,10 +202,12 @@ export default async function documentRoutes(server: FastifyInstance) {
     "/projects/:projectId/documents/:documentType/history",
     async (request: FastifyRequest, reply: FastifyReply) => {
       try {
+        const user = request.user as { sub: string };
         const { projectId, documentType } = request.params as {
           projectId: string;
           documentType: string;
         };
+        await assertProjectOwnership(projectId, user.sub);
 
         const history = await documentStore.getVersionHistory(projectId, documentType);
 
@@ -165,6 +216,9 @@ export default async function documentRoutes(server: FastifyInstance) {
           data: history,
         });
       } catch (error) {
+        if (error instanceof ForbiddenError) {
+          return reply.code(403).send({ success: false, error: "Forbidden" });
+        }
         server.log.error(error);
         return reply.code(500).send({
           success: false,
@@ -182,12 +236,15 @@ export default async function documentRoutes(server: FastifyInstance) {
     "/documents/:documentId/restore",
     async (request: FastifyRequest, reply: FastifyReply) => {
       try {
+        const user = request.user as { sub: string };
         const { documentId } = request.params as { documentId: string };
 
         const existing = await documentStore.getDocument(documentId);
         if (!existing) {
           return reply.code(404).send({ success: false, error: "Document not found" });
         }
+
+        await assertProjectOwnership(existing.projectId, user.sub);
 
         const restored = await documentStore.restoreVersion(
           documentId,
@@ -197,6 +254,9 @@ export default async function documentRoutes(server: FastifyInstance) {
 
         return reply.send({ success: true, data: restored });
       } catch (error) {
+        if (error instanceof ForbiddenError) {
+          return reply.code(403).send({ success: false, error: "Forbidden" });
+        }
         server.log.error(error);
         return reply.code(500).send({
           success: false,
