@@ -190,7 +190,7 @@ export default function DomainsPage() {
   const tldRef = useRef<HTMLDivElement>(null);
 
   // ── AI Brainstorm wizard state ──
-  const [wizardStep, setWizardStep] = useState<"style" | "randomness" | "brand">("style");
+  const [wizardStep, setWizardStep] = useState<"style" | "randomness" | "brand">("brand");
   const [selectedStyle, setSelectedStyle] = useState<NameStyle>("Auto");
   const [selectedRandomness, setSelectedRandomness] = useState<Randomness>("Medium");
   const [brainstormIdea, setBrainstormIdea] = useState("");
@@ -317,7 +317,7 @@ export default function DomainsPage() {
   };
 
   const resetWizard = () => {
-    setWizardStep("style");
+    setWizardStep("brand");
     setHasBrainstormed(false);
     setBrainstormResults([]);
     setBrainstormAvailability({});
@@ -327,8 +327,8 @@ export default function DomainsPage() {
   const wizardCanAdvance = wizardStep !== "brand" || brainstormIdea.trim().length >= 5;
 
   const handleWizardNext = () => {
-    if (wizardStep === "style") setWizardStep("randomness");
-    else if (wizardStep === "randomness") setWizardStep("brand");
+    if (wizardStep === "brand") setWizardStep("style");
+    else if (wizardStep === "style") setWizardStep("randomness");
     else void handleBrainstormGenerate();
   };
 
@@ -829,6 +829,13 @@ function BrainstormSection({
         <div className={styles.wizardTabs}>
           <button
             type="button"
+            className={`${styles.wizardTab} ${wizardStep === "brand" ? styles.wizardTabActive : ""}`}
+            onClick={() => setWizardStep("brand")}
+          >
+            Brand Info
+          </button>
+          <button
+            type="button"
             className={`${styles.wizardTab} ${wizardStep === "style" ? styles.wizardTabActive : ""}`}
             onClick={() => setWizardStep("style")}
           >
@@ -840,13 +847,6 @@ function BrainstormSection({
             onClick={() => setWizardStep("randomness")}
           >
             Randomness
-          </button>
-          <button
-            type="button"
-            className={`${styles.wizardTab} ${wizardStep === "brand" ? styles.wizardTabActive : ""}`}
-            onClick={() => setWizardStep("brand")}
-          >
-            Brand Info
           </button>
         </div>
 
@@ -891,6 +891,27 @@ function BrainstormSection({
 
       {/* Step content */}
       <AnimatePresence mode="wait">
+        {wizardStep === "brand" && (
+          <motion.div
+            key="brand"
+            initial={{ opacity: 0, x: 8 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -8 }}
+            transition={{ duration: 0.18 }}
+          >
+            <h2 className={styles.wizardHeading}>Describe your brand</h2>
+            <textarea
+              className={styles.brandTextarea}
+              value={brainstormIdea}
+              onChange={(e) => setBrainstormIdea(e.target.value)}
+              placeholder="Describe your project idea (e.g. AI writing assistant for marketers that turns bullet points into full drafts)..."
+              rows={4}
+              maxLength={800}
+            />
+            <div className={styles.brandCharCount}>{brainstormIdea.length} / 800</div>
+          </motion.div>
+        )}
+
         {wizardStep === "style" && (
           <motion.div
             key="style"
@@ -949,27 +970,6 @@ function BrainstormSection({
             </div>
           </motion.div>
         )}
-
-        {wizardStep === "brand" && (
-          <motion.div
-            key="brand"
-            initial={{ opacity: 0, x: 8 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -8 }}
-            transition={{ duration: 0.18 }}
-          >
-            <h2 className={styles.wizardHeading}>Describe your brand</h2>
-            <textarea
-              className={styles.brandTextarea}
-              value={brainstormIdea}
-              onChange={(e) => setBrainstormIdea(e.target.value)}
-              placeholder="Describe your project idea (e.g. AI writing assistant for marketers that turns bullet points into full drafts)..."
-              rows={4}
-              maxLength={800}
-            />
-            <div className={styles.brandCharCount}>{brainstormIdea.length} / 800</div>
-          </motion.div>
-        )}
       </AnimatePresence>
 
       {brainstormError && <p className={styles.wizardError}>{brainstormError}</p>}
@@ -986,7 +986,7 @@ function BrainstormSection({
               <Loader2 size={15} className={styles.spin} />
               <span>Generating...</span>
             </>
-          ) : wizardStep === "brand" ? (
+          ) : wizardStep === "randomness" ? (
             <>
               <Sparkles size={15} />
               <span>Generate Names</span>

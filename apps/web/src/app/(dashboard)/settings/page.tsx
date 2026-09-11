@@ -12,11 +12,13 @@ import {
   Bell,
   Monitor,
 } from "lucide-react";
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useEffect } from "react";
 
 import { PromptModal } from "@/components/feedback/PromptModal";
 import { useToast } from "@/components/feedback/Toast";
 import { ChangePasswordModal } from "@/components/settings/ChangePasswordModal";
+import { type AvailableModel, modelsApi } from "@/lib/api/models";
+import { settingsApi } from "@/lib/api/settings";
 import { useAuth } from "@/lib/auth";
 import { authClient } from "@/lib/auth/client";
 
@@ -56,7 +58,10 @@ export default function SettingsPage() {
   });
 
   const [twoFactorEnabled, setTwoFactorEnabled] = useState(true);
-  const [defaultAiModel, setDefaultAiModel] = useState("GPT-4o");
+  const [defaultAiModel, setDefaultAiModel] = useState("");
+  const [availableModels, setAvailableModels] = useState<AvailableModel[]>([]);
+  const [modelsProvider, setModelsProvider] = useState<string>("none");
+  const [modelsLoading, setModelsLoading] = useState(true);
   const [exportFormat, setExportFormat] = useState("Markdown (.md)");
 
   const [notifications, setNotifications] = useState({
@@ -93,6 +98,51 @@ export default function SettingsPage() {
   const [changePasswordOpen, setChangePasswordOpen] = useState(false);
   const [inviteModalOpen, setInviteModalOpen] = useState(false);
   const [deleteAccountOpen, setDeleteAccountOpen] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    void (async () => {
+      try {
+        const [modelsResult, settingsResult] = await Promise.all([
+          modelsApi.getGeneral(),
+          settingsApi.getUserSettings(),
+        ]);
+        if (cancelled) return;
+
+        setAvailableModels(modelsResult.models);
+        setModelsProvider(modelsResult.provider);
+
+        const savedModel = settingsResult.data.preferences?.defaultAiModel;
+        if (savedModel) {
+          setDefaultAiModel(savedModel);
+        } else if (modelsResult.models[0]) {
+          setDefaultAiModel(modelsResult.models[0].id);
+        }
+      } catch (error) {
+        if (!cancelled) {
+          toast({ title: "Could not load available AI models", variant: "error" });
+        }
+      } finally {
+        if (!cancelled) setModelsLoading(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleDefaultModelChange = (modelId: string) => {
+    setDefaultAiModel(modelId);
+    void settingsApi
+      .updateUserSettings({ preferences: { defaultAiModel: modelId } })
+      .then(() => toast({ title: "Default AI model updated", variant: "success" }))
+      .catch(() =>
+        toast({ title: "Failed to save default AI model", variant: "error" }),
+      );
+  };
 
   const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -335,15 +385,28 @@ export default function SettingsPage() {
             <div className={styles.prefsGrid}>
               <div className={styles.fieldGroup}>
                 <label className={styles.fieldLabel}>Default AI Model</label>
-                <span className={styles.fieldHint}>Used for generation unless specified</span>
+                <span className={styles.fieldHint}>
+                  {modelsLoading
+                    ? "Loading available models…"
+                    : modelsProvider === "none" || availableModels.length === 0
+                      ? "No AI provider key configured on the server"
+                      : "Used for generation unless specified"}
+                </span>
                 <select
                   className={styles.selectInput}
                   value={defaultAiModel}
-                  onChange={(e) => setDefaultAiModel(e.target.value)}
+                  onChange={(e) => handleDefaultModelChange(e.target.value)}
+                  disabled={modelsLoading || availableModels.length === 0}
                 >
-                  <option value="GPT-4o">GPT-4o</option>
-                  <option value="Claude 3.5 Sonnet">Claude 3.5 Sonnet</option>
-                  <option value="Gemini 1.5 Pro">Gemini 1.5 Pro</option>
+                  {availableModels.length === 0 ? (
+                    <option value="">No models available</option>
+                  ) : (
+                    availableModels.map((model) => (
+                      <option key={model.id} value={model.id}>
+                        {model.name}
+                      </option>
+                    ))
+                  )}
                 </select>
               </div>
               <div className={styles.fieldGroup}>

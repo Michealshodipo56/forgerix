@@ -75,16 +75,31 @@ export class SettingsService {
    * Update user settings
    */
   async updateUserSettings(
-    userId: string, 
+    userId: string,
     updates: Partial<UserSettings>
   ): Promise<UserSettings> {
     // Ensure user settings record exists
-    await this.getUserSettings(userId);
+    const current = await this.getUserSettings(userId);
+
+    // These columns are jsonb — a plain `.set()` would replace the whole
+    // object and silently drop any sibling keys the caller didn't include
+    // (e.g. saving just `defaultAiModel` would wipe out `autoSave` etc.).
+    // Merge onto the existing stored value instead.
+    const merged: Partial<UserSettings> = { ...updates };
+    if (updates.preferences) {
+      merged.preferences = { ...current.preferences, ...updates.preferences };
+    }
+    if (updates.notifications) {
+      merged.notifications = { ...current.notifications, ...updates.notifications };
+    }
+    if (updates.privacy) {
+      merged.privacy = { ...current.privacy, ...updates.privacy };
+    }
 
     const [updated] = await db
       .update(userSettings)
       .set({
-        ...updates,
+        ...merged,
         updatedAt: new Date(),
       })
       .where(eq(userSettings.userId, userId))

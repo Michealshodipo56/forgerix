@@ -1029,6 +1029,8 @@
   padding: 14px 16px;
   border-radius: 12px;
   border: 1.5px solid rgba(10, 10, 10, 0.1);
+  background: #ffffff;
+  color-scheme: light;
   font-size: 14px;
   color: #0d0d14;
   font-family: inherit;

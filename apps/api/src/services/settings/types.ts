@@ -22,6 +22,8 @@ export interface UserSettings {
     defaultProjectVisibility: "public" | "private";
     compactMode: boolean;
     showTutorials: boolean;
+    /** Model id used for AI features that don't let the user pick one per-call (e.g. domain brainstorm). */
+    defaultAiModel?: string | null;
   };
 }
 

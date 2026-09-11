@@ -22,8 +22,8 @@ export interface UserSettings {
     defaultProjectVisibility: "public" | "private";
     compactMode: boolean;
     showTutorials: boolean;
-    defaultAiProvider?: "openai" | "anthropic" | "openrouter";
-    defaultModel?: string;
+    /** Model id used for AI features that don't let the user pick one per-call (e.g. domain brainstorm). */
+    defaultAiModel?: string | null;
   };
 }
 
@@ -118,9 +118,20 @@ export const settingsApi = {
   },
 
   /**
-   * Update user settings
+   * Update user settings. Nested objects (notifications/privacy/preferences)
+   * are merged server-side, so a partial nested object only touches the
+   * keys you pass — sibling keys are preserved.
    */
-  async updateUserSettings(updates: Partial<UserSettings>): Promise<{
+  async updateUserSettings(updates: {
+    theme?: UserSettings["theme"];
+    language?: string;
+    timezone?: string;
+    dateFormat?: string;
+    timeFormat?: UserSettings["timeFormat"];
+    notifications?: Partial<UserSettings["notifications"]>;
+    privacy?: Partial<UserSettings["privacy"]>;
+    preferences?: Partial<UserSettings["preferences"]>;
+  }): Promise<{
     success: boolean;
     data: UserSettings;
     message: string;

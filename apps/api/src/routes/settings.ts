@@ -33,6 +33,7 @@ const updateSettingsSchema = z.object({
     defaultProjectVisibility: z.enum(["public", "private"]).optional(),
     compactMode: z.boolean().optional(),
     showTutorials: z.boolean().optional(),
+    defaultAiModel: z.string().max(100).nullable().optional(),
   }).optional(),
 });
 

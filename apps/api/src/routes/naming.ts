@@ -2,7 +2,7 @@ import type { FastifyInstance, FastifyRequest, FastifyReply } from "fastify";
 import { z } from "zod";
 
 import { namingAgent } from "../services/agents/naming-agent";
-import { resolveAiProvider } from "../services/ai/resolve-user-provider";
+import { resolveAiProvider, resolveDefaultModel } from "../services/ai/resolve-user-provider";
 
 const NAME_STYLES = [
   "Auto",
@@ -43,15 +43,22 @@ export default async function namingRoutes(server: FastifyInstance) {
         const body = suggestSchema.parse(request.body);
         const user = request.user as { sub: string };
 
-        const aiProvider = await resolveAiProvider(server, user.sub);
+        const [aiProvider, defaultModel] = await Promise.all([
+          resolveAiProvider(server, user.sub),
+          resolveDefaultModel(user.sub),
+        ]);
 
-        const result = await namingAgent.execute(aiProvider, {
-          idea: body.idea,
-          category: body.category,
-          style: body.style,
-          randomness: body.randomness,
-          candidateCount: body.candidateCount,
-        });
+        const result = await namingAgent.execute(
+          aiProvider,
+          {
+            idea: body.idea,
+            category: body.category,
+            style: body.style,
+            randomness: body.randomness,
+            candidateCount: body.candidateCount,
+          },
+          defaultModel,
+        );
 
         return reply.send({
           success: true,

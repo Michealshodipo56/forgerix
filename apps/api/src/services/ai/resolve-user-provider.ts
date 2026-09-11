@@ -36,3 +36,22 @@ export async function resolveAiProvider(
   }
   return getAIProvider("openrouter", envKey);
 }
+
+/**
+ * Resolve the user's preferred default AI model (Settings > Workspace
+ * Preferences > Default AI Model), used for ad-hoc AI features that don't
+ * let the user pick a model per-call — e.g. the domain-name brainstorm.
+ * Returns undefined if unset; callers should fall back to the AI provider's
+ * own default model in that case.
+ */
+export async function resolveDefaultModel(userId: string): Promise<string | undefined> {
+  try {
+    const settings = await settingsService.getUserSettings(userId);
+    const model = settings.preferences?.defaultAiModel;
+    return model && model.trim() ? model : undefined;
+  } catch {
+    // Same non-fatal treatment as resolveAiProvider — a missing model
+    // preference should never block the request.
+    return undefined;
+  }
+}

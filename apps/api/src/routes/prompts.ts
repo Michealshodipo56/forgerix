@@ -2,7 +2,7 @@ import type { FastifyInstance, FastifyRequest, FastifyReply } from "fastify";
 import { z } from "zod";
 
 import { promptEnhancerAgent } from "../services/agents/prompt-enhancer-agent";
-import { resolveAiProvider } from "../services/ai/resolve-user-provider";
+import { resolveAiProvider, resolveDefaultModel } from "../services/ai/resolve-user-provider";
 
 const enhanceSchema = z.object({
   prompt: z.string().trim().min(1, "prompt cannot be empty").max(4000),
@@ -31,14 +31,21 @@ export default async function promptsRoutes(server: FastifyInstance) {
         const body = enhanceSchema.parse(request.body);
         const user = request.user as { sub: string };
 
-        const aiProvider = await resolveAiProvider(server, user.sub);
+        const [aiProvider, defaultModel] = await Promise.all([
+          resolveAiProvider(server, user.sub),
+          resolveDefaultModel(user.sub),
+        ]);
 
-        const result = await promptEnhancerAgent.execute(aiProvider, {
-          rawPrompt: body.prompt,
-          level: body.level,
-          creativity: body.creativity,
-          targetModel: body.targetModel || "general-purpose AI model",
-        });
+        const result = await promptEnhancerAgent.execute(
+          aiProvider,
+          {
+            rawPrompt: body.prompt,
+            level: body.level,
+            creativity: body.creativity,
+            targetModel: body.targetModel || "general-purpose AI model",
+          },
+          defaultModel,
+        );
 
         return reply.send({
           success: true,
