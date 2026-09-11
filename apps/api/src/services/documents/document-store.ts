@@ -719,6 +719,13 @@ ${output.performance_optimizations.map((opt: string, i: number) => `${i + 1}. ${
    * Format API output as markdown
    */
   private formatApiOutput(output: any): string {
+    if (typeof output === "string" && output.trim()) {
+      return output.trim();
+    }
+    if (output && typeof output === "object" && typeof output.rawMarkdown === "string" && output.rawMarkdown.trim()) {
+      return output.rawMarkdown.trim();
+    }
+
     return `# API Specification
 
 ## Base Configuration
