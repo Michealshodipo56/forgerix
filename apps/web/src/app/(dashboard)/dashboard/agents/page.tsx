@@ -34,6 +34,7 @@ import {
 } from "lucide-react";
 import React, { useState, useCallback, useMemo, useEffect, useRef } from "react";
 
+import { useToast } from "@/components/feedback/Toast";
 import { useProjects } from "@/context/ProjectsContext";
 import { useUsage } from "@/context/UsageContext";
 import {
@@ -41,6 +42,7 @@ import {
   type ModelProvider,
 } from "@/lib/agentModels";
 import { getApiOrigin } from "@/lib/api/base-url";
+import { settingsApi } from "@/lib/api/settings";
 import {
   activityPercent,
   buildActivitySlices,
@@ -340,6 +342,7 @@ function StatusPill({ status }: { status: ConnectionStatus }) {
 
 // ── Component ─────────────────────────────────────────────────────────────────
 export default function AgentsPage() {
+  const { toast } = useToast();
   const { projects, isLoaded } = useProjects();
   const {
     tokensUsed,
@@ -366,7 +369,9 @@ export default function AgentsPage() {
   const [activeSlice, setActiveSlice] = useState<string | null>(null);
   const [dynamicModels, setDynamicModels] = useState<string[]>([]);
 
-  const fetchDynamicModels = useCallback(async (key: string) => {
+  const fetchDynamicModels = useCallback(async (
+    key: string,
+  ): Promise<{ ok: boolean; provider: string | undefined }> => {
     try {
       const res = await fetch(`${getApiOrigin()}/api/v1/models/detect`, {
         method: "POST",
@@ -379,14 +384,76 @@ export default function AgentsPage() {
           const fetchedModels = data.models.map((m: any) => m.name || m.id);
           setDynamicModels(fetchedModels);
           persistAvailableModels(fetchedModels);
-          return true; // success
+          return { ok: true as const, provider: data.provider as string | undefined };
         }
       }
     } catch {
       // ignore
     }
-    return false;
+    return { ok: false as const, provider: undefined };
   }, []);
+
+  /**
+   * Push a saved Agents-page key into the backend user_ai_providers table,
+   * which is what resolveAiProvider() (naming/prompts routes) actually
+   * reads — the Agents page previously only wrote to localStorage, so a
+   * key saved here never powered those AI features. Non-fatal: the local
+   * key still works for model detection here even if this sync fails.
+   */
+  const syncKeyToBackend = useCallback(
+    async (provider: KeyProvider, apiKey: string, detectedProvider?: string) => {
+      const providerId = provider === "general" ? detectedProvider : provider;
+      if (!providerId || providerId === "unknown") {
+        if (apiKey.length > 0) {
+          toast({
+            title: "Could not detect provider for this key — not saved for use elsewhere",
+            variant: "error",
+          });
+        }
+        return;
+      }
+
+      try {
+        const { data: existing } = await settingsApi.getAIProviders();
+        const match = existing.find((p) => p.providerId === providerId);
+
+        if (apiKey.length === 0) {
+          if (match) await settingsApi.deleteAIProvider(match.id);
+          return;
+        }
+
+        const providerName =
+          apiKeys.find((k) => k.provider === provider)?.name || providerId;
+
+        if (match) {
+          await settingsApi.updateAIProvider(match.id, {
+            apiKey,
+            isEnabled: true,
+            isDefault: true,
+          });
+        } else {
+          await settingsApi.createAIProvider({
+            providerId,
+            providerName,
+            apiKey,
+            isEnabled: true,
+            isDefault: true,
+          });
+        }
+        toast({
+          title: `${providerName} key active — now used across PromptForge's AI features`,
+          variant: "success",
+        });
+      } catch {
+        toast({
+          title: "Key saved locally, but failed to sync to your account",
+          variant: "error",
+        });
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [apiKeys],
+  );
 
   useEffect(() => {
     const hydrate = async () => {
@@ -402,7 +469,7 @@ export default function AgentsPage() {
       const keyToDetect = generalKey || providerKey;
 
       if (keyToDetect) {
-        const ok = await fetchDynamicModels(keyToDetect);
+        const { ok } = await fetchDynamicModels(keyToDetect);
         if (!ok) {
           setDynamicModels([]);
           persistAvailableModels([]);
@@ -543,7 +610,7 @@ export default function AgentsPage() {
     );
 
     if (newKey.length > 0) {
-      const ok = await fetchDynamicModels(newKey);
+      const { ok, provider: detectedProvider } = await fetchDynamicModels(newKey);
       if (!ok) {
         setApiKeys((prev) =>
           prev.map((k) =>
@@ -552,10 +619,15 @@ export default function AgentsPage() {
         );
         setDynamicModels([]);
         persistAvailableModels([]);
+      } else {
+        void syncKeyToBackend(provider, newKey, detectedProvider);
       }
-    } else if (provider === "general") {
-      setDynamicModels([]);
-      persistAvailableModels([]);
+    } else {
+      void syncKeyToBackend(provider, newKey);
+      if (provider === "general") {
+        setDynamicModels([]);
+        persistAvailableModels([]);
+      }
     }
 
     setSavedKeys((prev) => new Set([...prev, provider]));
