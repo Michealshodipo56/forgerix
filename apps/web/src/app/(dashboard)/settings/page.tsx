@@ -2,102 +2,107 @@
 
 import {
   Pencil,
+  Check,
+  X,
   Zap,
   Shield,
-  MoreVertical,
   Laptop,
   Smartphone,
+  Monitor as MonitorIcon,
   AlertTriangle,
-  Check,
   Bell,
   Monitor,
 } from "lucide-react";
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef, useEffect, useCallback } from "react";
 
 import { PromptModal } from "@/components/feedback/PromptModal";
 import { useToast } from "@/components/feedback/Toast";
 import { ChangePasswordModal } from "@/components/settings/ChangePasswordModal";
+import { useUsage } from "@/context/UsageContext";
 import { type AvailableModel, modelsApi } from "@/lib/api/models";
-import { settingsApi } from "@/lib/api/settings";
-import { useAuth } from "@/lib/auth";
+import { profileApi, resolveAssetUrl, type UserProfile, type UserSession } from "@/lib/api/profile";
+import { settingsApi, type UserSettings } from "@/lib/api/settings";
+import { teamsApi, type TeamView, type TeamMemberView } from "@/lib/api/teams";
 import { authClient } from "@/lib/auth/client";
 
 import styles from "./page.module.css";
 
-interface SessionItem {
-  id: string;
-  device: string;
-  location: string;
-  icon: "laptop" | "phone";
-  current?: boolean;
-  loggedDate: string;
-}
+const EXPORT_FORMATS: { value: NonNullable<UserSettings["preferences"]["defaultExportFormat"]>; label: string }[] = [
+  { value: "markdown", label: "Markdown (.md)" },
+  { value: "json", label: "JSON (.json)" },
+  { value: "pdf", label: "PDF (.pdf)" },
+  { value: "zip", label: "ZIP Archive (.zip)" },
+];
 
-interface TeamMember {
-  id: string;
-  name: string;
-  role: string;
-  initials: string;
-  isYou?: boolean;
+const NOTIFICATION_TOGGLES: { key: keyof UserSettings["notifications"]; label: string }[] = [
+  { key: "email", label: "Email Updates" },
+  { key: "push", label: "Push Notifications" },
+  { key: "generationComplete", label: "Project Completion Alerts" },
+  { key: "weeklyReport", label: "Weekly Summary Report" },
+  { key: "newFeatures", label: "New Feature Announcements" },
+  { key: "marketing", label: "Marketing & Promotions" },
+];
+
+function initials(name: string | null): string {
+  if (!name) return "?";
+  const parts = name.trim().split(/\s+/);
+  return parts
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() ?? "")
+    .join("") || "?";
 }
 
 export default function SettingsPage() {
-  const { user, updateProfile } = useAuth();
   const { toast } = useToast();
+  const usage = useUsage();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // User Profile state
-  const [profile, setProfile] = useState({
-    name: user?.name || "Alex Rivera",
-    role: "Senior AI Architect",
-    email: user?.email || "alex.rivera@promptforge.ai",
-    avatarUrl:
-      user?.avatarUrl ||
-      user?.image ||
-      "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?q=80&w=256&auto=format&fit=crop",
-  });
+  // ── Profile ──────────────────────────────────────────────────────────
+  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [avatarUploading, setAvatarUploading] = useState(false);
 
-  const [twoFactorEnabled, setTwoFactorEnabled] = useState(true);
+  const [editingName, setEditingName] = useState(false);
+  const [nameInput, setNameInput] = useState("");
+  const [savingName, setSavingName] = useState(false);
+
+  const [editingTitle, setEditingTitle] = useState(false);
+  const [titleInput, setTitleInput] = useState("");
+  const [savingTitle, setSavingTitle] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const data = await profileApi.getProfile();
+        if (!cancelled) setProfile(data);
+      } catch {
+        if (!cancelled) {
+          toast({ title: "Could not load your profile", variant: "error" });
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // ── AI model + export format + notifications (all live in /settings) ──
   const [defaultAiModel, setDefaultAiModel] = useState("");
   const [availableModels, setAvailableModels] = useState<AvailableModel[]>([]);
   const [modelsProvider, setModelsProvider] = useState<string>("none");
   const [modelsLoading, setModelsLoading] = useState(true);
-  const [exportFormat, setExportFormat] = useState("Markdown (.md)");
 
-  const [notifications, setNotifications] = useState({
-    emailUpdates: true,
-    desktopNotifications: true,
-    projectCompletionAlerts: true,
-    billingNotifications: false,
+  const [exportFormat, setExportFormat] = useState<UserSettings["preferences"]["defaultExportFormat"]>("markdown");
+
+  const [notifications, setNotifications] = useState<UserSettings["notifications"]>({
+    email: true,
+    push: true,
+    generationComplete: true,
+    weeklyReport: false,
+    newFeatures: true,
+    marketing: false,
   });
-
-  const [sessions, setSessions] = useState<SessionItem[]>([
-    {
-      id: "s1",
-      device: "MacBook Pro",
-      location: "San Francisco, USA",
-      icon: "laptop",
-      current: true,
-      loggedDate: "Oct 24, 2023",
-    },
-    {
-      id: "s2",
-      device: "iPhone 15",
-      location: "London, UK",
-      icon: "phone",
-      current: false,
-      loggedDate: "Oct 20, 2023",
-    },
-  ]);
-
-  const [teamMembers, setTeamMembers] = useState<TeamMember[]>([
-    { id: "m1", name: "Alex Rivera", role: "Owner", initials: "AR", isYou: true },
-    { id: "m2", name: "Sarah Jenkins", role: "Editor", initials: "SJ" },
-  ]);
-
-  const [changePasswordOpen, setChangePasswordOpen] = useState(false);
-  const [inviteModalOpen, setInviteModalOpen] = useState(false);
-  const [deleteAccountOpen, setDeleteAccountOpen] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -119,7 +124,12 @@ export default function SettingsPage() {
         } else if (modelsResult.models[0]) {
           setDefaultAiModel(modelsResult.models[0].id);
         }
-      } catch (error) {
+
+        setExportFormat(settingsResult.data.preferences?.defaultExportFormat || "markdown");
+        if (settingsResult.data.notifications) {
+          setNotifications(settingsResult.data.notifications);
+        }
+      } catch {
         if (!cancelled) {
           toast({ title: "Could not load available AI models", variant: "error" });
         }
@@ -144,41 +154,195 @@ export default function SettingsPage() {
       );
   };
 
-  const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      const imageUrl = URL.createObjectURL(file);
-      setProfile((prev) => ({ ...prev, avatarUrl: imageUrl }));
-      void updateProfile({ avatarUrl: imageUrl });
-      toast({ title: "Avatar updated successfully", variant: "success" });
+  const handleExportFormatChange = (
+    format: NonNullable<UserSettings["preferences"]["defaultExportFormat"]>,
+  ) => {
+    setExportFormat(format);
+    void settingsApi
+      .updateUserSettings({ preferences: { defaultExportFormat: format } })
+      .then(() => toast({ title: "Default export format updated", variant: "success" }))
+      .catch(() =>
+        toast({ title: "Failed to save default export format", variant: "error" }),
+      );
+  };
+
+  const handleNotificationToggle = (key: keyof UserSettings["notifications"]) => {
+    const nextValue = !notifications[key];
+    setNotifications((prev) => ({ ...prev, [key]: nextValue }));
+    void settingsApi
+      .updateUserSettings({ notifications: { [key]: nextValue } })
+      .catch(() => {
+        toast({ title: "Failed to save notification preference", variant: "error" });
+        setNotifications((prev) => ({ ...prev, [key]: !nextValue }));
+      });
+  };
+
+  // ── Active sessions ─────────────────────────────────────────────────
+  const [sessions, setSessions] = useState<UserSession[]>([]);
+  const [sessionsLoading, setSessionsLoading] = useState(true);
+
+  const loadSessions = useCallback(async () => {
+    try {
+      const data = await profileApi.getSessions();
+      setSessions(data);
+    } catch {
+      toast({ title: "Could not load active sessions", variant: "error" });
+    } finally {
+      setSessionsLoading(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    void loadSessions();
+  }, [loadSessions]);
+
+  const handleRevokeSession = async (sessionId: string) => {
+    try {
+      await profileApi.revokeSession(sessionId);
+      setSessions((prev) => prev.filter((s) => s.id !== sessionId));
+      toast({ title: "Session revoked", variant: "success" });
+    } catch {
+      toast({ title: "Failed to revoke session", variant: "error" });
     }
   };
 
-  const handleRevokeSession = (sessionId: string) => {
-    setSessions((prev) => prev.filter((s) => s.id !== sessionId));
-    toast({ title: "Session revoked successfully", variant: "success" });
+  // ── Team / workspace ────────────────────────────────────────────────
+  const [team, setTeam] = useState<TeamView | null>(null);
+  const [members, setMembers] = useState<TeamMemberView[]>([]);
+  const [teamLoading, setTeamLoading] = useState(true);
+  const [inviteModalOpen, setInviteModalOpen] = useState(false);
+
+  const loadTeam = useCallback(async () => {
+    try {
+      const data = await teamsApi.getMyTeam();
+      setTeam(data.team);
+      setMembers(data.members);
+    } catch {
+      toast({ title: "Could not load workspace members", variant: "error" });
+    } finally {
+      setTeamLoading(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    void loadTeam();
+  }, [loadTeam]);
+
+  const isOwner = !!profile && !!team && team.ownerId === profile.id;
+
+  const handleInviteMember = async (email: string) => {
+    try {
+      const { inviteId } = await teamsApi.createInvite({ email: email || undefined, role: "editor" });
+      const inviteUrl = `${window.location.origin}/invite/${inviteId}`;
+      setInviteModalOpen(false);
+      await loadTeam();
+
+      try {
+        await navigator.clipboard.writeText(inviteUrl);
+        toast({ title: "Invite link copied to clipboard", variant: "success" });
+      } catch {
+        toast({ title: `Invite link: ${inviteUrl}`, variant: "default" });
+      }
+    } catch (err) {
+      toast({
+        title: err instanceof Error ? err.message : "Failed to create invite",
+        variant: "error",
+      });
+    }
   };
 
-  const handleInviteMember = (email: string) => {
-    const name = email.split("@")[0] || "New Member";
-    const initials =
-      name
-        .split(".")
-        .map((n) => n[0]?.toUpperCase())
-        .join("")
-        .slice(0, 2) || "NM";
-    setTeamMembers((prev) => [
-      ...prev,
-      {
-        id: `m_${Date.now()}`,
-        name: name.charAt(0).toUpperCase() + name.slice(1),
-        role: "Editor",
-        initials,
-      },
-    ]);
-    setInviteModalOpen(false);
-    toast({ title: `Invitation sent to ${email}`, variant: "success" });
+  const handleRemoveMember = async (memberId: string) => {
+    try {
+      await teamsApi.removeMember(memberId);
+      setMembers((prev) => prev.filter((m) => m.id !== memberId));
+      toast({ title: "Member removed", variant: "success" });
+    } catch (err) {
+      toast({
+        title: err instanceof Error ? err.message : "Failed to remove member",
+        variant: "error",
+      });
+    }
   };
+
+  // ── Profile edit handlers ───────────────────────────────────────────
+  const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !profile) return;
+    setAvatarUploading(true);
+    try {
+      const updated = await profileApi.uploadAvatar(file);
+      setProfile(updated);
+      toast({ title: "Avatar updated", variant: "success" });
+    } catch (err) {
+      toast({
+        title: err instanceof Error ? err.message : "Failed to upload avatar",
+        variant: "error",
+      });
+    } finally {
+      setAvatarUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
+
+  const startEditName = () => {
+    if (!profile) return;
+    setNameInput(profile.name);
+    setEditingName(true);
+  };
+
+  const saveName = async () => {
+    const trimmed = nameInput.trim();
+    if (!trimmed || trimmed.length < 2) {
+      toast({ title: "Name must be at least 2 characters", variant: "error" });
+      return;
+    }
+    setSavingName(true);
+    try {
+      const result = await authClient.updateUser({ name: trimmed });
+      if (result?.error) {
+        throw new Error(result.error.message || "Failed to update name");
+      }
+      setProfile((prev) => (prev ? { ...prev, name: trimmed } : prev));
+      setEditingName(false);
+      toast({ title: "Name updated", variant: "success" });
+    } catch (err) {
+      toast({
+        title: err instanceof Error ? err.message : "Failed to update name",
+        variant: "error",
+      });
+    } finally {
+      setSavingName(false);
+    }
+  };
+
+  const startEditTitle = () => {
+    if (!profile) return;
+    setTitleInput(profile.title || "");
+    setEditingTitle(true);
+  };
+
+  const saveTitle = async () => {
+    setSavingTitle(true);
+    try {
+      const updated = await profileApi.updateProfile({ title: titleInput.trim() });
+      setProfile(updated);
+      setEditingTitle(false);
+      toast({ title: "Title updated", variant: "success" });
+    } catch (err) {
+      toast({
+        title: err instanceof Error ? err.message : "Failed to update title",
+        variant: "error",
+      });
+    } finally {
+      setSavingTitle(false);
+    }
+  };
+
+  // ── Danger zone ──────────────────────────────────────────────────────
+  const [changePasswordOpen, setChangePasswordOpen] = useState(false);
+  const [deleteAccountOpen, setDeleteAccountOpen] = useState(false);
 
   const handleDeleteAccount = async () => {
     const origin = typeof window !== "undefined" ? window.location.origin : "";
@@ -198,6 +362,8 @@ export default function SettingsPage() {
       variant: "default",
     });
   };
+
+  const avatarSrc = resolveAssetUrl(profile?.avatarUrl) || null;
 
   return (
     <div className={styles.container}>
@@ -219,7 +385,7 @@ export default function SettingsPage() {
         type="file"
         ref={fileInputRef}
         style={{ display: "none" }}
-        accept="image/*"
+        accept="image/jpeg,image/png,image/webp"
         onChange={handleAvatarChange}
       />
 
@@ -230,26 +396,77 @@ export default function SettingsPage() {
           {/* Profile Summary Card */}
           <div className={`${styles.card} ${styles.profileCard}`}>
             <div className={styles.avatarWrapper}>
-              <img
-                src={profile.avatarUrl}
-                alt={profile.name}
-                className={styles.avatarImg}
-              />
+              {avatarSrc ? (
+                <img src={avatarSrc} alt={profile?.name || "Avatar"} className={styles.avatarImg} />
+              ) : (
+                <div className={styles.avatarFallback}>{initials(profile?.name ?? null)}</div>
+              )}
               <button
                 className={styles.avatarEditBtn}
                 onClick={() => fileInputRef.current?.click()}
+                disabled={avatarUploading || !profile}
                 aria-label="Edit Profile Picture"
               >
                 <Pencil size={12} />
               </button>
             </div>
-            <h2 className={styles.profileName}>{profile.name}</h2>
-            <div className={styles.profileRole}>{profile.role}</div>
-            <div className={styles.profileEmail}>{profile.email}</div>
-            <button className={styles.premiumBadgeBtn}>
+
+            {editingName ? (
+              <div className={styles.inlineEditRow}>
+                <input
+                  className={styles.inlineEditInput}
+                  value={nameInput}
+                  onChange={(e) => setNameInput(e.target.value)}
+                  autoFocus
+                  disabled={savingName}
+                />
+                <button className={styles.inlineEditBtn} onClick={() => void saveName()} disabled={savingName} aria-label="Save name">
+                  <Check size={14} />
+                </button>
+                <button className={styles.inlineEditBtn} onClick={() => setEditingName(false)} disabled={savingName} aria-label="Cancel">
+                  <X size={14} />
+                </button>
+              </div>
+            ) : (
+              <h2 className={styles.profileName}>
+                {profile?.name || "…"}
+                <button className={styles.inlineEditTrigger} onClick={startEditName} disabled={!profile} aria-label="Edit name">
+                  <Pencil size={11} />
+                </button>
+              </h2>
+            )}
+
+            {editingTitle ? (
+              <div className={styles.inlineEditRow}>
+                <input
+                  className={styles.inlineEditInput}
+                  value={titleInput}
+                  onChange={(e) => setTitleInput(e.target.value)}
+                  placeholder="e.g. Senior AI Architect"
+                  autoFocus
+                  disabled={savingTitle}
+                />
+                <button className={styles.inlineEditBtn} onClick={() => void saveTitle()} disabled={savingTitle} aria-label="Save title">
+                  <Check size={14} />
+                </button>
+                <button className={styles.inlineEditBtn} onClick={() => setEditingTitle(false)} disabled={savingTitle} aria-label="Cancel">
+                  <X size={14} />
+                </button>
+              </div>
+            ) : (
+              <div className={styles.profileRole}>
+                {profile?.title || "Add a title"}
+                <button className={styles.inlineEditTrigger} onClick={startEditTitle} disabled={!profile} aria-label="Edit title">
+                  <Pencil size={11} />
+                </button>
+              </div>
+            )}
+
+            <div className={styles.profileEmail}>{profile?.email}</div>
+            <span className={styles.premiumBadgeBtn}>
               <Zap size={14} fill="currentColor" />
-              <span>Premium Plan</span>
-            </button>
+              <span>{profile?.plan === "paid" ? "Premium Plan" : "Free Plan"}</span>
+            </span>
           </div>
 
           {/* Quota & Usage Card */}
@@ -259,22 +476,22 @@ export default function SettingsPage() {
                 <Zap size={14} />
                 <span>QUOTA & USAGE</span>
               </div>
-              <span className={styles.resetTag}>Resets Aug 1, 2026</span>
+              <span className={styles.resetTag}>Resets {usage.resetDateLabel}</span>
             </div>
             <div className={styles.usageLabel}>TOKENS USED</div>
             <div className={styles.usageValueRow}>
               <div>
-                <span className={styles.bigTokens}>1.84M</span>{" "}
-                <span className={styles.tokensMax}>of 5M tokens</span>
+                <span className={styles.bigTokens}>{formatTokenShort(usage.tokensUsed)}</span>{" "}
+                <span className={styles.tokensMax}>of {formatTokenShort(usage.tokensLimit)} tokens</span>
               </div>
-              <span className={styles.planPercentBadge}>37% of plan</span>
+              <span className={styles.planPercentBadge}>{usage.usagePercent}% of plan</span>
             </div>
             <div className={styles.progressBarTrack}>
-              <div className={styles.progressBarFill} style={{ width: "37%" }} />
+              <div className={styles.progressBarFill} style={{ width: `${usage.usagePercent}%` }} />
             </div>
             <div className={styles.progressLabels}>
               <span>0</span>
-              <span>5M</span>
+              <span>{formatTokenShort(usage.tokensLimit)}</span>
             </div>
           </div>
 
@@ -289,28 +506,13 @@ export default function SettingsPage() {
             <div className={styles.securityRow}>
               <div>
                 <div className={styles.securityInfoTitle}>Password</div>
-                <div className={styles.securityInfoSub}>Last changed 3 months ago</div>
+                <div className={styles.securityInfoSub}>Managed by your account provider</div>
               </div>
               <button
                 className={styles.updateBtn}
                 onClick={() => setChangePasswordOpen(true)}
               >
                 Update
-              </button>
-            </div>
-            <div className={styles.securityRow}>
-              <div>
-                <div className={styles.securityInfoTitle}>Two-Factor Auth</div>
-                <div className={styles.securityInfoSub}>Enhanced account security</div>
-              </div>
-              <button
-                className={`${styles.toggleSwitch} ${twoFactorEnabled ? styles.toggleSwitchChecked : ""}`}
-                onClick={() => setTwoFactorEnabled(!twoFactorEnabled)}
-                aria-label="Toggle Two Factor Auth"
-              >
-                <div className={styles.toggleHandle}>
-                  {twoFactorEnabled && <Check size={10} className={styles.toggleCheckIcon} />}
-                </div>
               </button>
             </div>
           </div>
@@ -347,39 +549,56 @@ export default function SettingsPage() {
                 <Monitor size={18} className={styles.cardTitleIcon} />
                 <span>Workspace Settings</span>
               </div>
-              <span className={styles.workspaceBadge}>Project Alpha</span>
+              <span className={styles.workspaceBadge}>{team?.name || "Workspace"}</span>
             </div>
 
             <div className={styles.sectionLabel}>TEAM MEMBERS</div>
             <div className={styles.membersList}>
-              {teamMembers.map((member) => (
-                <div key={member.id} className={styles.memberItem}>
-                  <div className={styles.memberLeft}>
-                    <div
-                      className={`${styles.memberAvatar} ${!member.isYou ? styles.memberAvatarAlt : ""}`}
-                    >
-                      {member.initials}
-                    </div>
-                    <div>
-                      <div className={styles.memberName}>
-                        {member.name}{member.isYou && " (You)"}
+              {teamLoading ? (
+                <p className={styles.emptyState}>Loading members…</p>
+              ) : (
+                members.map((member) => (
+                  <div key={member.id} className={styles.memberItem}>
+                    <div className={styles.memberLeft}>
+                      <div
+                        className={`${styles.memberAvatar} ${!member.isYou ? styles.memberAvatarAlt : ""}`}
+                      >
+                        {initials(member.name)}
                       </div>
-                      <div className={styles.memberRole}>{member.role}</div>
+                      <div>
+                        <div className={styles.memberName}>
+                          {member.name || member.email || "Pending"}
+                          {member.isYou && " (You)"}
+                          {member.status === "invited" && (
+                            <span className={styles.invitedBadge}>Invited</span>
+                          )}
+                        </div>
+                        <div className={styles.memberRole}>
+                          {member.role.charAt(0).toUpperCase() + member.role.slice(1)}
+                        </div>
+                      </div>
                     </div>
+                    {isOwner && member.role !== "owner" && (
+                      <button
+                        className={styles.revokeBtn}
+                        onClick={() => void handleRemoveMember(member.id)}
+                      >
+                        Remove
+                      </button>
+                    )}
                   </div>
-                  <button className={styles.memberActionsBtn} aria-label="Member options">
-                    <MoreVertical size={16} />
-                  </button>
-                </div>
-              ))}
+                ))
+              )}
             </div>
 
-            <button
-              className={styles.inviteMemberBtn}
-              onClick={() => setInviteModalOpen(true)}
-            >
-              + Invite Member
-            </button>
+            {isOwner && (
+              <button
+                className={styles.inviteMemberBtn}
+                onClick={() => setInviteModalOpen(true)}
+              >
+                + Invite Member
+              </button>
+            )}
 
             <div className={styles.sectionLabel}>WORKSPACE PREFERENCES</div>
             <div className={styles.prefsGrid}>
@@ -411,15 +630,21 @@ export default function SettingsPage() {
               </div>
               <div className={styles.fieldGroup}>
                 <label className={styles.fieldLabel}>Default Export Format</label>
-                <span className={styles.fieldHint}>Preferred format for blueprints</span>
+                <span className={styles.fieldHint}>Pre-selected when you export a project</span>
                 <select
                   className={styles.selectInput}
                   value={exportFormat}
-                  onChange={(e) => setExportFormat(e.target.value)}
+                  onChange={(e) =>
+                    handleExportFormatChange(
+                      e.target.value as NonNullable<UserSettings["preferences"]["defaultExportFormat"]>,
+                    )
+                  }
                 >
-                  <option value="Markdown (.md)">Markdown (.md)</option>
-                  <option value="JSON Schema (.json)">JSON Schema (.json)</option>
-                  <option value="YAML (.yaml)">YAML (.yaml)</option>
+                  {EXPORT_FORMATS.map((f) => (
+                    <option key={f.value} value={f.value}>
+                      {f.label}
+                    </option>
+                  ))}
                 </select>
               </div>
             </div>
@@ -434,35 +659,43 @@ export default function SettingsPage() {
               </div>
             </div>
             <div className={styles.sessionsList}>
-              {sessions.map((session) => (
-                <div key={session.id} className={styles.sessionItem}>
-                  <div className={styles.sessionLeft}>
-                    <div className={styles.sessionIconBox}>
-                      {session.icon === "laptop" ? (
-                        <Laptop size={18} />
-                      ) : (
-                        <Smartphone size={18} />
-                      )}
-                    </div>
-                    <div>
-                      <div className={styles.sessionTitle}>
-                        {session.device} – {session.location}
+              {sessionsLoading ? (
+                <p className={styles.emptyState}>Loading sessions…</p>
+              ) : sessions.length === 0 ? (
+                <p className={styles.emptyState}>No active sessions found.</p>
+              ) : (
+                sessions.map((session) => (
+                  <div key={session.id} className={styles.sessionItem}>
+                    <div className={styles.sessionLeft}>
+                      <div className={styles.sessionIconBox}>
+                        {session.deviceName === "Mobile device" ? (
+                          <Smartphone size={18} />
+                        ) : (
+                          <MonitorIcon size={18} />
+                        )}
                       </div>
-                      <div className={styles.sessionSub}>
-                        {session.current
-                          ? `Current Session • Logged in ${session.loggedDate}`
-                          : `Logged in ${session.loggedDate}`}
+                      <div>
+                        <div className={styles.sessionTitle}>
+                          {session.deviceName} – {session.ipAddress}
+                        </div>
+                        <div className={styles.sessionSub}>
+                          {session.isCurrent
+                            ? `Current Session • Last active ${formatSessionDate(session.lastActiveAt)}`
+                            : `Last active ${formatSessionDate(session.lastActiveAt)}`}
+                        </div>
                       </div>
                     </div>
+                    {!session.isCurrent && (
+                      <button
+                        className={styles.revokeBtn}
+                        onClick={() => void handleRevokeSession(session.id)}
+                      >
+                        Revoke
+                      </button>
+                    )}
                   </div>
-                  <button
-                    className={styles.revokeBtn}
-                    onClick={() => handleRevokeSession(session.id)}
-                  >
-                    Revoke
-                  </button>
-                </div>
-              ))}
+                ))
+              )}
             </div>
           </div>
 
@@ -475,28 +708,18 @@ export default function SettingsPage() {
               </div>
             </div>
             <div className={styles.notifGrid}>
-              {[
-                { key: "emailUpdates", label: "Email Updates" },
-                { key: "desktopNotifications", label: "Desktop Notifications" },
-                { key: "projectCompletionAlerts", label: "Project Completion Alerts" },
-                { key: "billingNotifications", label: "Billing Notifications" },
-              ].map(({ key, label }) => (
+              {NOTIFICATION_TOGGLES.map(({ key, label }) => (
                 <div key={key} className={styles.notifToggleCard}>
                   <span className={styles.notifLabel}>{label}</span>
                   <button
                     className={`${styles.toggleSwitch} ${
-                      notifications[key as keyof typeof notifications] ? styles.toggleSwitchChecked : ""
+                      notifications[key] ? styles.toggleSwitchChecked : ""
                     }`}
-                    onClick={() =>
-                      setNotifications((prev) => ({
-                        ...prev,
-                        [key]: !prev[key as keyof typeof notifications],
-                      }))
-                    }
+                    onClick={() => handleNotificationToggle(key)}
                     aria-label={`Toggle ${label}`}
                   >
                     <div className={styles.toggleHandle}>
-                      {notifications[key as keyof typeof notifications] && (
+                      {notifications[key] && (
                         <Check size={10} className={styles.toggleCheckIcon} />
                       )}
                     </div>
@@ -519,13 +742,13 @@ export default function SettingsPage() {
       <PromptModal
         isOpen={inviteModalOpen}
         title="Invite Team Member"
-        description="They'll receive an email invitation to join this workspace."
-        label="Email address"
+        description="Creates a shareable invite link — no email is sent. Anyone with the link can join as an Editor."
+        label="Email (optional, for your reference)"
         placeholder="teammate@company.com"
         type="email"
-        confirmLabel="Send Invite"
+        confirmLabel="Create Invite Link"
         validate={(value) =>
-          /\S+@\S+\.\S+/.test(value) ? null : "Enter a valid email address."
+          !value || /\S+@\S+\.\S+/.test(value) ? null : "Enter a valid email address."
         }
         onConfirm={(email) => handleInviteMember(email)}
         onCancel={() => setInviteModalOpen(false)}
@@ -547,4 +770,19 @@ export default function SettingsPage() {
       />
     </div>
   );
+}
+
+function formatTokenShort(n: number): string {
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(2).replace(/\.?0+$/, "")}M`;
+  if (n >= 1_000) return `${(n / 1_000).toFixed(1).replace(/\.0$/, "")}K`;
+  return String(n);
+}
+
+function formatSessionDate(value: string): string {
+  return new Date(value).toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
 }

@@ -24,6 +24,7 @@ import namingRoutes from "./routes/naming";
 import promptsRoutes from "./routes/prompts";
 import settingsRoutes from "./routes/settings";
 import shareRoutes from "./routes/share";
+import teamsRoutes from "./routes/teams";
 
 initSentry();
 
@@ -152,6 +153,7 @@ const start = async () => {
     await server.register(promptsRoutes, { prefix: "/api/v1" });
     await server.register(namingRoutes, { prefix: "/api/v1" });
     await server.register(domainsRoutes, { prefix: "/api/v1" });
+    await server.register(teamsRoutes, { prefix: "/api/v1" });
     await server.register(healthRoutes);
 
     const port = parseInt(process.env.PORT || "3001", 10);

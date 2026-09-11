@@ -11,6 +11,9 @@ export interface UserProfile {
   name: string;
   avatarUrl: string | null;
   role: string | null;
+  /** Job title / headline shown under the display name. */
+  title: string | null;
+  plan: string;
   emailVerified: boolean | null;
   authProvider: string;
   createdAt: string | null;
@@ -40,6 +43,7 @@ export const profileApi = {
   async updateProfile(data: {
     name?: string;
     email?: string;
+    title?: string;
   }): Promise<UserProfile> {
     const res = await apiCall<{ user: UserProfile }>("/auth/profile", {
       method: "PATCH",

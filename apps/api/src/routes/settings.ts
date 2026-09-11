@@ -34,6 +34,7 @@ const updateSettingsSchema = z.object({
     compactMode: z.boolean().optional(),
     showTutorials: z.boolean().optional(),
     defaultAiModel: z.string().max(100).nullable().optional(),
+    defaultExportFormat: z.enum(["markdown", "pdf", "json", "zip"]).optional(),
   }).optional(),
 });
 

@@ -11,13 +11,14 @@ import {
   XCircle,
   Clock
 } from "lucide-react";
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 
 import { Modal } from "@/components/feedback/Modal";
 import { useToast } from "@/components/feedback/Toast";
 import { Badge } from "@/components/foundation/Badge";
 import { Button } from "@/components/foundation/Button";
 import { exportApi, type ExportOptions, type ExportJob } from "@/lib/api/export";
+import { settingsApi } from "@/lib/api/settings";
 
 import styles from "./ExportDialog.module.css";
 
@@ -86,6 +87,24 @@ export function ExportDialog({
     json: "Machine-readable JSON with all project data",
     zip: "Archive with separate files for each document",
   };
+
+  // Pre-select the user's saved default export format (Settings > Workspace
+  // Preferences) the first time the dialog opens, without overriding a
+  // manual in-dialog choice made afterward.
+  const appliedSavedDefault = useRef(false);
+  useEffect(() => {
+    if (!isOpen || appliedSavedDefault.current) return;
+    appliedSavedDefault.current = true;
+    void settingsApi
+      .getUserSettings()
+      .then(({ data }) => {
+        const saved = data.preferences?.defaultExportFormat;
+        if (saved) setFormData((prev) => ({ ...prev, format: saved }));
+      })
+      .catch(() => {
+        // Non-fatal — dialog just keeps its "markdown" default.
+      });
+  }, [isOpen]);
 
   const handleFormatChange = (format: ExportFormData["format"]) => {
     setFormData(prev => ({ ...prev, format }));
