@@ -1,5 +1,17 @@
 import { apiCall } from "./client";
 
+export type NameStyle =
+  | "Auto"
+  | "Brandable"
+  | "Evocative"
+  | "Short phrase"
+  | "Compound"
+  | "Alternate spelling"
+  | "Non-English"
+  | "Real words";
+
+export type Randomness = "Low" | "Medium" | "High";
+
 export interface NameCandidate {
   name: string;
   style: string;
@@ -10,6 +22,9 @@ export interface NameCandidate {
 export interface NamingSuggestRequest {
   idea: string;
   category?: string;
+  style?: NameStyle;
+  randomness?: Randomness;
+  candidateCount?: number;
 }
 
 export interface NamingSuggestResult {

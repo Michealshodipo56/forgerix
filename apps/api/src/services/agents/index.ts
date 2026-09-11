@@ -82,4 +82,6 @@ export {
   type NamingInput,
   type NamingOutput,
   type NameCandidate,
+  type NameStyle,
+  type Randomness,
 } from "./naming-agent";

@@ -14,10 +14,19 @@ import {
   Globe,
   Wand2,
   ArrowRight,
+  ArrowLeft,
   Shield,
-  BarChart2,
+  Check,
+  Heart,
+  Settings,
+  X,
+  HelpCircle,
 } from "lucide-react";
 import React, { useState, useRef, useEffect } from "react";
+
+import { useToast } from "@/components/feedback/Toast";
+import { domainsApi, type DomainCheckResult } from "@/lib/api/domains";
+import { namingApi, type NameCandidate, type NameStyle, type Randomness } from "@/lib/api/naming";
 
 import styles from "./page.module.css";
 
@@ -28,44 +37,17 @@ interface DomainResult {
   tld: string;
   price: string | null;
   priceLabel: string;
-  status: "available" | "taken" | "premium";
-  registrar?: string;
+  status: "available" | "taken" | "unverified";
 }
 
 interface WatchlistItem {
   domain: string;
   price: string;
-  type: "buy" | "offer" | "premium";
+  type: "buy" | "offer" | "unverified";
 }
 
 // ── Static Data ───────────────────────────────────────────────────────────────
-const TLD_OPTIONS = [".ai", ".io", ".com", ".tech", ".app", ".co", ".dev", ".xyz"];
-
-const CATEGORIES = ["All", "AI & ML", "SaaS", "Creative", "Finance", "Education", "Healthcare", "E-commerce"];
-
-const INITIAL_WATCHLIST: WatchlistItem[] = [
-  { domain: "ai-canvas.io", price: "$39/yr", type: "buy" },
-  { domain: "promptly.com", price: "$2,400 (Offer)", type: "offer" },
-  { domain: "forge.ai", price: "$12,000 (Premium)", type: "premium" },
-];
-
-const MOCK_RESULTS: DomainResult[] = [
-  { id: "1", name: "promptforge", tld: ".ai", price: "$49", priceLabel: "$49/yr", status: "available", registrar: "Namecheap" },
-  { id: "2", name: "forgeflow", tld: ".io", price: "$32", priceLabel: "$32/yr", status: "available", registrar: "GoDaddy" },
-  { id: "3", name: "prompt", tld: ".ai", price: null, priceLabel: "Premium", status: "taken" },
-  { id: "4", name: "neuralforge", tld: ".tech", price: "$12", priceLabel: "$12/yr", status: "available", registrar: "Namecheap" },
-  { id: "5", name: "promptspark", tld: ".com", price: "$14", priceLabel: "$14/yr", status: "available", registrar: "Cloudflare" },
-  { id: "6", name: "aiforge", tld: ".io", price: null, priceLabel: "Premium", status: "premium" },
-];
-
-const AI_BRAINSTORM_RESULTS: DomainResult[] = [
-  { id: "b1", name: "promptcraft", tld: ".ai", price: "$49", priceLabel: "$49/yr", status: "available" },
-  { id: "b2", name: "nexusforge", tld: ".io", price: "$38", priceLabel: "$38/yr", status: "available" },
-  { id: "b3", name: "mindforge", tld: ".app", price: "$22", priceLabel: "$22/yr", status: "available" },
-  { id: "b4", name: "promptlabs", tld: ".co", price: null, priceLabel: "Premium", status: "taken" },
-  { id: "b5", name: "ailaunch", tld: ".com", price: "$18", priceLabel: "$18/yr", status: "available" },
-  { id: "b6", name: "buildprompt", tld: ".dev", price: "$15", priceLabel: "$15/yr", status: "available" },
-];
+const TLD_OPTIONS = [".com", ".io", ".ai", ".dev", ".app", ".co", ".xyz", ".tech", ".net", ".org"];
 
 const MARKET_TRENDS = [
   { label: "ai extensions", value: 12.4, color: "#5b42f3" },
@@ -73,75 +55,282 @@ const MARKET_TRENDS = [
   { label: ".io domains", value: 5.3, color: "#a89af9" },
 ];
 
+const STYLE_OPTIONS: { id: NameStyle; label: string; example: string; badge?: string }[] = [
+  { id: "Auto", label: "Auto", example: "All styles", badge: "new" },
+  { id: "Brandable", label: "Brandable names", example: "like Google and Rolex" },
+  { id: "Evocative", label: "Evocative", example: "like RedBull and Forever21" },
+  { id: "Short phrase", label: "Short phrase", example: "like Dollar shave club" },
+  { id: "Compound", label: "Compound words", example: "like FedEx and Microsoft" },
+  { id: "Alternate spelling", label: "Alternate spelling", example: "like Lyft and Fiverr" },
+  { id: "Non-English", label: "Non-English words", example: "like Toyota and Audi" },
+  { id: "Real words", label: "Real words", example: "like Apple and Amazon" },
+];
+
+const RANDOMNESS_OPTIONS: { id: Randomness; label: string; desc: string }[] = [
+  { id: "Low", label: "Low", desc: "Less random. The most direct name ideas" },
+  { id: "Medium", label: "Medium", desc: "Balanced. More creative results" },
+  { id: "High", label: "High", desc: "Random ideas. More varied results" },
+];
+
+const RESULT_COUNT_OPTIONS = [8, 12, 16, 20];
+
+// ── Watchlist persistence ────────────────────────────────────────────────────
+const WATCHLIST_KEY = "promptforge_domain_watchlist";
+
+function loadWatchlist(): WatchlistItem[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = localStorage.getItem(WATCHLIST_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as WatchlistItem[];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function persistWatchlist(list: WatchlistItem[]) {
+  try {
+    localStorage.setItem(WATCHLIST_KEY, JSON.stringify(list));
+  } catch {
+    /* storage unavailable — skip */
+  }
+}
+
+// ── Deterministic per-card visual style (Namelix-style typography variety) ──
+function stableHash(input: string): number {
+  let hash = 0;
+  for (let i = 0; i < input.length; i++) {
+    hash = (hash << 5) - hash + input.charCodeAt(i);
+    hash |= 0;
+  }
+  return Math.abs(hash);
+}
+
+const CARD_PALETTES: { bg: string; color: string }[] = [
+  { bg: "#4a4437", color: "#e8dcc8" },
+  { bg: "#0f3d5c", color: "#5ec8f0" },
+  { bg: "#e8622c", color: "#1a1408" },
+  { bg: "#1a1a1a", color: "#ffffff" },
+  { bg: "#eef0f2", color: "#20242c" },
+  { bg: "#171730", color: "#b39ffb" },
+  { bg: "#5c6470", color: "#ffffff" },
+  { bg: "#d8c3a5", color: "#3d2b1f" },
+  { bg: "#1f3d3a", color: "#5ee6c8" },
+  { bg: "#5c1a2e", color: "#f0c9d6" },
+  { bg: "#ffffff", color: "#1a1a1a" },
+  { bg: "#0a2540", color: "#66d9ef" },
+];
+
+const CARD_FONTS: React.CSSProperties[] = [
+  { fontFamily: "Georgia, 'Times New Roman', serif", fontStyle: "italic", fontWeight: 400 },
+  { fontFamily: "var(--landing-unbounded, sans-serif)", fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.02em" },
+  { fontFamily: "ui-monospace, 'SF Mono', 'Courier New', monospace", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.1em" },
+  { fontFamily: "Georgia, 'Times New Roman', serif", fontWeight: 700 },
+  { fontFamily: "system-ui, sans-serif", fontWeight: 800, textTransform: "uppercase", letterSpacing: "-0.01em" },
+  { fontFamily: "system-ui, sans-serif", fontWeight: 400, letterSpacing: "0.02em" },
+  { fontFamily: "ui-monospace, 'SF Mono', 'Courier New', monospace", fontWeight: 700, textTransform: "uppercase" },
+  { fontFamily: "Georgia, 'Times New Roman', serif", fontStyle: "italic", fontWeight: 600 },
+];
+
+function getCardVisual(name: string) {
+  const h = stableHash(name);
+  const palette = CARD_PALETTES[h % CARD_PALETTES.length];
+  const font = CARD_FONTS[Math.floor(h / CARD_PALETTES.length) % CARD_FONTS.length];
+  return { palette, font };
+}
+
+function namecheapUrl(domain: string): string {
+  return `https://www.namecheap.com/domains/registration/results/?domain=${encodeURIComponent(domain)}`;
+}
+
 // ── Main Component ─────────────────────────────────────────────────────────────
 export default function DomainsPage() {
+  const { showToast } = useToast();
+
   const [activeTab, setActiveTab] = useState<"direct" | "brainstorm">("direct");
+
+  // Watchlist (shared by both tabs)
+  const [watchlist, setWatchlist] = useState<WatchlistItem[]>([]);
+  const [watchlistLoaded, setWatchlistLoaded] = useState(false);
+  const [showWatchlistAll, setShowWatchlistAll] = useState(false);
+
+  useEffect(() => {
+    setWatchlist(loadWatchlist());
+    setWatchlistLoaded(true);
+  }, []);
+
+  useEffect(() => {
+    if (watchlistLoaded) persistWatchlist(watchlist);
+  }, [watchlist, watchlistLoaded]);
+
+  const isSaved = (domain: string) => watchlist.some((w) => w.domain === domain);
+
+  const toggleWatchlist = (domain: string, priceLabel: string, type: WatchlistItem["type"] = "buy") => {
+    setWatchlist((prev) => {
+      if (prev.some((w) => w.domain === domain)) {
+        return prev.filter((w) => w.domain !== domain);
+      }
+      return [{ domain, price: priceLabel, type }, ...prev];
+    });
+  };
+
+  const removeFromWatchlist = (domain: string) => {
+    setWatchlist((prev) => prev.filter((w) => w.domain !== domain));
+  };
+
+  // ── Direct Search state ──
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedTLD, setSelectedTLD] = useState(".ai");
+  const [selectedTLD, setSelectedTLD] = useState(".com");
   const [tldOpen, setTldOpen] = useState(false);
-  const [activeCategory, setActiveCategory] = useState("All");
   const [results, setResults] = useState<DomainResult[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
-  const [brainstormIdea, setBrainstormIdea] = useState("");
-  const [watchlist, setWatchlist] = useState<WatchlistItem[]>(INITIAL_WATCHLIST);
-  const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
-  const [showWatchlistAll, setShowWatchlistAll] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
   const tldRef = useRef<HTMLDivElement>(null);
 
-  // Close TLD dropdown on outside click
+  // ── AI Brainstorm wizard state ──
+  const [wizardStep, setWizardStep] = useState<"style" | "randomness" | "brand">("style");
+  const [selectedStyle, setSelectedStyle] = useState<NameStyle>("Auto");
+  const [selectedRandomness, setSelectedRandomness] = useState<Randomness>("Medium");
+  const [brainstormIdea, setBrainstormIdea] = useState("");
+  const [resultCount, setResultCount] = useState(16);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const settingsRef = useRef<HTMLDivElement>(null);
+
+  const [isBrainstorming, setIsBrainstorming] = useState(false);
+  const [hasBrainstormed, setHasBrainstormed] = useState(false);
+  const [brainstormResults, setBrainstormResults] = useState<NameCandidate[]>([]);
+  const [brainstormAvailability, setBrainstormAvailability] = useState<Record<string, DomainCheckResult>>({});
+  const [brainstormError, setBrainstormError] = useState<string | null>(null);
+
+  const [previewCandidate, setPreviewCandidate] = useState<NameCandidate | null>(null);
+  const [previewDomains, setPreviewDomains] = useState<DomainCheckResult[]>([]);
+  const [previewLoading, setPreviewLoading] = useState(false);
+
+  // Close dropdowns on outside click
   useEffect(() => {
     const handleClick = (e: MouseEvent) => {
-      if (tldRef.current && !tldRef.current.contains(e.target as Node)) {
-        setTldOpen(false);
-      }
+      if (tldRef.current && !tldRef.current.contains(e.target as Node)) setTldOpen(false);
+      if (settingsRef.current && !settingsRef.current.contains(e.target as Node)) setSettingsOpen(false);
     };
     document.addEventListener("mousedown", handleClick);
     return () => document.removeEventListener("mousedown", handleClick);
   }, []);
 
-  const handleSearch = (e: React.FormEvent) => {
+  // ── Direct Search handlers ──
+  const handleDirectSearch = async (e: React.FormEvent) => {
     e.preventDefault();
-    const query = activeTab === "direct" ? searchQuery : brainstormIdea;
-    if (!query.trim()) return;
+    const base = searchQuery.trim().toLowerCase().replace(/[^a-z0-9-]/g, "");
+    if (!base || isSearching) return;
 
     setIsSearching(true);
+    setSearchError(null);
     setHasSearched(false);
 
-    setTimeout(() => {
-      const data = activeTab === "brainstorm" ? AI_BRAINSTORM_RESULTS : MOCK_RESULTS;
-      setResults(data);
-      setIsSearching(false);
+    try {
+      const alternateTlds = TLD_OPTIONS.filter((t) => t !== selectedTLD).slice(0, 5);
+      const domains = [`${base}${selectedTLD}`, ...alternateTlds.map((t) => `${base}${t}`)];
+
+      const { data } = await domainsApi.check(domains);
+      const mapped: DomainResult[] = data.map((d) => ({
+        id: d.domain,
+        name: base,
+        tld: `.${d.tld}`,
+        price: d.price,
+        priceLabel:
+          d.available === true
+            ? d.price || "See price at registrar"
+            : d.available === false
+              ? "Taken"
+              : "Not directly verifiable",
+        status: d.available === true ? "available" : d.available === false ? "taken" : "unverified",
+      }));
+
+      setResults(mapped);
       setHasSearched(true);
-    }, 1400);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Failed to check domain availability.";
+      setSearchError(message);
+      showToast(message, "error");
+    } finally {
+      setIsSearching(false);
+    }
   };
 
-  const toggleSave = (result: DomainResult) => {
-    const domainStr = `${result.name}${result.tld}`;
-    setSavedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(result.id)) {
-        next.delete(result.id);
-        setWatchlist((wl) => wl.filter((w) => w.domain !== domainStr));
-      } else {
-        next.add(result.id);
-        setWatchlist((wl) => [
-          { domain: domainStr, price: result.priceLabel, type: result.status === "taken" ? "offer" : "buy" },
-          ...wl,
-        ]);
+  // ── Brainstorm handlers ──
+  const handleBrainstormGenerate = async () => {
+    if (!brainstormIdea.trim() || isBrainstorming) return;
+
+    setIsBrainstorming(true);
+    setBrainstormError(null);
+    setBrainstormResults([]);
+    setBrainstormAvailability({});
+
+    try {
+      const { data } = await namingApi.suggest({
+        idea: brainstormIdea.trim(),
+        style: selectedStyle,
+        randomness: selectedRandomness,
+        candidateCount: resultCount,
+      });
+
+      setBrainstormResults(data.candidates);
+      setHasBrainstormed(true);
+
+      const topDomains = data.candidates.map((c) => c.domains[0]).filter(Boolean);
+      if (topDomains.length > 0) {
+        try {
+          const { data: checks } = await domainsApi.check(topDomains);
+          const map: Record<string, DomainCheckResult> = {};
+          checks.forEach((c) => {
+            map[c.domain] = c;
+          });
+          setBrainstormAvailability(map);
+        } catch (err) {
+          // Availability checkmarks are a nice-to-have on top of the real
+          // names — never fail the whole brainstorm over this.
+          console.error("Failed to check domain availability:", err);
+        }
       }
-      return next;
-    });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Failed to generate names. Please try again.";
+      setBrainstormError(message);
+      showToast(message, "error");
+    } finally {
+      setIsBrainstorming(false);
+    }
   };
 
-  const removeFromWatchlist = (domain: string) => {
-    setWatchlist((wl) => wl.filter((w) => w.domain !== domain));
+  const openPreview = async (candidate: NameCandidate) => {
+    setPreviewCandidate(candidate);
+    setPreviewDomains([]);
+    setPreviewLoading(true);
+    try {
+      const { data } = await domainsApi.check(candidate.domains);
+      setPreviewDomains(data);
+    } catch (err) {
+      console.error("Failed to check candidate domains:", err);
+    } finally {
+      setPreviewLoading(false);
+    }
   };
 
-  const filteredResults =
-    activeCategory === "All"
-      ? results
-      : results.slice(0, 4); // Mock filtering
+  const resetWizard = () => {
+    setWizardStep("style");
+    setHasBrainstormed(false);
+    setBrainstormResults([]);
+    setBrainstormAvailability({});
+    setBrainstormError(null);
+  };
+
+  const wizardCanAdvance = wizardStep !== "brand" || brainstormIdea.trim().length >= 5;
+
+  const handleWizardNext = () => {
+    if (wizardStep === "style") setWizardStep("randomness");
+    else if (wizardStep === "randomness") setWizardStep("brand");
+    else void handleBrainstormGenerate();
+  };
 
   const visibleWatchlist = showWatchlistAll ? watchlist : watchlist.slice(0, 3);
 
@@ -152,9 +341,7 @@ export default function DomainsPage() {
         {/* Header */}
         <div className={styles.pageHeader}>
           <h1 className={styles.pageTitle}>Domain Discovery</h1>
-          <p className={styles.pageSubtitle}>
-            Find the perfect home for your AI-powered project.
-          </p>
+          <p className={styles.pageSubtitle}>Find the perfect home for your AI-powered project.</p>
         </div>
 
         {/* Tabs */}
@@ -163,7 +350,7 @@ export default function DomainsPage() {
             role="tab"
             aria-selected={activeTab === "direct"}
             className={`${styles.tab} ${activeTab === "direct" ? styles.tabActive : ""}`}
-            onClick={() => { setActiveTab("direct"); setHasSearched(false); setResults([]); }}
+            onClick={() => setActiveTab("direct")}
           >
             <Search size={14} />
             Direct Search
@@ -172,23 +359,21 @@ export default function DomainsPage() {
             role="tab"
             aria-selected={activeTab === "brainstorm"}
             className={`${styles.tab} ${activeTab === "brainstorm" ? styles.tabActive : ""}`}
-            onClick={() => { setActiveTab("brainstorm"); setHasSearched(false); setResults([]); }}
+            onClick={() => setActiveTab("brainstorm")}
           >
             <Wand2 size={14} />
             AI Brainstorm
           </button>
         </div>
 
-        {/* Search Bar */}
-        <form onSubmit={handleSearch} className={styles.searchForm}>
-          <AnimatePresence mode="wait">
-            {activeTab === "direct" ? (
+        {activeTab === "direct" ? (
+          <>
+            {/* Search Bar */}
+            <form onSubmit={handleDirectSearch} className={styles.searchForm}>
               <motion.div
-                key="direct"
                 className={styles.searchBar}
                 initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -6 }}
                 transition={{ duration: 0.2 }}
               >
                 <input
@@ -200,7 +385,6 @@ export default function DomainsPage() {
                   className={styles.searchInput}
                   autoComplete="off"
                 />
-                {/* TLD picker */}
                 <div className={styles.tldWrapper} ref={tldRef}>
                   <button
                     type="button"
@@ -228,7 +412,10 @@ export default function DomainsPage() {
                             role="option"
                             aria-selected={selectedTLD === tld}
                             className={`${styles.tldOption} ${selectedTLD === tld ? styles.tldOptionActive : ""}`}
-                            onClick={() => { setSelectedTLD(tld); setTldOpen(false); }}
+                            onClick={() => {
+                              setSelectedTLD(tld);
+                              setTldOpen(false);
+                            }}
                           >
                             {tld}
                           </li>
@@ -243,99 +430,93 @@ export default function DomainsPage() {
                   <span>Search</span>
                 </button>
               </motion.div>
-            ) : (
-              <motion.div
-                key="brainstorm"
-                className={styles.searchBar}
-                initial={{ opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -6 }}
-                transition={{ duration: 0.2 }}
-              >
-                <Sparkles size={16} className={styles.brainstormIcon} />
-                <input
-                  id="brainstorm-search-input"
-                  type="text"
-                  value={brainstormIdea}
-                  onChange={(e) => setBrainstormIdea(e.target.value)}
-                  placeholder="Describe your project idea (e.g. AI writing assistant for marketers)..."
-                  className={styles.searchInput}
-                  autoComplete="off"
-                />
-                <div className={styles.searchDivider} />
-                <button type="submit" className={styles.searchBtn} disabled={isSearching || !brainstormIdea.trim()}>
-                  {isSearching ? <Loader2 size={16} className={styles.spin} /> : <Wand2 size={16} />}
-                  <span>Generate</span>
-                </button>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </form>
+            </form>
 
-        {/* Category Filters */}
-        <div className={styles.filtersRow}>
-          <span className={styles.filterLabel}>Filter by:</span>
-          <div className={styles.filterChips} role="group" aria-label="Category filters">
-            {CATEGORIES.map((cat) => (
-              <button
-                key={cat}
-                className={`${styles.filterChip} ${activeCategory === cat ? styles.filterChipActive : ""}`}
-                onClick={() => setActiveCategory(cat)}
-              >
-                {cat}
-              </button>
-            ))}
-          </div>
-        </div>
+            {/* Results */}
+            <div className={styles.resultsSection}>
+              {isSearching && (
+                <div className={styles.searchingState}>
+                  <Loader2 size={28} className={styles.spin} />
+                  <p>Checking domain availability…</p>
+                </div>
+              )}
 
-        {/* Results */}
-        <div className={styles.resultsSection}>
-          {isSearching && (
-            <div className={styles.searchingState}>
-              <Loader2 size={28} className={styles.spin} />
-              <p>{activeTab === "brainstorm" ? "AI is brainstorming domain ideas…" : "Checking domain availability…"}</p>
+              {!isSearching && searchError && !hasSearched && (
+                <div className={styles.errorBanner}>
+                  <HelpCircle size={16} />
+                  <span>{searchError}</span>
+                </div>
+              )}
+
+              {!isSearching && !hasSearched && !searchError && (
+                <div className={styles.emptyState}>
+                  <div className={styles.emptyIcon}>
+                    <Globe size={32} />
+                  </div>
+                  <h2 className={styles.emptyTitle}>Search for your perfect domain name</h2>
+                  <p className={styles.emptyDesc}>
+                    Enter a name above and choose your preferred TLD — we check real availability via RDAP, plus a
+                    few alternate TLDs automatically.
+                  </p>
+                </div>
+              )}
+
+              {!isSearching && hasSearched && (
+                <AnimatePresence>
+                  <motion.div
+                    className={styles.resultsGrid}
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    transition={{ duration: 0.3 }}
+                  >
+                    {results.map((result, index) => (
+                      <DomainCard
+                        key={result.id}
+                        result={result}
+                        isSaved={isSaved(`${result.name}${result.tld}`)}
+                        onSave={() =>
+                          toggleWatchlist(
+                            `${result.name}${result.tld}`,
+                            result.priceLabel,
+                            result.status === "unverified" ? "unverified" : "buy",
+                          )
+                        }
+                        index={index}
+                      />
+                    ))}
+                  </motion.div>
+                </AnimatePresence>
+              )}
             </div>
-          )}
-
-          {!isSearching && !hasSearched && (
-            <div className={styles.emptyState}>
-              <div className={styles.emptyIcon}>
-                <Globe size={32} />
-              </div>
-              <h2 className={styles.emptyTitle}>
-                {activeTab === "brainstorm"
-                  ? "Describe your project and let AI find the perfect domain"
-                  : "Search for your perfect domain name"}
-              </h2>
-              <p className={styles.emptyDesc}>
-                {activeTab === "brainstorm"
-                  ? "Enter a brief description of your idea and we'll generate creative, available domain names tailored to your project."
-                  : "Enter a name above and choose your preferred TLD to check availability instantly."}
-              </p>
-            </div>
-          )}
-
-          {!isSearching && hasSearched && (
-            <AnimatePresence>
-              <motion.div
-                className={styles.resultsGrid}
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ duration: 0.3 }}
-              >
-                {filteredResults.map((result, index) => (
-                  <DomainCard
-                    key={result.id}
-                    result={result}
-                    isSaved={savedIds.has(result.id)}
-                    onSave={() => toggleSave(result)}
-                    index={index}
-                  />
-                ))}
-              </motion.div>
-            </AnimatePresence>
-          )}
-        </div>
+          </>
+        ) : (
+          <BrainstormSection
+            wizardStep={wizardStep}
+            setWizardStep={setWizardStep}
+            selectedStyle={selectedStyle}
+            setSelectedStyle={setSelectedStyle}
+            selectedRandomness={selectedRandomness}
+            setSelectedRandomness={setSelectedRandomness}
+            brainstormIdea={brainstormIdea}
+            setBrainstormIdea={setBrainstormIdea}
+            resultCount={resultCount}
+            setResultCount={setResultCount}
+            settingsOpen={settingsOpen}
+            setSettingsOpen={setSettingsOpen}
+            settingsRef={settingsRef}
+            wizardCanAdvance={wizardCanAdvance}
+            onNext={handleWizardNext}
+            isBrainstorming={isBrainstorming}
+            hasBrainstormed={hasBrainstormed}
+            brainstormResults={brainstormResults}
+            brainstormAvailability={brainstormAvailability}
+            brainstormError={brainstormError}
+            onReset={resetWizard}
+            isSaved={isSaved}
+            onToggleSave={(domain, price) => toggleWatchlist(domain, price, "buy")}
+            onPreview={openPreview}
+          />
+        )}
       </div>
 
       {/* ── Right Sidebar ─────────────────────────────────────────── */}
@@ -364,10 +545,13 @@ export default function DomainsPage() {
                 >
                   <div className={styles.watchlistItemLeft}>
                     <span className={styles.watchlistDomain}>{item.domain}</span>
-                    <span className={`${styles.watchlistPrice} ${
-                      item.type === "premium" ? styles.pricePremium :
-                      item.type === "offer" ? styles.priceOffer : styles.priceBuy
-                    }`}>{item.price}</span>
+                    <span
+                      className={`${styles.watchlistPrice} ${
+                        item.type === "unverified" ? styles.priceOffer : styles.priceBuy
+                      }`}
+                    >
+                      {item.price}
+                    </span>
                   </div>
                   <button
                     className={styles.watchlistRemove}
@@ -380,17 +564,12 @@ export default function DomainsPage() {
               ))}
             </AnimatePresence>
 
-            {watchlist.length === 0 && (
-              <p className={styles.watchlistEmpty}>No domains saved yet.</p>
-            )}
+            {watchlist.length === 0 && <p className={styles.watchlistEmpty}>No domains saved yet.</p>}
           </div>
 
           {watchlist.length > 3 && (
-            <button
-              className={styles.viewAllBtn}
-              onClick={() => setShowWatchlistAll((v) => !v)}
-            >
-              {showWatchlistAll ? "Show Less" : `View All Saved`}
+            <button className={styles.viewAllBtn} onClick={() => setShowWatchlistAll((v) => !v)}>
+              {showWatchlistAll ? "Show Less" : "View All Saved"}
               <ArrowRight size={13} className={showWatchlistAll ? styles.arrowUp : ""} />
             </button>
           )}
@@ -398,13 +577,12 @@ export default function DomainsPage() {
 
         {/* Feature Banner */}
         <div className={styles.featureBanner}>
-          <span className={styles.featureBannerLabel}>NEW FEATURE</span>
-          <p className={styles.featureBannerTitle}>
-            Domain Privacy included for life.
+          <span className={styles.featureBannerLabel}>HOW PRICING WORKS</span>
+          <p className={styles.featureBannerTitle}>Real availability, reference pricing.</p>
+          <p className={styles.featureBannerSub}>
+            Availability is checked live via RDAP. Prices shown are typical registrar rates — click Register for the
+            exact live price.
           </p>
-          <button className={styles.featureLearnMore}>
-            Learn more <ArrowRight size={13} />
-          </button>
         </div>
 
         {/* Market Trends */}
@@ -447,11 +625,25 @@ export default function DomainsPage() {
           </p>
         </div>
       </aside>
+
+      {/* ── Candidate Preview Modal ─────────────────────────────────── */}
+      <AnimatePresence>
+        {previewCandidate && (
+          <CandidatePreviewModal
+            candidate={previewCandidate}
+            domains={previewDomains}
+            loading={previewLoading}
+            isSaved={isSaved}
+            onToggleSave={(domain, price) => toggleWatchlist(domain, price, "buy")}
+            onClose={() => setPreviewCandidate(null)}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 }
 
-// ── Domain Card Component ──────────────────────────────────────────────────────
+// ── Domain Card Component (Direct Search) ──────────────────────────────────────
 function DomainCard({
   result,
   isSaved,
@@ -465,56 +657,58 @@ function DomainCard({
 }) {
   const isAvailable = result.status === "available";
   const isTaken = result.status === "taken";
-  const isPremium = result.status === "premium";
+  const isUnverified = result.status === "unverified";
+  const fullDomain = `${result.name}${result.tld}`;
 
   return (
     <motion.div
-      className={`${styles.domainCard} ${isTaken ? styles.domainCardTaken : ""} ${isPremium ? styles.domainCardPremium : ""}`}
+      className={`${styles.domainCard} ${isTaken ? styles.domainCardTaken : ""} ${
+        isUnverified ? styles.domainCardUnverified : ""
+      }`}
       initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3, delay: index * 0.06, ease: [0.16, 1, 0.3, 1] }}
     >
-      {/* Card Top */}
       <div className={styles.cardTop}>
         <div className={styles.cardNameRow}>
-          <span className={`${styles.statusDot} ${
-            isAvailable ? styles.dotAvailable : isTaken ? styles.dotTaken : styles.dotPremium
-          }`} />
+          <span
+            className={`${styles.statusDot} ${
+              isAvailable ? styles.dotAvailable : isTaken ? styles.dotTaken : styles.dotUnverified
+            }`}
+          />
           <div className={styles.domainName}>
             <span className={styles.domainBase}>{result.name}</span>
             <span className={styles.domainTld}>{result.tld}</span>
           </div>
-          {isPremium && (
-            <span className={styles.premiumBadge}>Premium</span>
-          )}
         </div>
         <div className={styles.cardMeta}>
-          <span className={`${styles.statusLabel} ${
-            isAvailable ? styles.statusAvailable : isTaken ? styles.statusTaken : styles.statusPremiumLabel
-          }`}>
-            {isAvailable ? "Available" : isTaken ? "Taken" : "Available (Premium)"}
+          <span
+            className={`${styles.statusLabel} ${
+              isAvailable ? styles.statusAvailable : isTaken ? styles.statusTaken : styles.statusUnverified
+            }`}
+          >
+            {isAvailable ? "Available" : isTaken ? "Taken" : "Not verified"}
           </span>
           <span className={styles.priceTag}>{result.priceLabel}</span>
         </div>
       </div>
 
-      {/* Card Actions */}
       <div className={styles.cardActions}>
         {isAvailable && (
-          <button className={styles.registerBtn}>
+          <a href={namecheapUrl(fullDomain)} target="_blank" rel="noopener noreferrer" className={styles.registerBtn}>
             Register
-          </button>
+          </a>
         )}
         {isTaken && (
-          <button className={styles.offerBtn}>
-            Make Offer
-          </button>
+          <a href={namecheapUrl(fullDomain)} target="_blank" rel="noopener noreferrer" className={styles.offerBtn}>
+            Check details
+          </a>
         )}
-        {isPremium && (
-          <button className={styles.registerBtn}>
+        {isUnverified && (
+          <a href={namecheapUrl(fullDomain)} target="_blank" rel="noopener noreferrer" className={styles.offerBtn}>
             <ExternalLink size={13} />
-            Buy Domain
-          </button>
+            Check manually
+          </a>
         )}
         <button
           className={`${styles.saveBtn} ${isSaved ? styles.saveBtnSaved : ""}`}
@@ -526,5 +720,441 @@ function DomainCard({
         </button>
       </div>
     </motion.div>
+  );
+}
+
+// ── AI Brainstorm Section (3-step wizard + results) ─────────────────────────────
+function BrainstormSection({
+  wizardStep,
+  setWizardStep,
+  selectedStyle,
+  setSelectedStyle,
+  selectedRandomness,
+  setSelectedRandomness,
+  brainstormIdea,
+  setBrainstormIdea,
+  resultCount,
+  setResultCount,
+  settingsOpen,
+  setSettingsOpen,
+  settingsRef,
+  wizardCanAdvance,
+  onNext,
+  isBrainstorming,
+  hasBrainstormed,
+  brainstormResults,
+  brainstormAvailability,
+  brainstormError,
+  onReset,
+  isSaved,
+  onToggleSave,
+  onPreview,
+}: {
+  wizardStep: "style" | "randomness" | "brand";
+  setWizardStep: (s: "style" | "randomness" | "brand") => void;
+  selectedStyle: NameStyle;
+  setSelectedStyle: (s: NameStyle) => void;
+  selectedRandomness: Randomness;
+  setSelectedRandomness: (r: Randomness) => void;
+  brainstormIdea: string;
+  setBrainstormIdea: (v: string) => void;
+  resultCount: number;
+  setResultCount: (n: number) => void;
+  settingsOpen: boolean;
+  setSettingsOpen: (v: boolean | ((prev: boolean) => boolean)) => void;
+  settingsRef: React.RefObject<HTMLDivElement>;
+  wizardCanAdvance: boolean;
+  onNext: () => void;
+  isBrainstorming: boolean;
+  hasBrainstormed: boolean;
+  brainstormResults: NameCandidate[];
+  brainstormAvailability: Record<string, DomainCheckResult>;
+  brainstormError: string | null;
+  onReset: () => void;
+  isSaved: (domain: string) => boolean;
+  onToggleSave: (domain: string, priceLabel: string) => void;
+  onPreview: (candidate: NameCandidate) => void;
+}) {
+  if (hasBrainstormed) {
+    return (
+      <div className={styles.brainstormResultsWrap}>
+        <div className={styles.brainstormResultsHeader}>
+          <div>
+            <h2 className={styles.brainstormResultsTitle}>{brainstormResults.length} name ideas</h2>
+            <p className={styles.brainstormResultsSub}>
+              Generated with <strong>{selectedStyle}</strong> style, <strong>{selectedRandomness.toLowerCase()}</strong>{" "}
+              randomness. Green check = confirmed available right now.
+            </p>
+          </div>
+          <button type="button" className={styles.brainstormRestartBtn} onClick={onReset}>
+            <ArrowLeft size={14} />
+            <span>New brainstorm</span>
+          </button>
+        </div>
+
+        {isBrainstorming && (
+          <div className={styles.searchingState}>
+            <Loader2 size={28} className={styles.spin} />
+            <p>AI is brainstorming names…</p>
+          </div>
+        )}
+
+        {!isBrainstorming && (
+          <div className={styles.brainstormGrid}>
+            {brainstormResults.map((candidate, index) => {
+              const topDomain = candidate.domains[0];
+              const check = topDomain ? brainstormAvailability[topDomain] : undefined;
+              return (
+                <BrainstormResultCard
+                  key={`${candidate.name}-${index}`}
+                  candidate={candidate}
+                  index={index}
+                  isVerifiedAvailable={check?.available === true}
+                  isSaved={topDomain ? isSaved(topDomain) : false}
+                  onSave={() => topDomain && onToggleSave(topDomain, check?.price || "See price")}
+                  onOpen={() => onPreview(candidate)}
+                />
+              );
+            })}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className={styles.wizardCard}>
+      {/* Step tabs + settings */}
+      <div className={styles.wizardTabsRow}>
+        <div className={styles.wizardTabs}>
+          <button
+            type="button"
+            className={`${styles.wizardTab} ${wizardStep === "style" ? styles.wizardTabActive : ""}`}
+            onClick={() => setWizardStep("style")}
+          >
+            Name Style
+          </button>
+          <button
+            type="button"
+            className={`${styles.wizardTab} ${wizardStep === "randomness" ? styles.wizardTabActive : ""}`}
+            onClick={() => setWizardStep("randomness")}
+          >
+            Randomness
+          </button>
+          <button
+            type="button"
+            className={`${styles.wizardTab} ${wizardStep === "brand" ? styles.wizardTabActive : ""}`}
+            onClick={() => setWizardStep("brand")}
+          >
+            Brand Info
+          </button>
+        </div>
+
+        <div className={styles.settingsWrapper} ref={settingsRef}>
+          <button
+            type="button"
+            className={styles.settingsGearBtn}
+            onClick={() => setSettingsOpen((o) => !o)}
+            aria-label="Brainstorm settings"
+            aria-expanded={settingsOpen}
+          >
+            <Settings size={18} />
+          </button>
+          <AnimatePresence>
+            {settingsOpen && (
+              <motion.div
+                className={styles.settingsPanel}
+                initial={{ opacity: 0, y: -4, scale: 0.97 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -4, scale: 0.97 }}
+                transition={{ duration: 0.15 }}
+              >
+                <label className={styles.settingsLabel}>
+                  Number of results
+                  <select
+                    className={styles.settingsSelect}
+                    value={resultCount}
+                    onChange={(e) => setResultCount(Number(e.target.value))}
+                  >
+                    {RESULT_COUNT_OPTIONS.map((n) => (
+                      <option key={n} value={n}>
+                        {n} names
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+      </div>
+
+      {/* Step content */}
+      <AnimatePresence mode="wait">
+        {wizardStep === "style" && (
+          <motion.div
+            key="style"
+            initial={{ opacity: 0, x: 8 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -8 }}
+            transition={{ duration: 0.18 }}
+          >
+            <h2 className={styles.wizardHeading}>Select a name style</h2>
+            <div className={styles.styleGrid}>
+              {STYLE_OPTIONS.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  className={`${styles.styleCard} ${selectedStyle === opt.id ? styles.styleCardActive : ""}`}
+                  onClick={() => setSelectedStyle(opt.id)}
+                >
+                  <span className={styles.styleRadio} />
+                  <span className={styles.styleCardText}>
+                    <span className={styles.styleCardLabelRow}>
+                      <span className={styles.styleCardLabel}>{opt.label}</span>
+                      {opt.badge && <span className={styles.styleBadgeNew}>{opt.badge}</span>}
+                    </span>
+                    <span className={styles.styleCardExample}>{opt.example}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </motion.div>
+        )}
+
+        {wizardStep === "randomness" && (
+          <motion.div
+            key="randomness"
+            initial={{ opacity: 0, x: 8 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -8 }}
+            transition={{ duration: 0.18 }}
+          >
+            <h2 className={styles.wizardHeading}>Select generation randomness</h2>
+            <div className={styles.randomnessList}>
+              {RANDOMNESS_OPTIONS.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  className={`${styles.randomnessCard} ${selectedRandomness === opt.id ? styles.styleCardActive : ""}`}
+                  onClick={() => setSelectedRandomness(opt.id)}
+                >
+                  <span className={styles.styleRadio} />
+                  <span className={styles.styleCardText}>
+                    <span className={styles.styleCardLabel}>{opt.label}</span>
+                    <span className={styles.styleCardExample}>{opt.desc}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </motion.div>
+        )}
+
+        {wizardStep === "brand" && (
+          <motion.div
+            key="brand"
+            initial={{ opacity: 0, x: 8 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -8 }}
+            transition={{ duration: 0.18 }}
+          >
+            <h2 className={styles.wizardHeading}>Describe your brand</h2>
+            <textarea
+              className={styles.brandTextarea}
+              value={brainstormIdea}
+              onChange={(e) => setBrainstormIdea(e.target.value)}
+              placeholder="Describe your project idea (e.g. AI writing assistant for marketers that turns bullet points into full drafts)..."
+              rows={4}
+              maxLength={800}
+            />
+            <div className={styles.brandCharCount}>{brainstormIdea.length} / 800</div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {brainstormError && <p className={styles.wizardError}>{brainstormError}</p>}
+
+      <div className={styles.wizardFooter}>
+        <button
+          type="button"
+          className={styles.wizardNextBtn}
+          onClick={onNext}
+          disabled={!wizardCanAdvance || isBrainstorming}
+        >
+          {isBrainstorming ? (
+            <>
+              <Loader2 size={15} className={styles.spin} />
+              <span>Generating...</span>
+            </>
+          ) : wizardStep === "brand" ? (
+            <>
+              <Sparkles size={15} />
+              <span>Generate Names</span>
+            </>
+          ) : (
+            <span>Next</span>
+          )}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ── Brainstorm Result Card (Namelix-style typography variety) ──────────────────
+function BrainstormResultCard({
+  candidate,
+  index,
+  isVerifiedAvailable,
+  isSaved,
+  onSave,
+  onOpen,
+}: {
+  candidate: NameCandidate;
+  index: number;
+  isVerifiedAvailable: boolean;
+  isSaved: boolean;
+  onSave: () => void;
+  onOpen: () => void;
+}) {
+  const { palette, font } = getCardVisual(candidate.name);
+
+  return (
+    <motion.div
+      className={styles.brainstormCard}
+      style={{ background: palette.bg }}
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.25, delay: Math.min(index * 0.03, 0.5) }}
+      onClick={onOpen}
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") onOpen();
+      }}
+    >
+      {isVerifiedAvailable && (
+        <span className={styles.brainstormCheckBadge} title=".com confirmed available">
+          <Check size={13} strokeWidth={3} />
+        </span>
+      )}
+      <button
+        type="button"
+        className={styles.brainstormHeart}
+        style={{ color: palette.color }}
+        onClick={(e) => {
+          e.stopPropagation();
+          onSave();
+        }}
+        aria-label={isSaved ? "Remove from watchlist" : "Save to watchlist"}
+      >
+        <Heart size={16} fill={isSaved ? "currentColor" : "none"} />
+      </button>
+      <span className={styles.brainstormName} style={{ ...font, color: palette.color }}>
+        {candidate.name}
+      </span>
+    </motion.div>
+  );
+}
+
+// ── Candidate Preview Modal ───────────────────────────────────────────────────
+function CandidatePreviewModal({
+  candidate,
+  domains,
+  loading,
+  isSaved,
+  onToggleSave,
+  onClose,
+}: {
+  candidate: NameCandidate;
+  domains: DomainCheckResult[];
+  loading: boolean;
+  isSaved: (domain: string) => boolean;
+  onToggleSave: (domain: string, priceLabel: string) => void;
+  onClose: () => void;
+}) {
+  const { palette, font } = getCardVisual(candidate.name);
+
+  return (
+    <div className={styles.modalOverlay} onClick={onClose}>
+      <motion.div
+        className={styles.previewModalCard}
+        initial={{ opacity: 0, scale: 0.95, y: 10 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        exit={{ opacity: 0, scale: 0.95, y: 10 }}
+        transition={{ duration: 0.2 }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <button type="button" className={styles.previewCloseBtn} onClick={onClose} aria-label="Close">
+          <X size={18} />
+        </button>
+
+        <div className={styles.previewHero} style={{ background: palette.bg }}>
+          <span className={styles.previewHeroName} style={{ ...font, color: palette.color }}>
+            {candidate.name}
+          </span>
+        </div>
+
+        <div className={styles.previewBody}>
+          <span className={styles.previewStyleTag}>{candidate.style}</span>
+          <p className={styles.previewRationale}>{candidate.rationale}</p>
+
+          <h4 className={styles.previewDomainsTitle}>Domain availability</h4>
+          {loading ? (
+            <div className={styles.previewLoadingRow}>
+              <Loader2 size={16} className={styles.spin} />
+              <span>Checking real availability…</span>
+            </div>
+          ) : (
+            <div className={styles.previewDomainsList}>
+              {domains.map((d) => {
+                const isAvailable = d.available === true;
+                const isTaken = d.available === false;
+                const domainSaved = isSaved(d.domain);
+                return (
+                  <div key={d.domain} className={styles.previewDomainRow}>
+                    <span
+                      className={`${styles.statusDot} ${
+                        isAvailable ? styles.dotAvailable : isTaken ? styles.dotTaken : styles.dotUnverified
+                      }`}
+                    />
+                    <span className={styles.previewDomainName}>{d.domain}</span>
+                    <span className={styles.previewDomainPrice}>
+                      {isAvailable ? d.price || "—" : isTaken ? "Taken" : "Not verified"}
+                    </span>
+                    {isAvailable ? (
+                      <a
+                        href={namecheapUrl(d.domain)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={styles.previewRegisterBtn}
+                      >
+                        Register
+                      </a>
+                    ) : (
+                      <button
+                        type="button"
+                        className={styles.previewSaveBtn}
+                        onClick={() => onToggleSave(d.domain, isTaken ? "Taken" : "Not verified")}
+                      >
+                        {domainSaved ? <BookmarkCheck size={14} /> : <Bookmark size={14} />}
+                      </button>
+                    )}
+                    {isAvailable && (
+                      <button
+                        type="button"
+                        className={styles.previewSaveBtn}
+                        onClick={() => onToggleSave(d.domain, d.price || "See price")}
+                      >
+                        {domainSaved ? <BookmarkCheck size={14} /> : <Bookmark size={14} />}
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </motion.div>
+    </div>
   );
 }

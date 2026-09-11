@@ -13,6 +13,7 @@ import { redis } from "./redis";
 import authRoutes from "./routes/auth";
 import billingRoutes from "./routes/billing";
 import documentRoutes from "./routes/documents";
+import domainsRoutes from "./routes/domains";
 import exportRoutes from "./routes/export";
 import generationRoutes from "./routes/generation";
 import healthRoutes from "./routes/health";
@@ -150,6 +151,7 @@ const start = async () => {
     await server.register(modelsRoutes, { prefix: "/api/v1" });
     await server.register(promptsRoutes, { prefix: "/api/v1" });
     await server.register(namingRoutes, { prefix: "/api/v1" });
+    await server.register(domainsRoutes, { prefix: "/api/v1" });
     await server.register(healthRoutes);
 
     const port = parseInt(process.env.PORT || "3001", 10);

@@ -4,9 +4,23 @@ import { z } from "zod";
 import { namingAgent } from "../services/agents/naming-agent";
 import { resolveAiProvider } from "../services/ai/resolve-user-provider";
 
+const NAME_STYLES = [
+  "Auto",
+  "Brandable",
+  "Evocative",
+  "Short phrase",
+  "Compound",
+  "Alternate spelling",
+  "Non-English",
+  "Real words",
+] as const;
+
 const suggestSchema = z.object({
   idea: z.string().trim().min(10, "idea must be at least 10 characters").max(4000),
   category: z.string().max(100).optional(),
+  style: z.enum(NAME_STYLES).optional(),
+  randomness: z.enum(["Low", "Medium", "High"]).optional(),
+  candidateCount: z.number().int().min(4).max(20).optional(),
 });
 
 export default async function namingRoutes(server: FastifyInstance) {
@@ -34,6 +48,9 @@ export default async function namingRoutes(server: FastifyInstance) {
         const result = await namingAgent.execute(aiProvider, {
           idea: body.idea,
           category: body.category,
+          style: body.style,
+          randomness: body.randomness,
+          candidateCount: body.candidateCount,
         });
 
         return reply.send({
