@@ -46,4 +46,18 @@ describe('RateLimiter', () => {
     const handler = rateLimiter.handler();
     expect(typeof handler).toBe('function');
   });
+
+  it('rejects requests after the limit even when Redis is unavailable', async () => {
+    const results = await Promise.all(Array.from({ length: 8 }, () => rateLimiter.check(mockRequest)));
+    expect(results.filter(result => result.allowed)).toHaveLength(5);
+    expect(results.filter(result => !result.allowed)).toHaveLength(3);
+  });
+
+  it('returns 429 when the bucket is full', async () => {
+    for (let attempt = 0; attempt < 5; attempt += 1) await rateLimiter.check(mockRequest);
+    const reply = { header: vi.fn(), status: vi.fn().mockReturnThis(), send: vi.fn() };
+    await rateLimiter.handler()(mockRequest, reply as never);
+    expect(reply.status).toHaveBeenCalledWith(429);
+    expect(reply.header).toHaveBeenCalledWith('Retry-After', expect.any(Number));
+  });
 });

@@ -35,9 +35,9 @@ const memorySchema = z
 
 const createProjectSchema = z.object({
   title: z.string().min(1).max(256),
-  description: z.string().min(1),
+  description: z.string().trim().min(1).max(12000),
   /** Full original idea/brief. Defaults to `description` when omitted. */
-  prompt: z.string().min(1).optional(),
+  prompt: z.string().trim().min(1).max(12000).optional(),
   techPreferences: z.record(z.any()).optional().default({}),
   memory: memorySchema,
   scaleTarget: z
@@ -74,7 +74,7 @@ async function getOwnedProject(id: string, userId: string) {
     .limit(1);
 
   if (!project) return { ok: false as const, error: "not_found" as const };
-  if (project.userId !== userId && !project.isPublic) {
+  if (project.userId !== userId) {
     return { ok: false as const, error: "forbidden" as const };
   }
   return { ok: true as const, project };

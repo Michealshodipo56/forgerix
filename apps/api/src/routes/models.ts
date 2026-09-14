@@ -1,4 +1,6 @@
 import type { FastifyInstance, FastifyRequest, FastifyReply } from "fastify";
+import { z } from "zod";
+import { apiRateLimit } from "../middleware/rate-limit";
 
 // Model lists per provider — shown as fallback if live fetch fails
 const EVOMAP_MODELS = [
@@ -137,6 +139,14 @@ async function fetchModelsFromProvider(
 }
 
 export default async function modelsRoutes(server: FastifyInstance) {
+  server.addHook("preValidation", async (request, reply) => {
+    try {
+      await request.jwtVerify();
+    } catch {
+      return reply.code(401).send({ error: "Unauthorized" });
+    }
+  });
+  server.addHook("preHandler", apiRateLimit.handler());
   /**
    * Detect provider and list available models for an API key
    * POST /api/v1/models/detect
@@ -145,16 +155,15 @@ export default async function modelsRoutes(server: FastifyInstance) {
   server.post(
     "/models/detect",
     async (request: FastifyRequest, reply: FastifyReply) => {
-      const { apiKey } = request.body as { apiKey?: string };
-
-      if (!apiKey || typeof apiKey !== "string" || apiKey.trim() === "") {
+      const parsed = z.object({ apiKey: z.string().trim().min(1).max(512) }).safeParse(request.body);
+      if (!parsed.success) {
         return reply.code(400).send({
           success: false,
-          error: "apiKey is required",
+          error: "Provide an API key between 1 and 512 characters.",
         });
       }
 
-      const trimmedKey = apiKey.trim();
+      const trimmedKey = parsed.data.apiKey;
       const provider = detectProvider(trimmedKey);
       const models = await fetchModelsFromProvider(trimmedKey, provider);
 

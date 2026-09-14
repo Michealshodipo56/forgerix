@@ -414,9 +414,9 @@ export default function DashboardPage() {
   const filteredProjects = useMemo(() => {
     return projects.filter((p) => {
       const matchesSearch =
-        p.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (p.title || p.name).toLowerCase().includes(searchQuery.toLowerCase()) ||
         p.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        p.techStack.some((t) => t.toLowerCase().includes(searchQuery.toLowerCase()));
+        getTechTags(p).some((t) => t.toLowerCase().includes(searchQuery.toLowerCase()));
 
       const matchesStatus =
         statusFilter === "all" ||
@@ -427,7 +427,7 @@ export default function DashboardPage() {
     });
   }, [projects, searchQuery, statusFilter]);
 
-  const totalGenerations = projects.reduce((acc, p) => acc + (p.generationCount || 0), 0);
+  const totalDocuments = projects.reduce((acc, p) => acc + (p.documentsCount || 0), 0);
 
   return (
     <div className={styles.dashboardContainer}>
@@ -482,7 +482,7 @@ export default function DashboardPage() {
             <div className={styles.heroTagsRow}>
               <span className={styles.heroTagItem}>
                 <Sparkles size={13} className={styles.heroTagIcon} />
-                <span>11 AI Agents</span>
+                <span>13 AI Agents</span>
               </span>
               <span className={styles.heroTagItem}>
                 <Plus size={13} className={styles.heroTagIcon} />
@@ -629,8 +629,8 @@ export default function DashboardPage() {
                             <Bot size={18} />
                           </div>
                           <div>
-                            <h3 className={styles.cardTitle}>{project.title}</h3>
-                            <span className={styles.cardSubId}>{project.subId}</span>
+                            <h3 className={styles.cardTitle}>{project.title || project.name}</h3>
+                            <span className={styles.cardSubId}>ID: {project.id.slice(0, 8).toUpperCase()}</span>
                           </div>
                         </div>
 
@@ -644,8 +644,8 @@ export default function DashboardPage() {
 
                       <div className={styles.progressContainer}>
                         <div className={styles.progressLabelRow}>
-                          <span>Status: <strong>{project.statusText}</strong></span>
-                          <span>{project.progress}%</span>
+                          <span>Status: <strong>{status.label}</strong></span>
+                          <span>{getDisplayProgress(project)}%</span>
                         </div>
                         <div className={styles.track}>
                           <div
@@ -656,13 +656,13 @@ export default function DashboardPage() {
                                   ? styles.barFillCompleted
                                   : styles.barFillDraft
                             }`}
-                            style={{ width: `${project.progress}%` }}
+                            style={{ width: `${getDisplayProgress(project)}%` }}
                           />
                         </div>
                       </div>
 
                       <div className={styles.techRow}>
-                        {project.techStack.map((tech) => (
+                        {getTechTags(project).map((tech) => (
                           <span key={tech} className={styles.techTag}>
                             {tech}
                           </span>
@@ -747,8 +747,8 @@ export default function DashboardPage() {
             <div className={styles.statsRow}>
               {[
                 { label: "Projects Created", val: projects.length, icon: Folder, color: "#5b42f3", bg: "rgba(91,66,243,0.1)" },
-                { label: "Documents Generated", val: totalGenerations, icon: FileText, color: "#059669", bg: "rgba(5,150,105,0.1)" },
-                { label: "AI Agents Ready", val: 11, icon: Bot, color: "#ea580c", bg: "rgba(234,88,12,0.1)" },
+                { label: "Documents Generated", val: totalDocuments, icon: FileText, color: "#059669", bg: "rgba(5,150,105,0.1)" },
+                { label: "AI Agents Ready", val: 13, icon: Bot, color: "#ea580c", bg: "rgba(234,88,12,0.1)" },
                 { label: "Possibilities", val: "∞", icon: Sparkles, color: "#7c3aed", bg: "rgba(124,58,237,0.1)" },
               ].map((st) => {
                 const Icon = st.icon;
@@ -884,8 +884,12 @@ export default function DashboardPage() {
                 <button
                   type="button"
                   onClick={() => {
-                    deleteProject(confirmDeleteId);
+                    const id = confirmDeleteId;
                     setConfirmDeleteId(null);
+                    if (!id) return;
+                    void deleteProject(id).catch(() => {
+                      toast({ title: "Failed to delete project", variant: "error" });
+                    });
                   }}
                   style={{
                     padding: "9px 20px",

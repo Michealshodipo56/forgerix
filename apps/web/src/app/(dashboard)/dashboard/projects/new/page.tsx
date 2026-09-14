@@ -34,9 +34,10 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import React, { Suspense, useState, useRef, useEffect } from "react";
 
-import { useProjects, ProjectLimitError, type UserProject } from "@/context/ProjectsContext";
 import { DocumentViewer } from "@/components/documents/DocumentViewer";
 import GenerationProgress, { type ProgressUpdate } from "@/components/GenerationProgress/GenerationProgress";
+import { useNotifications } from "@/context/NotificationsContext";
+import { useProjects, ProjectLimitError } from "@/context/ProjectsContext";
 import { readAgentGenerationOptions } from "@/lib/agentPipeline";
 import { namingApi } from "@/lib/api/naming";
 import { decorateDomains, type Domain } from "@/lib/domainDecoration";
@@ -334,13 +335,14 @@ function DomainRow({ domain }: { domain: Domain }) {
 // ── Generating Animation ───────────────────────────────────────────────────────
 function NewProjectPageInner() {
   const searchParams = useSearchParams();
-  const { addProject, updateProject: updateLocalProject, projectLimitReached, maxProjects, projects } = useProjects();
+  const { refresh: refreshProjects, patchProjectLocal, projectLimitReached, maxProjects, projects } = useProjects();
+  const { addNotification } = useNotifications();
   const [idea, setIdea] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
   const [generationJobId, setGenerationJobId] = useState<string | null>(null);
   const [apiProjectId, setApiProjectId] = useState<string | null>(null);
   const [generated, setGenerated] = useState(false);
-  const [createdProject, setCreatedProject] = useState<UserProject | null>(null);
+  const [createdProjectId, setCreatedProjectId] = useState<string | null>(null);
   const [documents, setDocuments] = useState<ProjectDocument[]>([]);
   const [domains, setDomains] = useState<Domain[]>([]);
   const [isRefreshingDomains, setIsRefreshingDomains] = useState(false);
@@ -399,7 +401,7 @@ function NewProjectPageInner() {
       }
 
       await projectsAPI.updateProject(projectId, { name: top.name });
-      updateLocalProject(projectId, { title: top.name, name: top.name });
+      patchProjectLocal(projectId, { title: top.name, name: top.name });
     } catch (err) {
       console.error("Failed to refine project name/domains:", err);
     }
@@ -425,22 +427,25 @@ function NewProjectPageInner() {
       setDocuments(generatedDocs);
       setDomains(generatedDomains);
 
-      const newProj = addProject({
-        idea,
-        projectId: apiProjectId,
-        name: resolvedNameRef.current || undefined,
-        documents: generatedDocs.map((d) => ({
-          id: d.id,
-          title: d.title,
-          iconName: d.id,
-          status: d.status,
-          content: d.content,
-          color: d.color,
-        })),
-        domains: generatedDomains,
+      const title = resolvedNameRef.current || fallbackProjectTitle(idea);
+      addNotification({
+        title: "Blueprint Synthesized ✓",
+        sub: `"${title}" project blueprint generated successfully!`,
+        link: `/dashboard/projects/${apiProjectId}`,
+        type: "project",
       });
+      const availableDomain = generatedDomains.find((d) => d.available);
+      if (availableDomain) {
+        addNotification({
+          title: "Domain Name Available!",
+          sub: `${availableDomain.name} is available for purchase at ${availableDomain.price}`,
+          link: `/dashboard/projects/${apiProjectId}`,
+          type: "domain",
+        });
+      }
 
-      setCreatedProject({ ...newProj, id: apiProjectId });
+      void refreshProjects();
+      setCreatedProjectId(apiProjectId);
       setGenerated(true);
     } catch (err) {
       setGenerationError(
@@ -765,9 +770,9 @@ function NewProjectPageInner() {
                     <DownloadCloud size={14} />
                     <span>Download All</span>
                   </button>
-                  {createdProject && (
+                  {createdProjectId && (
                     <Link
-                      href={`/dashboard/projects/${createdProject.id}`}
+                      href={`/dashboard/projects/${createdProjectId}`}
                       className={styles.downloadAllBtn}
                       style={{ background: "#5b42f3", color: "#ffffff", border: "none", textDecoration: "none" }}
                     >
@@ -869,7 +874,7 @@ function NewProjectPageInner() {
           <DocumentViewer
             document={{
               id: selectedDoc.id,
-              projectId: createdProject?.id || "preview",
+              projectId: createdProjectId || "preview",
               documentType: selectedDoc.id,
               title: selectedDoc.title,
               content: selectedDoc.content,

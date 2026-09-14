@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyRequest, FastifyReply } from "fastify";
 import { z } from "zod";
+import { generationRateLimit } from "../middleware/rate-limit";
 
 import { promptEnhancerAgent } from "../services/agents/prompt-enhancer-agent";
 import { resolveAiProvider, resolveDefaultModel } from "../services/ai/resolve-user-provider";
@@ -12,6 +13,7 @@ const enhanceSchema = z.object({
 });
 
 export default async function promptsRoutes(server: FastifyInstance) {
+  server.addHook("preHandler", generationRateLimit.handler());
   server.addHook("preValidation", async (request, reply) => {
     try {
       await request.jwtVerify();

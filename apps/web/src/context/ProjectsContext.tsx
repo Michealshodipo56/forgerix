@@ -64,7 +64,7 @@ export function ProjectsProvider({ children }: { children: React.ReactNode }) {
 
   const activeCount = projects.filter((p) => p.status === "completed" || p.status === "generating").length;
   const completedCount = projects.filter((p) => p.status === "completed").length;
-  const projectLimitReached = projects.length >= maxProjects;
+  const projectLimitReached = false;
   const canCreateProject = !projectLimitReached;
 
   return (

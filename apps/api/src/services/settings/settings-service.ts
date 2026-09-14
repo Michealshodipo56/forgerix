@@ -1,5 +1,5 @@
 import bcrypt from "bcrypt";
-import { eq, and } from "drizzle-orm";
+import { eq, and, sql } from "drizzle-orm";
 
 import { db } from "../../db";
 import {
@@ -56,6 +56,7 @@ export class SettingsService {
       [settings] = await db
         .insert(userSettings)
         .values({ userId })
+        .onConflictDoUpdate({ target: userSettings.userId, set: { userId } })
         .returning();
     }
 
@@ -78,22 +79,16 @@ export class SettingsService {
     userId: string,
     updates: Partial<UserSettings>
   ): Promise<UserSettings> {
-    // Ensure user settings record exists
-    const current = await this.getUserSettings(userId);
-
-    // These columns are jsonb — a plain `.set()` would replace the whole
-    // object and silently drop any sibling keys the caller didn't include
-    // (e.g. saving just `defaultAiModel` would wipe out `autoSave` etc.).
-    // Merge onto the existing stored value instead.
-    const merged: Partial<UserSettings> = { ...updates };
+    await this.getUserSettings(userId);
+    const merged: Parameters<ReturnType<typeof db.update<typeof userSettings>>["set"]>[0] = { ...updates };
     if (updates.preferences) {
-      merged.preferences = { ...current.preferences, ...updates.preferences };
+      merged.preferences = sql`coalesce(${userSettings.preferences}, '{}'::jsonb) || ${JSON.stringify(updates.preferences)}::jsonb`;
     }
     if (updates.notifications) {
-      merged.notifications = { ...current.notifications, ...updates.notifications };
+      merged.notifications = sql`coalesce(${userSettings.notifications}, '{}'::jsonb) || ${JSON.stringify(updates.notifications)}::jsonb`;
     }
     if (updates.privacy) {
-      merged.privacy = { ...current.privacy, ...updates.privacy };
+      merged.privacy = sql`coalesce(${userSettings.privacy}, '{}'::jsonb) || ${JSON.stringify(updates.privacy)}::jsonb`;
     }
 
     const [updated] = await db
