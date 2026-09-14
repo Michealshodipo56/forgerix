@@ -1,0 +1,475 @@
+"use client";
+
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+
+import { useNotifications } from "@/context/NotificationsContext";
+import { useProjects } from "@/context/ProjectsContext";
+import { namingApi } from "@/lib/api/naming";
+import { getApiOrigin } from "@/lib/api/base-url";
+import { getBearerToken } from "@/lib/api/client";
+import { decorateDomains, type Domain } from "@/lib/domainDecoration";
+import { buildGenerationDocs, CONTENT_AGENT_DOCS, type GenerationDoc } from "@/lib/generationDocs";
+import {
+  projectsAPI,
+  type GenerationJobStatus,
+  type ProjectGenerationJob,
+} from "@/lib/projects";
+
+const STORAGE_KEY = "promptforge_generation_sessions";
+
+export interface GenerationSession {
+  projectId: string;
+  jobId: string;
+  idea: string;
+  title: string;
+  status: GenerationJobStatus;
+  progress: number;
+  currentAgent?: string;
+  completedAgents: string[];
+  failedAgents: string[];
+  enabledAgents: string[];
+  agentModels: Record<string, string>;
+  documents: GenerationDoc[];
+  domains: Domain[];
+  tokensUsed: number;
+  error?: string;
+  message?: string;
+}
+
+interface PersistedSession {
+  projectId: string;
+  jobId: string;
+  idea: string;
+  title: string;
+  enabledAgents: string[];
+  agentModels: Record<string, string>;
+}
+
+interface StartSessionInput {
+  projectId: string;
+  jobId: string;
+  idea: string;
+  title: string;
+  enabledAgents: string[];
+  agentModels?: Record<string, string>;
+}
+
+interface GenerationContextType {
+  sessions: Record<string, GenerationSession>;
+  getSession: (projectId: string) => GenerationSession | undefined;
+  startSession: (input: StartSessionInput) => void;
+  attachProject: (projectId: string) => Promise<GenerationSession | null>;
+}
+
+const GenerationContext = createContext<GenerationContextType | undefined>(undefined);
+
+function loadPersisted(): PersistedSession[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = sessionStorage.getItem(STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as PersistedSession[];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function persistSessions(sessions: Record<string, GenerationSession>) {
+  try {
+    const payload: PersistedSession[] = Object.values(sessions)
+      .filter((s) => s.status === "queued" || s.status === "running")
+      .map((s) => ({
+        projectId: s.projectId,
+        jobId: s.jobId,
+        idea: s.idea,
+        title: s.title,
+        enabledAgents: s.enabledAgents,
+        agentModels: s.agentModels,
+      }));
+    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+  } catch {
+    /* ignore */
+  }
+}
+
+function fallbackDomains(idea: string): string[] {
+  const words = idea
+    .toLowerCase()
+    .split(" ")
+    .filter((w) => w.length > 3)
+    .slice(0, 2);
+  const base = words.join("") || "myproject";
+  return [`${base}.io`, `${base}.ai`, `get${base}.com`, `${base}app.com`, `try${base}.io`, `${base}.dev`];
+}
+
+export function GenerationProvider({ children }: { children: React.ReactNode }) {
+  const { patchProjectLocal, refresh, projects } = useProjects();
+  const { addNotification } = useNotifications();
+  const [sessions, setSessions] = useState<Record<string, GenerationSession>>({});
+  const sourcesRef = useRef<Map<string, EventSource>>(new Map());
+  const pollsRef = useRef<Map<string, number>>(new Map());
+  const sessionsRef = useRef<Record<string, GenerationSession>>({});
+  const finishingRef = useRef<Set<string>>(new Set());
+  const hydratedRef = useRef(false);
+
+  useEffect(() => {
+    sessionsRef.current = sessions;
+  }, [sessions]);
+
+  const updateSession = useCallback(
+    (projectId: string, patch: Partial<GenerationSession> | ((prev: GenerationSession) => GenerationSession)) => {
+      setSessions((prev) => {
+        const current = prev[projectId];
+        if (!current) return prev;
+        const next = typeof patch === "function" ? patch(current) : { ...current, ...patch };
+        const merged = { ...prev, [projectId]: next };
+        sessionsRef.current = merged;
+        persistSessions(merged);
+        return merged;
+      });
+    },
+    [],
+  );
+
+  const stopListening = useCallback((projectId: string) => {
+    const source = sourcesRef.current.get(projectId);
+    if (source) {
+      source.close();
+      sourcesRef.current.delete(projectId);
+    }
+    const poll = pollsRef.current.get(projectId);
+    if (poll) {
+      window.clearInterval(poll);
+      pollsRef.current.delete(projectId);
+    }
+  }, []);
+
+  const refreshDocuments = useCallback(
+    async (session: GenerationSession, job: Partial<ProjectGenerationJob>, jobComplete = false) => {
+      let apiDocs: Awaited<ReturnType<typeof projectsAPI.getProjectDocuments>> = [];
+      try {
+        apiDocs = await projectsAPI.getProjectDocuments(session.projectId, { skipCache: true });
+      } catch {
+        apiDocs = [];
+      }
+
+      const documents = buildGenerationDocs({
+        enabledAgents: session.enabledAgents,
+        completedAgents: job.completedAgents || session.completedAgents,
+        failedAgents: job.failedAgents || session.failedAgents,
+        currentAgent: job.currentAgent,
+        apiDocs,
+        agentModels: session.agentModels,
+        jobComplete,
+      });
+
+      updateSession(session.projectId, {
+        documents,
+        completedAgents: job.completedAgents || session.completedAgents,
+        failedAgents: job.failedAgents || session.failedAgents,
+        currentAgent: job.currentAgent,
+        progress: job.progress ?? session.progress,
+        tokensUsed: job.totalTokens ?? session.tokensUsed,
+        status: (job.status as GenerationJobStatus) || session.status,
+        message: job.message,
+        error: job.error,
+      });
+
+      patchProjectLocal(session.projectId, {
+        status:
+          job.status === "completed"
+            ? "completed"
+            : job.status === "failed" || job.status === "cancelled"
+              ? "failed"
+              : "generating",
+        progress: job.progress ?? session.progress,
+      });
+    },
+    [patchProjectLocal, updateSession],
+  );
+
+  const finishSession = useCallback(
+    async (projectId: string, job: Partial<ProjectGenerationJob>, failed = false) => {
+      if (finishingRef.current.has(projectId)) return;
+      finishingRef.current.add(projectId);
+      stopListening(projectId);
+
+      const session = sessionsRef.current[projectId];
+      if (session) {
+        await refreshDocuments(session, job, !failed);
+      }
+
+      if (!failed && session) {
+        addNotification({
+          title: "Blueprint Synthesized ✓",
+          sub: `"${session.title}" project blueprint generated successfully!`,
+          link: `/dashboard/projects/${projectId}`,
+          type: "project",
+        });
+        const availableDomain = session.domains.find((d) => d.available);
+        if (availableDomain) {
+          addNotification({
+            title: "Domain Name Available!",
+            sub: `${availableDomain.name} is available for purchase at ${availableDomain.price}`,
+            link: `/dashboard/projects/${projectId}`,
+            type: "domain",
+          });
+        }
+      }
+
+      void refresh();
+    },
+    [addNotification, refresh, refreshDocuments, stopListening],
+  );
+
+  const connectJob = useCallback(
+    (session: GenerationSession) => {
+      if (sourcesRef.current.has(session.projectId)) return;
+
+      const listen = async () => {
+        const token = await getBearerToken();
+        if (!token) return;
+
+        const apiUrl = getApiOrigin();
+        const source = new EventSource(
+          `${apiUrl}/api/v1/generation/${session.jobId}/progress?token=${encodeURIComponent(token)}`,
+        );
+        sourcesRef.current.set(session.projectId, source);
+
+        source.onmessage = (event) => {
+          try {
+            const update = JSON.parse(event.data) as ProjectGenerationJob;
+            const latest = sessionsRef.current[session.projectId] || session;
+            void refreshDocuments(latest, update, update.status === "completed");
+            if (update.status === "completed") {
+              void finishSession(session.projectId, update, false);
+            } else if (update.status === "failed" || update.status === "cancelled") {
+              void finishSession(session.projectId, update, true);
+            }
+          } catch {
+            /* ignore malformed SSE */
+          }
+        };
+
+        source.onerror = () => {
+          source.close();
+          sourcesRef.current.delete(session.projectId);
+        };
+      };
+
+      void listen();
+
+      if (!pollsRef.current.has(session.projectId)) {
+        const id = window.setInterval(() => {
+          void (async () => {
+            try {
+              const { job } = await projectsAPI.getProjectGeneration(session.projectId);
+              if (!job) return;
+              const latest = sessionsRef.current[session.projectId] || session;
+              void refreshDocuments(latest, job, job.status === "completed");
+              if (job.status === "completed") {
+                void finishSession(session.projectId, job, false);
+              } else if (job.status === "failed" || job.status === "cancelled") {
+                void finishSession(session.projectId, job, true);
+              }
+            } catch {
+              /* keep polling */
+            }
+          })();
+        }, 4000);
+        pollsRef.current.set(session.projectId, id);
+      }
+    },
+    [finishSession, refreshDocuments],
+  );
+
+  const startSession = useCallback(
+    (input: StartSessionInput) => {
+      const session: GenerationSession = {
+        projectId: input.projectId,
+        jobId: input.jobId,
+        idea: input.idea,
+        title: input.title,
+        status: "running",
+        progress: 2,
+        completedAgents: [],
+        failedAgents: [],
+        enabledAgents: input.enabledAgents,
+        agentModels: input.agentModels || {},
+        documents: buildGenerationDocs({
+          enabledAgents: input.enabledAgents,
+          completedAgents: [],
+          failedAgents: [],
+          apiDocs: [],
+          agentModels: input.agentModels,
+        }),
+        domains: [],
+        tokensUsed: 0,
+      };
+
+      setSessions((prev) => {
+        const next = { ...prev, [input.projectId]: session };
+        sessionsRef.current = next;
+        persistSessions(next);
+        return next;
+      });
+
+      patchProjectLocal(input.projectId, {
+        status: "generating",
+        progress: 2,
+      });
+
+      connectJob(session);
+
+      void (async () => {
+        try {
+          const { data } = await namingApi.suggest({ idea: input.idea });
+          const top = data.candidates[0];
+          const domainStrings = data.candidates.slice(0, 3).flatMap((c) => c.domains);
+          if (top?.name) {
+            await projectsAPI.updateProject(input.projectId, { name: top.name });
+            patchProjectLocal(input.projectId, { title: top.name, name: top.name });
+            updateSession(input.projectId, { title: top.name });
+          }
+          if (domainStrings.length > 0) {
+            updateSession(input.projectId, { domains: decorateDomains(domainStrings) });
+          }
+        } catch {
+          updateSession(input.projectId, {
+            domains: decorateDomains(fallbackDomains(input.idea)),
+          });
+        }
+      })();
+    },
+    [connectJob, patchProjectLocal, updateSession],
+  );
+
+  const attachProject = useCallback(
+    async (projectId: string): Promise<GenerationSession | null> => {
+      const existing = sessionsRef.current[projectId];
+      if (existing && (existing.status === "running" || existing.status === "queued")) {
+        connectJob(existing);
+        return existing;
+      }
+
+      try {
+        const [project, gen] = await Promise.all([
+          projectsAPI.getProject(projectId),
+          projectsAPI.getProjectGeneration(projectId),
+        ]);
+        const job = gen.job;
+        if (!job) return existing ?? null;
+
+        const persisted = loadPersisted().find((s) => s.projectId === projectId);
+        const enabledAgents = persisted?.enabledAgents?.length
+          ? persisted.enabledAgents
+          : CONTENT_AGENT_DOCS.map((d) => d.agentType);
+
+        const session: GenerationSession = {
+          projectId,
+          jobId: job.jobId,
+          idea: persisted?.idea || project.description || project.prompt || "",
+          title: persisted?.title || project.title || project.name,
+          status: job.status,
+          progress: job.progress || 0,
+          currentAgent: job.currentAgent,
+          completedAgents: job.completedAgents || [],
+          failedAgents: job.failedAgents || [],
+          enabledAgents,
+          agentModels: persisted?.agentModels || {},
+          documents: [],
+          domains: existing?.domains || [],
+          tokensUsed: job.totalTokens || 0,
+          error: job.error,
+          message: job.message,
+        };
+
+        let apiDocs: Awaited<ReturnType<typeof projectsAPI.getProjectDocuments>> = [];
+        try {
+          apiDocs = await projectsAPI.getProjectDocuments(projectId, { skipCache: true });
+        } catch {
+          apiDocs = [];
+        }
+        session.documents = buildGenerationDocs({
+          enabledAgents,
+          completedAgents: job.completedAgents || [],
+          failedAgents: job.failedAgents || [],
+          currentAgent: job.currentAgent,
+          apiDocs,
+          agentModels: session.agentModels,
+          jobComplete: job.status === "completed",
+        });
+
+        setSessions((prev) => {
+          const next = { ...prev, [projectId]: session };
+          sessionsRef.current = next;
+          persistSessions(next);
+          return next;
+        });
+
+        if (job.status === "running" || job.status === "queued") {
+          connectJob(session);
+        }
+
+        return session;
+      } catch {
+        return sessionsRef.current[projectId] ?? null;
+      }
+    },
+    [connectJob],
+  );
+
+  useEffect(() => {
+    if (hydratedRef.current) return;
+    hydratedRef.current = true;
+    const persisted = loadPersisted();
+    for (const item of persisted) {
+      void attachProject(item.projectId);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    for (const project of projects) {
+      if (project.status !== "generating") continue;
+      if (sessionsRef.current[project.id]) continue;
+      void attachProject(project.id);
+    }
+  }, [attachProject, projects]);
+
+  useEffect(() => {
+    return () => {
+      sourcesRef.current.forEach((source) => source.close());
+      pollsRef.current.forEach((id) => window.clearInterval(id));
+    };
+  }, []);
+
+  const value = useMemo<GenerationContextType>(
+    () => ({
+      sessions,
+      getSession: (projectId: string) => sessions[projectId],
+      startSession,
+      attachProject,
+    }),
+    [attachProject, sessions, startSession],
+  );
+
+  return <GenerationContext.Provider value={value}>{children}</GenerationContext.Provider>;
+}
+
+export function useGeneration() {
+  const context = useContext(GenerationContext);
+  if (!context) {
+    throw new Error("useGeneration must be used within a GenerationProvider");
+  }
+  return context;
+}

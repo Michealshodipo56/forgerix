@@ -41,6 +41,22 @@ export interface CreateProjectInput {
   scaleTarget?: "small" | "medium" | "large" | "enterprise";
 }
 
+export type GenerationJobStatus = "queued" | "running" | "completed" | "failed" | "cancelled";
+
+export interface ProjectGenerationJob {
+  jobId: string;
+  projectId: string;
+  status: GenerationJobStatus;
+  currentAgent?: string;
+  completedAgents: string[];
+  failedAgents: string[];
+  progress: number;
+  totalTokens: number;
+  message?: string;
+  error?: string;
+  timestamp: string;
+}
+
 export interface ProjectDocument {
   id: string;
   projectId: string;
@@ -350,17 +366,26 @@ class ProjectsAPI {
     });
   }
 
-  async getProjectDocuments(id: string): Promise<ProjectDocument[]> {
+  async getProjectDocuments(
+    id: string,
+    options?: { skipCache?: boolean },
+  ): Promise<ProjectDocument[]> {
     const cacheKey = `projects:${id}:documents`;
-    const cached = cache.get<ProjectDocument[]>(cacheKey);
-    if (cached) return cached;
-    
+    if (!options?.skipCache) {
+      const cached = cache.get<ProjectDocument[]>(cacheKey);
+      if (cached) return cached;
+    }
+
     const data = await this.request<{ data?: ProjectDocument[] } | ProjectDocument[]>(
       `/projects/${id}/documents`,
     );
     const documents = Array.isArray(data) ? data : data.data ?? [];
     cache.set(cacheKey, documents);
     return documents;
+  }
+
+  async getProjectGeneration(id: string): Promise<{ job: ProjectGenerationJob | null }> {
+    return this.request(`/projects/${id}/generation`);
   }
 
   async getDocument(projectId: string, documentId: string): Promise<ProjectDocument> {

@@ -547,9 +547,22 @@
   border: none;
 }
 
-.docOpenBtn:hover {
-  background: #5b42f3;
-  box-shadow: 0 4px 14px rgba(91, 66, 243, 0.3);
+.docOpenBtn:disabled,
+.docIconBtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+.downloadAllBtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.docStatusPending {
+  color: #64748b;
+  background: rgba(100, 116, 139, 0.12);
 }
 
 .docIconBtn {

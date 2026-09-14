@@ -31,17 +31,17 @@ import {
   Terminal,
 } from "lucide-react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import React, { Suspense, useState, useRef, useEffect } from "react";
 
 import { DocumentViewer } from "@/components/documents/DocumentViewer";
-import GenerationProgress, { type ProgressUpdate } from "@/components/GenerationProgress/GenerationProgress";
-import { useNotifications } from "@/context/NotificationsContext";
+import { useGeneration } from "@/context/GenerationContext";
 import { useProjects, ProjectLimitError } from "@/context/ProjectsContext";
 import { readAgentGenerationOptions } from "@/lib/agentPipeline";
 import { namingApi } from "@/lib/api/naming";
 import { decorateDomains, type Domain } from "@/lib/domainDecoration";
-import { projectsAPI, type ProjectDocument as ApiProjectDocument } from "@/lib/projects";
+import { colorForDocumentType, type GenerationDoc } from "@/lib/generationDocs";
+import { projectsAPI } from "@/lib/projects";
 
 import styles from "./page.module.css";
 
@@ -73,9 +73,9 @@ const DOC_TYPE_META: Record<string, { color: string; icon: React.ReactNode }> = 
   user_stories: { color: "#6366f1", icon: <Users size={16} /> },
 };
 
-function mapApiDocumentToUi(doc: ApiProjectDocument): ProjectDocument {
+function mapGenerationDocToUi(doc: GenerationDoc): ProjectDocument {
   const meta = DOC_TYPE_META[doc.documentType] || {
-    color: "#5b42f3",
+    color: doc.iconColor || "#5b42f3",
     icon: <FileText size={16} />,
   };
 
@@ -83,9 +83,10 @@ function mapApiDocumentToUi(doc: ApiProjectDocument): ProjectDocument {
     id: doc.id,
     title: doc.title,
     icon: meta.icon,
-    status: "ready",
+    status: doc.status,
     content: doc.content,
-    color: meta.color,
+    color: meta.color || colorForDocumentType(doc.documentType),
+    aiModel: doc.aiModel,
   };
 }
 
@@ -229,6 +230,7 @@ function DocCard({
 
   const handleCopy = async (e: React.MouseEvent) => {
     e.stopPropagation();
+    if (doc.status !== "ready" || !doc.content) return;
     await navigator.clipboard.writeText(doc.content);
     setCopied(true);
     setTimeout(() => setCopied(false), 1800);
@@ -258,14 +260,22 @@ function DocCard({
             </span>
           )}
           <div
-            className={`${styles.docStatusBadge} ${doc.status === "generating" ? styles.docStatusGen : ""}`}
+            className={`${styles.docStatusBadge} ${
+              doc.status === "generating"
+                ? styles.docStatusGen
+                : doc.status === "pending"
+                  ? styles.docStatusPending
+                  : ""
+            }`}
           >
             {doc.status === "generating" ? (
               <Loader2 size={10} className={styles.spin} />
-            ) : (
+            ) : doc.status === "pending" ? null : (
               <Check size={10} />
             )}
-            <span>{doc.status === "generating" ? "Generating" : "Ready"}</span>
+            <span>
+              {doc.status === "generating" ? "Generating" : doc.status === "pending" ? "Queued" : "Ready"}
+            </span>
           </div>
         </div>
       </div>
@@ -276,6 +286,7 @@ function DocCard({
           className={styles.docOpenBtn}
           onClick={onClick}
           title="Open document"
+          disabled={doc.status !== "ready" || !doc.content}
         >
           <BookOpen size={13} />
           <span>Open</span>
@@ -285,6 +296,7 @@ function DocCard({
           className={styles.docIconBtn}
           onClick={handleCopy}
           title="Copy"
+          disabled={doc.status !== "ready" || !doc.content}
         >
           {copied ? <Check size={13} /> : <Copy size={13} />}
         </button>
@@ -296,6 +308,7 @@ function DocCard({
             onDownload();
           }}
           title="Download"
+          disabled={doc.status !== "ready" || !doc.content}
         >
           <Download size={13} />
         </button>
@@ -335,24 +348,32 @@ function DomainRow({ domain }: { domain: Domain }) {
 // ── Generating Animation ───────────────────────────────────────────────────────
 function NewProjectPageInner() {
   const searchParams = useSearchParams();
-  const { refresh: refreshProjects, patchProjectLocal, projectLimitReached, maxProjects, projects } = useProjects();
-  const { addNotification } = useNotifications();
+  const router = useRouter();
+  const { refresh: refreshProjects, projectLimitReached, maxProjects, projects } = useProjects();
+  const { getSession, startSession, attachProject } = useGeneration();
   const [idea, setIdea] = useState("");
-  const [isGenerating, setIsGenerating] = useState(false);
-  const [generationJobId, setGenerationJobId] = useState<string | null>(null);
-  const [apiProjectId, setApiProjectId] = useState<string | null>(null);
-  const [generated, setGenerated] = useState(false);
-  const [createdProjectId, setCreatedProjectId] = useState<string | null>(null);
-  const [documents, setDocuments] = useState<ProjectDocument[]>([]);
-  const [domains, setDomains] = useState<Domain[]>([]);
+  const [isStarting, setIsStarting] = useState(false);
+  const [activeProjectId, setActiveProjectId] = useState<string | null>(searchParams.get("project"));
   const [isRefreshingDomains, setIsRefreshingDomains] = useState(false);
   const [selectedDoc, setSelectedDoc] = useState<ProjectDocument | null>(null);
-  const [showDomains, setShowDomains] = useState(true);
   const [limitError, setLimitError] = useState<string | null>(null);
   const [generationError, setGenerationError] = useState<string | null>(null);
-  const [tokensUsed, setTokensUsed] = useState(0);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const resolvedNameRef = useRef<string | null>(null);
+
+  const [domainOverride, setDomainOverride] = useState<Domain[] | null>(null);
+  const [exampleIdx, setExampleIdx] = useState(0);
+
+  const session = activeProjectId ? getSession(activeProjectId) : undefined;
+  const isGenerating = isStarting || session?.status === "queued" || session?.status === "running";
+  const generated = session?.status === "completed";
+  const documents = (session?.documents || []).map(mapGenerationDocToUi);
+  const domains = domainOverride ?? session?.domains ?? [];
+  const tokensUsed = session?.tokensUsed || 0;
+  const createdProjectId = activeProjectId;
+  const generationProgress = session?.progress || 0;
+  const generationMessage =
+    session?.message ||
+    (isGenerating ? "Generating your blueprint…" : "");
 
   const PROMPT_EXAMPLES = [
     "A marketplace for freelance AI agents where companies post jobs and agents bid on them",
@@ -360,8 +381,6 @@ function NewProjectPageInner() {
     "A SaaS platform for managing distributed remote teams with async video updates",
     "A real-time crypto portfolio tracker with AI predictions and alert system",
   ];
-
-  const [exampleIdx, setExampleIdx] = useState(0);
 
   // Prefill from a template: /dashboard/projects/new?idea=... (Template Library,
   // "Use Template"), with a legacy ?template=<title> fallback for older links.
@@ -379,83 +398,22 @@ function NewProjectPageInner() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  /**
-   * Fire-and-forget: asks the naming agent for a real, brand-fitting project
-   * name (+ matching domain candidates) and applies it once ready — renames
-   * the real project (which the detail page's title reads from) and, if the
-   * local dashboard-card mirror already exists, keeps that in sync too.
-   * Never blocks or fails generation — naming is an enhancement, not a
-   * dependency.
-   */
-  const refineProjectIdentity = async (projectId: string, ideaText: string) => {
-    try {
-      const { data } = await namingApi.suggest({ idea: ideaText });
-      const top = data.candidates[0];
-      if (!top?.name) return;
-
-      resolvedNameRef.current = top.name;
-
-      const domainStrings = data.candidates.slice(0, 2).flatMap((c) => c.domains);
-      if (domainStrings.length > 0) {
-        setDomains(decorateDomains(domainStrings));
+  // Resume an in-flight (or just-finished) generation on this same page.
+  useEffect(() => {
+    const projectId = searchParams.get("project");
+    if (!projectId) return;
+    setActiveProjectId(projectId);
+    void (async () => {
+      const resumed = await attachProject(projectId);
+      if (resumed?.idea && !idea.trim()) {
+        setIdea(resumed.idea);
       }
-
-      await projectsAPI.updateProject(projectId, { name: top.name });
-      patchProjectLocal(projectId, { title: top.name, name: top.name });
-    } catch (err) {
-      console.error("Failed to refine project name/domains:", err);
-    }
-  };
-
-  const handleProgressUpdate = (update: ProgressUpdate) => {
-    setTokensUsed(update.totalTokens || 0);
-  };
-
-  const handleGenerationComplete = async () => {
-    if (!apiProjectId) {
-      setIsGenerating(false);
-      setGenerationJobId(null);
-      return;
-    }
-
-    try {
-      const apiDocs = await projectsAPI.getProjectDocuments(apiProjectId);
-      const generatedDocs = apiDocs.map(mapApiDocumentToUi);
-      const generatedDomains =
-        domains.length > 0 ? domains : decorateDomains(fallbackDomainStrings(idea));
-
-      setDocuments(generatedDocs);
-      setDomains(generatedDomains);
-
-      const title = resolvedNameRef.current || fallbackProjectTitle(idea);
-      addNotification({
-        title: "Blueprint Synthesized ✓",
-        sub: `"${title}" project blueprint generated successfully!`,
-        link: `/dashboard/projects/${apiProjectId}`,
-        type: "project",
-      });
-      const availableDomain = generatedDomains.find((d) => d.available);
-      if (availableDomain) {
-        addNotification({
-          title: "Domain Name Available!",
-          sub: `${availableDomain.name} is available for purchase at ${availableDomain.price}`,
-          link: `/dashboard/projects/${apiProjectId}`,
-          type: "domain",
-        });
+      if (resumed?.error) {
+        setGenerationError(resumed.error);
       }
-
-      void refreshProjects();
-      setCreatedProjectId(apiProjectId);
-      setGenerated(true);
-    } catch (err) {
-      setGenerationError(
-        err instanceof Error ? err.message : "Failed to load generated documents.",
-      );
-    } finally {
-      setIsGenerating(false);
-      setGenerationJobId(null);
-    }
-  };
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams]);
 
   const handleGenerate = async () => {
     if (!idea.trim() || isGenerating) return;
@@ -469,14 +427,8 @@ function NewProjectPageInner() {
 
     setLimitError(null);
     setGenerationError(null);
-    setIsGenerating(true);
-    setGenerated(false);
-    setDocuments([]);
-    setDomains([]);
-    setTokensUsed(0);
-    setGenerationJobId(null);
-    setApiProjectId(null);
-    resolvedNameRef.current = null;
+    setDomainOverride(null);
+    setIsStarting(true);
 
     try {
       const title = fallbackProjectTitle(idea);
@@ -494,8 +446,6 @@ function NewProjectPageInner() {
         scaleTarget: "medium",
       });
 
-      setApiProjectId(project.id);
-
       const { jobId } = await projectsAPI.startGeneration(project.id, {
         aiProvider: genOptions.aiProvider,
         aiModel: genOptions.aiModel,
@@ -504,11 +454,18 @@ function NewProjectPageInner() {
         apiKey: genOptions.apiKey,
       });
 
-      setGenerationJobId(jobId);
+      startSession({
+        projectId: project.id,
+        jobId,
+        idea: idea.trim(),
+        title,
+        enabledAgents: genOptions.enabledAgents,
+        agentModels: genOptions.agentModels,
+      });
 
-      // Refine the project's name + domain suggestions in the background —
-      // does not delay or block the generation pipeline starting above.
-      void refineProjectIdentity(project.id, idea);
+      setActiveProjectId(project.id);
+      router.replace(`/dashboard/projects/new?project=${project.id}`, { scroll: false });
+      void refreshProjects();
     } catch (err) {
       if (err instanceof ProjectLimitError) {
         setLimitError(err.message);
@@ -519,12 +476,15 @@ function NewProjectPageInner() {
             : "Generation failed. Check that you are signed in and the API is running.",
         );
       }
-      setIsGenerating(false);
+    } finally {
+      setIsStarting(false);
     }
   };
 
   const handleDownloadAll = () => {
-    documents.forEach((doc) => {
+    documents
+      .filter((doc) => doc.status === "ready" && doc.content)
+      .forEach((doc) => {
       const blob = new Blob([doc.content], { type: "text/markdown" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -541,10 +501,10 @@ function NewProjectPageInner() {
     try {
       const { data } = await namingApi.suggest({ idea });
       const domainStrings = data.candidates.slice(0, 3).flatMap((c) => c.domains);
-      setDomains(decorateDomains(domainStrings));
+      setDomainOverride(decorateDomains(domainStrings));
     } catch (err) {
       console.error("Failed to refresh domain suggestions:", err);
-      setDomains(decorateDomains(fallbackDomainStrings(idea + Math.random().toString().slice(2, 6))));
+      setDomainOverride(decorateDomains(fallbackDomainStrings(idea + Math.random().toString().slice(2, 6))));
     } finally {
       setIsRefreshingDomains(false);
     }
@@ -646,8 +606,8 @@ function NewProjectPageInner() {
           <p className={styles.limitError}>{limitError}</p>
         )}
 
-        {generationError && (
-          <p className={styles.limitError}>{generationError}</p>
+        { (generationError || session?.error) && (
+          <p className={styles.limitError}>{generationError || session?.error}</p>
         )}
 
         {/* ── Idea Input Box ── */}
@@ -716,7 +676,7 @@ function NewProjectPageInner() {
 
       {/* ── Generation Progress ── */}
       <AnimatePresence>
-        {isGenerating && generationJobId && (
+        {isGenerating && (
           <motion.div
             className={styles.generationProgress}
             initial={{ opacity: 0, height: 0 }}
@@ -724,18 +684,14 @@ function NewProjectPageInner() {
             exit={{ opacity: 0, height: 0 }}
           >
             <div className={styles.genProgressInner}>
-              <GenerationProgress
-                jobId={generationJobId}
-                onComplete={() => {
-                  void handleGenerationComplete();
-                }}
-                onError={(message) => {
-                  setGenerationError(message);
-                  setIsGenerating(false);
-                  setGenerationJobId(null);
-                }}
-                onProgress={handleProgressUpdate}
-              />
+              <div className={styles.genStepRow}>
+                <Loader2 size={14} className={styles.spin} />
+                <span>{generationMessage}</span>
+                <span className={styles.genPercent}>{Math.round(generationProgress)}%</span>
+              </div>
+              <div className={styles.genBar}>
+                <div className={styles.genBarFill} style={{ width: `${Math.max(generationProgress, 4)}%` }} />
+              </div>
             </div>
           </motion.div>
         )}
@@ -743,7 +699,7 @@ function NewProjectPageInner() {
 
       {/* ── Generated Output ── */}
       <AnimatePresence>
-        {generated && documents.length > 0 && (
+        {(isGenerating || generated) && documents.length > 0 && (
           <motion.div
             className={styles.outputSection}
             initial={{ opacity: 0, y: 20 }}
@@ -756,7 +712,9 @@ function NewProjectPageInner() {
                 <div className={styles.sectionBlockTitle}>
                   <Sparkles size={15} className={styles.sectionIcon} />
                   <h2>Generated Documents</h2>
-                  <span className={styles.docCount}>{documents.length} files</span>
+                  <span className={styles.docCount}>
+                    {documents.filter((d) => d.status === "ready").length} files
+                  </span>
                   {tokensUsed > 0 && (
                     <span className={styles.docCount}>{tokensUsed.toLocaleString()} tokens used</span>
                   )}
@@ -766,11 +724,12 @@ function NewProjectPageInner() {
                     type="button"
                     className={styles.downloadAllBtn}
                     onClick={handleDownloadAll}
+                    disabled={!documents.some((d) => d.status === "ready" && d.content)}
                   >
                     <DownloadCloud size={14} />
                     <span>Download All</span>
                   </button>
-                  {createdProjectId && (
+                  {createdProjectId && generated && (
                     <Link
                       href={`/dashboard/projects/${createdProjectId}`}
                       className={styles.downloadAllBtn}
@@ -793,7 +752,9 @@ function NewProjectPageInner() {
                   >
                     <DocCard
                       doc={doc}
-                      onClick={() => setSelectedDoc(doc)}
+                      onClick={() => {
+                        if (doc.status === "ready" && doc.content) setSelectedDoc(doc);
+                      }}
                       onDownload={() => handleDownloadDoc(doc)}
                     />
                   </motion.div>
@@ -801,7 +762,8 @@ function NewProjectPageInner() {
               </div>
             </div>
 
-            {/* Matched Domains */}
+            {/* Matched Domains — after documents have finished generating */}
+            {generated && domains.length > 0 && (
             <div className={styles.sectionBlock}>
               <div className={styles.sectionBlockHeader}>
                 <div className={styles.sectionBlockTitle}>
@@ -864,6 +826,7 @@ function NewProjectPageInner() {
                 </div>
               </div>
             </div>
+            )}
           </motion.div>
         )}
       </AnimatePresence>

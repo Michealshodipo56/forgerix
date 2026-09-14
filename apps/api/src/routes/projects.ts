@@ -22,6 +22,7 @@ import {
   type ProjectMemory,
 } from "../services/memory/project-memory";
 import { orchestrator } from "../services/pipeline/orchestrator";
+import { queueManager } from "../services/pipeline/queue-manager";
 
 const memorySchema = z
   .object({
@@ -195,6 +196,37 @@ export default async function projectRoutes(server: FastifyInstance) {
       }
 
       return reply.send({ project: result.project });
+    } catch (error) {
+      server.log.error(error);
+      return reply.status(500).send({ error: "Internal server error" });
+    }
+  });
+
+  /**
+   * Latest generation job for a project — used to resume the live progress
+   * UI after the user navigates away and comes back.
+   * GET /projects/:id/generation
+   */
+  await server.get("/projects/:id/generation", async (request, reply) => {
+    try {
+      const user = request.user as { sub: string };
+      const { id } = request.params as { id: string };
+      const result = await getOwnedProject(id, user.sub);
+
+      if (!result.ok) {
+        if (result.error === "not_found") {
+          return reply.status(404).send({ error: "Project not found" });
+        }
+        return reply.status(403).send({ error: "Forbidden" });
+      }
+
+      const latest = await queueManager.getLatestJobForProject(id);
+      if (!latest) {
+        return reply.send({ job: null });
+      }
+
+      const status = await orchestrator.getJobStatus(latest.id);
+      return reply.send({ job: status });
     } catch (error) {
       server.log.error(error);
       return reply.status(500).send({ error: "Internal server error" });

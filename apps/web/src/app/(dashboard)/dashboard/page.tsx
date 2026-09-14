@@ -32,6 +32,7 @@ import { useRouter } from "next/navigation";
 import React, { useState, useMemo } from "react";
 
 import { useToast } from "@/components/feedback/Toast";
+import { useGeneration } from "@/context/GenerationContext";
 import { useProjects } from "@/context/ProjectsContext";
 import type { Project } from "@/lib/projects";
 
@@ -42,10 +43,18 @@ function getTechTags(project: Project): string[] {
   return Object.values(stack).filter((v): v is string => typeof v === "string" && v.length > 0);
 }
 
-function getDisplayProgress(project: Project): number {
+function getDisplayProgress(project: Project, liveProgress?: number): number {
   if (project.status === "completed") return 100;
-  if (project.status === "generating") return project.progress || 50;
+  if (project.status === "generating") {
+    const value = liveProgress ?? project.progress ?? 0;
+    return Math.max(value, 4);
+  }
   return 0;
+}
+
+function projectCardHref(project: Project, generating: boolean): string {
+  if (generating) return `/dashboard/projects/new?project=${project.id}`;
+  return `/dashboard/projects/${project.id}`;
 }
 
 // ── Status Config ────────────────────────────────────────────────────────────
@@ -328,6 +337,7 @@ function HeroRichDiagram() {
 export default function DashboardPage() {
   const router = useRouter();
   const { projects, deleteProject } = useProjects();
+  const { getSession } = useGeneration();
   const { toast } = useToast();
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
@@ -591,7 +601,16 @@ export default function DashboardPage() {
           {/* Projects Grid */}
           <div className={styles.projectsGrid}>
             {filteredProjects.map((project) => {
-              const status = STATUS_MAP[project.status];
+              const session = getSession(project.id);
+              const generating =
+                project.status === "generating" ||
+                session?.status === "running" ||
+                session?.status === "queued";
+              const status = STATUS_MAP[generating ? "generating" : project.status];
+              const progress = getDisplayProgress(
+                generating ? { ...project, status: "generating" } : project,
+                session?.progress,
+              );
               return (
                 <div key={project.id} style={{ position: "relative" }}>
                   <button
@@ -621,7 +640,7 @@ export default function DashboardPage() {
                     <Trash2 size={11} />
                   </button>
 
-                  <Link href={`/dashboard/projects/${project.id}`} className={styles.cardLink}>
+                  <Link href={projectCardHref(project, generating)} className={styles.cardLink}>
                     <div className={styles.projectCard}>
                       <div className={styles.cardHeaderRow}>
                         <div className={styles.cardTitleBox}>
@@ -645,18 +664,18 @@ export default function DashboardPage() {
                       <div className={styles.progressContainer}>
                         <div className={styles.progressLabelRow}>
                           <span>Status: <strong>{status.label}</strong></span>
-                          <span>{getDisplayProgress(project)}%</span>
+                          <span>{Math.round(progress)}%</span>
                         </div>
                         <div className={styles.track}>
                           <div
                             className={`${styles.barFill} ${
-                              project.status === "generating"
+                              generating
                                 ? styles.barFillGenerating
                                 : project.status === "completed"
                                   ? styles.barFillCompleted
                                   : styles.barFillDraft
                             }`}
-                            style={{ width: `${getDisplayProgress(project)}%` }}
+                            style={{ width: `${progress}%` }}
                           />
                         </div>
                       </div>
