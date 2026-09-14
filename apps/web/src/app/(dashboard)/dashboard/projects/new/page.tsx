@@ -35,6 +35,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import React, { Suspense, useState, useRef, useEffect } from "react";
 
 import { DocumentViewer } from "@/components/documents/DocumentViewer";
+import GenerationProgress from "@/components/GenerationProgress";
 import { useGeneration } from "@/context/GenerationContext";
 import { useProjects, ProjectLimitError } from "@/context/ProjectsContext";
 import { readAgentGenerationOptions } from "@/lib/agentPipeline";
@@ -364,7 +365,11 @@ function NewProjectPageInner() {
   const [exampleIdx, setExampleIdx] = useState(0);
 
   const session = activeProjectId ? getSession(activeProjectId) : undefined;
-  const isGenerating = isStarting || session?.status === "queued" || session?.status === "running";
+  const isGenerating =
+    isStarting ||
+    session?.status === "queued" ||
+    session?.status === "running" ||
+    session?.status === "generating";
   const generated = session?.status === "completed";
   const documents = (session?.documents || []).map(mapGenerationDocToUi);
   const domains = domainOverride ?? session?.domains ?? [];
@@ -643,7 +648,6 @@ function NewProjectPageInner() {
             value={idea}
             onChange={(e) => {
               setIdea(e.target.value);
-              setGenerated(false);
             }}
             rows={4}
             disabled={isGenerating}
@@ -674,7 +678,7 @@ function NewProjectPageInner() {
         </motion.div>
       </div>
 
-      {/* ── Generation Progress ── */}
+      {/* ── Live generation: compact bar, then document cards + domains ── */}
       <AnimatePresence>
         {isGenerating && (
           <motion.div
@@ -697,136 +701,15 @@ function NewProjectPageInner() {
         )}
       </AnimatePresence>
 
-      {/* ── Generated Output ── */}
       <AnimatePresence>
-        {(isGenerating || generated) && documents.length > 0 && (
+        {session?.jobId && (
           <motion.div
             className={styles.outputSection}
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.4 }}
           >
-            {/* Documents Grid */}
-            <div className={styles.sectionBlock}>
-              <div className={styles.sectionBlockHeader}>
-                <div className={styles.sectionBlockTitle}>
-                  <Sparkles size={15} className={styles.sectionIcon} />
-                  <h2>Generated Documents</h2>
-                  <span className={styles.docCount}>
-                    {documents.filter((d) => d.status === "ready").length} files
-                  </span>
-                  {tokensUsed > 0 && (
-                    <span className={styles.docCount}>{tokensUsed.toLocaleString()} tokens used</span>
-                  )}
-                </div>
-                <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
-                  <button
-                    type="button"
-                    className={styles.downloadAllBtn}
-                    onClick={handleDownloadAll}
-                    disabled={!documents.some((d) => d.status === "ready" && d.content)}
-                  >
-                    <DownloadCloud size={14} />
-                    <span>Download All</span>
-                  </button>
-                  {createdProjectId && generated && (
-                    <Link
-                      href={`/dashboard/projects/${createdProjectId}`}
-                      className={styles.downloadAllBtn}
-                      style={{ background: "#5b42f3", color: "#ffffff", border: "none", textDecoration: "none" }}
-                    >
-                      <ArrowUpRight size={14} />
-                      <span>Open Workspace</span>
-                    </Link>
-                  )}
-                </div>
-              </div>
-
-              <div className={styles.docsGrid}>
-                {documents.map((doc, i) => (
-                  <motion.div
-                    key={doc.id}
-                    initial={{ opacity: 0, y: 12 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: i * 0.05 }}
-                  >
-                    <DocCard
-                      doc={doc}
-                      onClick={() => {
-                        if (doc.status === "ready" && doc.content) setSelectedDoc(doc);
-                      }}
-                      onDownload={() => handleDownloadDoc(doc)}
-                    />
-                  </motion.div>
-                ))}
-              </div>
-            </div>
-
-            {/* Matched Domains — after documents have finished generating */}
-            {generated && domains.length > 0 && (
-            <div className={styles.sectionBlock}>
-              <div className={styles.sectionBlockHeader}>
-                <div className={styles.sectionBlockTitle}>
-                  <Globe size={15} className={styles.sectionIcon} />
-                  <h2>Matched Domains</h2>
-                  <span className={styles.docCount}>
-                    {domains.filter((d) => d.available).length} available
-                  </span>
-                </div>
-                <div className={styles.domainActions}>
-                  <button
-                    type="button"
-                    className={styles.refreshBtn}
-                    onClick={() => {
-                      void handleRefreshDomains();
-                    }}
-                    disabled={isRefreshingDomains}
-                    title="Refresh domain suggestions"
-                  >
-                    <RefreshCw size={14} className={isRefreshingDomains ? styles.spin : undefined} />
-                    <span>{isRefreshingDomains ? "Refreshing..." : "Refresh"}</span>
-                  </button>
-                  <Link
-                    href="/dashboard/domains"
-                    className={styles.domainPageBtn}
-                  >
-                    <ExternalLink size={13} />
-                    <span>Search manually</span>
-                  </Link>
-                </div>
-              </div>
-
-              <div className={styles.domainsSection}>
-                <div className={styles.domainsList}>
-                  {domains.map((domain, i) => (
-                    <motion.div
-                      key={domain.name}
-                      initial={{ opacity: 0, x: -8 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      transition={{ delay: i * 0.06 }}
-                    >
-                      <DomainRow domain={domain} />
-                    </motion.div>
-                  ))}
-                </div>
-
-                <div className={styles.domainSideCard}>
-                  <div className={styles.domainSideIcon}>
-                    <Globe size={20} />
-                  </div>
-                  <p className={styles.domainSideTitle}>Need a perfect domain?</p>
-                  <p className={styles.domainSideText}>
-                    Paste your idea into the Domain Search page to get AI-powered,
-                    brand-ready domain suggestions tailored to your vision.
-                  </p>
-                  <Link href="/dashboard/domains" className={styles.domainSideBtn}>
-                    <span>Open Domain Search</span>
-                    <ArrowUpRight size={14} />
-                  </Link>
-                </div>
-              </div>
-            </div>
-            )}
+            <GenerationProgress jobId={session.jobId} />
           </motion.div>
         )}
       </AnimatePresence>
