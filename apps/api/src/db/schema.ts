@@ -409,7 +409,7 @@ export const agentStatusEnum = pgEnum("agent_status", [
 export const generationJobs = pgTable("generation_jobs", {
   id: uuid("id").primaryKey().defaultRandom(),
   projectId: uuid("project_id")
-    .references(() => projects.id)
+    .references(() => projects.id, { onDelete: "cascade" })
     .notNull(),
   status: jobStatusEnum("status").default("queued").notNull(),
   currentAgent: agentTypeEnum("current_agent"),
@@ -430,7 +430,7 @@ export const generationJobs = pgTable("generation_jobs", {
 export const agentExecutions = pgTable("agent_executions", {
   id: uuid("id").primaryKey().defaultRandom(),
   jobId: uuid("job_id")
-    .references(() => generationJobs.id)
+    .references(() => generationJobs.id, { onDelete: "cascade" })
     .notNull(),
   agentType: agentTypeEnum("agent_type").notNull(),
   status: agentStatusEnum("status").default("waiting").notNull(),
@@ -466,11 +466,12 @@ export const documentTypeEnum = pgEnum("document_type", [
 export const documents = pgTable("documents", {
   id: uuid("id").primaryKey().defaultRandom(),
   projectId: uuid("project_id")
-    .references(() => projects.id)
+    .references(() => projects.id, { onDelete: "cascade" })
     .notNull(),
-  jobId: uuid("job_id").references(() => generationJobs.id),
+  jobId: uuid("job_id").references(() => generationJobs.id, { onDelete: "cascade" }),
   agentExecutionId: uuid("agent_execution_id").references(
-    () => agentExecutions.id
+    () => agentExecutions.id,
+    { onDelete: "cascade" }
   ),
   documentType: documentTypeEnum("document_type").notNull(),
   version: integer("version").default(1).notNull(),
@@ -591,7 +592,7 @@ export const shareAccessEnum = pgEnum("share_access_level", [
 export const shareLinks = pgTable("share_links", {
   id: uuid("id").primaryKey().defaultRandom(),
   projectId: uuid("project_id")
-    .references(() => projects.id)
+    .references(() => projects.id, { onDelete: "cascade" })
     .notNull(),
   createdBy: text("created_by").notNull(), // -> neon_auth.users_sync.id
   shareToken: varchar("share_token", { length: 128 }).unique().notNull(),
@@ -609,7 +610,7 @@ export const shareLinks = pgTable("share_links", {
 export const shareAccess = pgTable("share_access", {
   id: uuid("id").primaryKey().defaultRandom(),
   shareLinkId: uuid("share_link_id")
-    .references(() => shareLinks.id)
+    .references(() => shareLinks.id, { onDelete: "cascade" })
     .notNull(),
   email: varchar("email", { length: 255 }),
   ipAddress: varchar("ip_address", { length: 45 }),
@@ -636,7 +637,7 @@ export const exportFormatEnum = pgEnum("export_format", [
 export const exportJobs = pgTable("export_jobs", {
   id: uuid("id").primaryKey().defaultRandom(),
   projectId: uuid("project_id")
-    .references(() => projects.id)
+    .references(() => projects.id, { onDelete: "cascade" })
     .notNull(),
   userId: text("user_id").notNull(), // -> neon_auth.users_sync.id
   format: exportFormatEnum("format").notNull(),

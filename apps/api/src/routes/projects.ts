@@ -1,9 +1,19 @@
-import { eq, desc } from "drizzle-orm";
+import { eq, desc, inArray } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 
 import { db } from "../db";
-import { projects } from "../db/schema";
+import {
+  agentExecutions,
+  documents,
+  exportJobs,
+  generationJobs,
+  projects,
+  shareAccess,
+  shareLinks,
+  templateInstalls,
+  templates,
+} from "../db/schema";
 import {
   createFactId,
   emptyProjectMemory,
@@ -457,7 +467,57 @@ export default async function projectRoutes(server: FastifyInstance) {
         return reply.status(403).send({ error: "Forbidden" });
       }
 
-      await db.delete(projects).where(eq(projects.id, id));
+      await db.transaction(async (tx) => {
+        // Find associated generation jobs
+        const jobs = await tx
+          .select({ id: generationJobs.id })
+          .from(generationJobs)
+          .where(eq(generationJobs.projectId, id));
+        const jobIds = jobs.map((j) => j.id);
+
+        // Find associated share links
+        const shares = await tx
+          .select({ id: shareLinks.id })
+          .from(shareLinks)
+          .where(eq(shareLinks.projectId, id));
+        const shareIds = shares.map((s) => s.id);
+
+        // 1. Delete share access logs for share links
+        if (shareIds.length > 0) {
+          await tx.delete(shareAccess).where(inArray(shareAccess.shareLinkId, shareIds));
+        }
+
+        // 2. Delete share links
+        await tx.delete(shareLinks).where(eq(shareLinks.projectId, id));
+
+        // 3. Delete export jobs
+        await tx.delete(exportJobs).where(eq(exportJobs.projectId, id));
+
+        // 4. Delete generated documents
+        await tx.delete(documents).where(eq(documents.projectId, id));
+
+        // 5. Delete agent executions for generation jobs
+        if (jobIds.length > 0) {
+          await tx.delete(agentExecutions).where(inArray(agentExecutions.jobId, jobIds));
+        }
+
+        // 6. Delete generation jobs
+        await tx.delete(generationJobs).where(eq(generationJobs.projectId, id));
+
+        // 7. Clear references in templates or templateInstalls
+        await tx
+          .update(templates)
+          .set({ sourceProjectId: null })
+          .where(eq(templates.sourceProjectId, id));
+
+        await tx
+          .update(templateInstalls)
+          .set({ projectId: null })
+          .where(eq(templateInstalls.projectId, id));
+
+        // 8. Delete the project record itself
+        await tx.delete(projects).where(eq(projects.id, id));
+      });
 
       return reply.send({ success: true });
     } catch (error) {
