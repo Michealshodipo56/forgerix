@@ -16,9 +16,9 @@ import {
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
+import { useGeneration } from "@/context/GenerationContext";
 import { getApiBaseUrl } from "@/lib/api/base-url";
 import { getBearerToken } from "@/lib/api/client";
-import { useGeneration } from "@/context/GenerationContext";
 import { buildGenerationDocs, type GenerationDoc } from "@/lib/generationDocs";
 
 import styles from "./GenerationProgress.module.css";
@@ -60,9 +60,16 @@ interface GenerationProgressProps {
   onComplete?: () => void;
   onError?: (error: string) => void;
   onProgress?: (update: ProgressUpdate) => void;
+  onOpenDocument?: (document: GenerationDoc) => void;
 }
 
-function DocCard({ doc }: { doc: GenerationDoc }) {
+function DocCard({
+  doc,
+  onOpen,
+}: {
+  doc: GenerationDoc;
+  onOpen?: (document: GenerationDoc) => void;
+}) {
   const [copied, setCopied] = useState(false);
   const ready = doc.status === "ready" && Boolean(doc.content);
 
@@ -109,7 +116,12 @@ function DocCard({ doc }: { doc: GenerationDoc }) {
       </div>
       <h3 className={styles.docCardTitle}>{doc.title}</h3>
       <div className={styles.docCardActions}>
-        <button type="button" className={styles.docOpenBtn} disabled={!ready}>
+        <button
+          type="button"
+          className={styles.docOpenBtn}
+          onClick={() => onOpen?.(doc)}
+          disabled={!ready}
+        >
           <BookOpen size={13} />
           <span>Open</span>
         </button>
@@ -129,6 +141,7 @@ export default function GenerationProgress({
   onComplete,
   onError,
   onProgress,
+  onOpenDocument,
 }: GenerationProgressProps) {
   const { sessions, attachProject } = useGeneration();
   const session = Object.values(sessions).find((item) => item.jobId === jobId);
@@ -228,7 +241,7 @@ export default function GenerationProgress({
 
         <div className={styles.docsGrid}>
           {documents.map((doc) => (
-            <DocCard key={doc.id} doc={doc} />
+            <DocCard key={doc.id} doc={doc} onOpen={onOpenDocument} />
           ))}
         </div>
       </div>

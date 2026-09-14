@@ -350,7 +350,13 @@ function DomainRow({ domain }: { domain: Domain }) {
 function NewProjectPageInner() {
   const searchParams = useSearchParams();
   const router = useRouter();
-  const { refresh: refreshProjects, projectLimitReached, maxProjects, projects } = useProjects();
+  const {
+    refresh: refreshProjects,
+    addProjectLocal,
+    projectLimitReached,
+    maxProjects,
+    projects,
+  } = useProjects();
   const { getSession, startSession, attachProject } = useGeneration();
   const [idea, setIdea] = useState("");
   const [isStarting, setIsStarting] = useState(false);
@@ -368,8 +374,7 @@ function NewProjectPageInner() {
   const isGenerating =
     isStarting ||
     session?.status === "queued" ||
-    session?.status === "running" ||
-    session?.status === "generating";
+    session?.status === "running";
   const generated = session?.status === "completed";
   const documents = (session?.documents || []).map(mapGenerationDocToUi);
   const domains = domainOverride ?? session?.domains ?? [];
@@ -468,6 +473,11 @@ function NewProjectPageInner() {
         agentModels: genOptions.agentModels,
       });
 
+      addProjectLocal({
+        ...project,
+        status: "generating",
+        progress: 2,
+      });
       setActiveProjectId(project.id);
       router.replace(`/dashboard/projects/new?project=${project.id}`, { scroll: false });
       void refreshProjects();
@@ -709,7 +719,13 @@ function NewProjectPageInner() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.4 }}
           >
-            <GenerationProgress jobId={session.jobId} />
+            <GenerationProgress
+              jobId={session.jobId}
+              onOpenDocument={(doc) => {
+                if (doc.status !== "ready" || !doc.content) return;
+                setSelectedDoc(mapGenerationDocToUi(doc));
+              }}
+            />
           </motion.div>
         )}
       </AnimatePresence>

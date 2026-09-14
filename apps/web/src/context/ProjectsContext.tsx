@@ -21,6 +21,9 @@ interface ProjectsContextType {
   /** Optimistically merge a patch into a cached project (e.g. right after a
    *  real PATCH call succeeds), avoiding a full refetch round-trip. */
   patchProjectLocal: (id: string, patch: Partial<Project>) => void;
+  /** Insert a newly-created project immediately so it is visible on the
+   * dashboard even while the list refresh is still in flight. */
+  addProjectLocal: (project: Project) => void;
   deleteProject: (id: string) => Promise<void>;
   activeCount: number;
   completedCount: number;
@@ -57,6 +60,10 @@ export function ProjectsProvider({ children }: { children: React.ReactNode }) {
     setProjects((prev) => prev.map((p) => (p.id === id ? { ...p, ...patch } : p)));
   }, []);
 
+  const addProjectLocal = useCallback((project: Project) => {
+    setProjects((prev) => [project, ...prev.filter((item) => item.id !== project.id)]);
+  }, []);
+
   const deleteProject = useCallback(async (id: string) => {
     await projectsAPI.deleteProject(id);
     setProjects((prev) => prev.filter((p) => p.id !== id));
@@ -74,6 +81,7 @@ export function ProjectsProvider({ children }: { children: React.ReactNode }) {
         isLoaded,
         refresh,
         patchProjectLocal,
+        addProjectLocal,
         deleteProject,
         activeCount,
         completedCount,

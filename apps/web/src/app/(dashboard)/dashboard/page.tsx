@@ -661,7 +661,11 @@ export default function DashboardPage() {
 
                       <p className={styles.cardDesc}>{project.description}</p>
 
-                      <div className={styles.progressContainer}>
+                      <div
+                        className={`${styles.progressContainer} ${
+                          generating ? "page_progressContainer__W6eRf" : ""
+                        }`}
+                      >
                         <div className={styles.progressLabelRow}>
                           <span>Status: <strong>{status.label}</strong></span>
                           <span>{Math.round(progress)}%</span>
