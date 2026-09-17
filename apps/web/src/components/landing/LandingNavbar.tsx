@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
 
+import { AppEntryLink as Link } from "./AppEntryLink";
 import styles from "./landing.module.css";
 
 const navItems = [

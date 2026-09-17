@@ -1,8 +1,8 @@
 "use client";
 
 import { Check, Sparkles } from "lucide-react";
-import Link from "next/link";
 
+import { AppEntryLink as Link } from "./AppEntryLink";
 import { Reveal } from "./Reveal";
 import { RevealItem, RevealStagger } from "./RevealStagger";
 import styles from "./sections.module.css";

@@ -159,7 +159,12 @@ export function Navbar({ onMenuClick, className, onSearchChange }: NavbarProps) 
                 className={cn(styles.dropdownItem, styles.logoutItem)}
                 onClick={() => {
                   setOpen(false);
-                  void logout();
+                  void logout().catch((error: unknown) => {
+                    toast({
+                      title: "Could not sign out",
+                      description: error instanceof Error ? error.message : "Please try again.",
+                    });
+                  });
                 }}
               >
                 <LogOut size={15} />

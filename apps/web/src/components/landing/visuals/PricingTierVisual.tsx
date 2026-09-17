@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { AppEntryLink as Link } from "../AppEntryLink";
 
 import styles from "../landing.module.css";
 

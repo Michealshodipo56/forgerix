@@ -2,9 +2,9 @@
 
 import { AnimatePresence, m, useReducedMotion } from "framer-motion";
 import { Users, TestTube, Code2, Box, ChevronRight } from "lucide-react";
-import Link from "next/link";
 import { useEffect, useState } from "react";
 
+import { AppEntryLink as Link } from "./AppEntryLink";
 import { HeroSpotlight } from "./HeroSpotlight";
 import styles from "./landing.module.css";
 

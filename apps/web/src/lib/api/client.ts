@@ -1,27 +1,17 @@
-import { getApiBaseUrl, getApiOrigin, useDevApiProxy } from "./base-url";
+import { getApiBaseUrl, getApiOrigin, shouldUseDevApiProxy } from "./base-url";
 
 export const API_BASE = getApiBaseUrl();
 
 export { getApiOrigin };
 
-export const AUTH_TOKEN_KEY = "auth_token";
-
-export function getAuthToken(): string | null {
-  if (typeof window === "undefined") return null;
-  return (
-    localStorage.getItem(AUTH_TOKEN_KEY) ||
-    localStorage.getItem("authToken")
-  );
-}
-
-export function setAuthToken(token: string): void {
-  localStorage.setItem(AUTH_TOKEN_KEY, token);
-  localStorage.removeItem("authToken");
-}
-
-export function clearAuthToken(): void {
-  localStorage.removeItem(AUTH_TOKEN_KEY);
-  localStorage.removeItem("authToken");
+export function clearLegacyAuthTokens(): void {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.removeItem("auth_token");
+    localStorage.removeItem("authToken");
+  } catch {
+    // Browser storage may be disabled; Neon cookies still own the session.
+  }
 }
 
 /**
@@ -34,34 +24,19 @@ async function getNeonAccessToken(): Promise<string | null> {
   try {
     const { authClient } = await import("../auth/client");
 
-    if (typeof authClient.token !== "function") return null;
-
-    // First attempt
     const result = await authClient.token();
-
-    // BetterFetchResponse shape: { data: { token: string }, error: ... }
-    const fromData =
-      result?.data?.token ??
-      // fallback shapes just in case the library version differs
-      (typeof (result as Record<string, unknown>)?.["token"] === "string"
-        ? (result as Record<string, unknown>)["token"]
-        : null) ??
-      (typeof result?.data === "string" ? result.data : null);
+    const fromData = result.data?.token;
 
     if (typeof fromData === "string" && fromData.length > 0) {
-      setAuthToken(fromData);
       return fromData;
     }
 
     // If we got nothing (race: session not yet propagated), wait briefly and retry once
     await new Promise((r) => setTimeout(r, 600));
     const retry = await authClient.token();
-    const fromRetry =
-      retry?.data?.token ??
-      (typeof retry?.data === "string" ? retry.data : null);
+    const fromRetry = retry.data?.token;
 
     if (typeof fromRetry === "string" && fromRetry.length > 0) {
-      setAuthToken(fromRetry);
       return fromRetry;
     }
   } catch {
@@ -71,9 +46,9 @@ async function getNeonAccessToken(): Promise<string | null> {
 }
 
 export async function getBearerToken(): Promise<string | null> {
-  // Always try to get a fresh JWT first; fall back to cached one in localStorage
-  const fresh = await getNeonAccessToken();
-  return fresh ?? getAuthToken();
+  // The Neon session cookie is the source of truth. Never reuse a JWT from
+  // browser storage after the provider says the session is unavailable.
+  return getNeonAccessToken();
 }
 
 export async function apiCall<T>(
@@ -96,7 +71,7 @@ export async function apiCall<T>(
       },
     });
   } catch (err) {
-    const hint = useDevApiProxy()
+    const hint = shouldUseDevApiProxy()
       ? " Make sure the API server is running (npm run dev in apps/api on port 3001)."
       : " Make sure the backend is running and NEXT_PUBLIC_API_URL is set correctly.";
     throw new Error(

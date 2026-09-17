@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import React, { useEffect, useState, useCallback } from "react";
 
-import { clearAuthToken, setAuthToken } from "@/lib/api/client";
+import { clearLegacyAuthTokens } from "@/lib/api/client";
 import { profileApi } from "@/lib/api/profile";
 import { authClient } from "@/lib/auth/client";
 import { AuthContext, type User, type Session } from "@/lib/auth";
@@ -11,34 +11,6 @@ import { setMonitoringUser } from "@/lib/monitoring";
 
 interface AuthProviderProps {
   children: React.ReactNode;
-}
-
-async function syncBearerTokenFromSession(): Promise<boolean> {
-  try {
-    if (typeof authClient.token !== "function") return false;
-    const result = await authClient.token();
-    // BetterFetchResponse: { data: { token: string } }
-    const token =
-      result?.data?.token ??
-      (typeof result?.data === "string" ? result.data : null);
-    if (typeof token === "string" && token.length > 0) {
-      setAuthToken(token);
-      return true;
-    }
-    // Retry once after a short delay (session propagation race)
-    await new Promise((r) => setTimeout(r, 800));
-    const retry = await authClient.token();
-    const retryToken =
-      retry?.data?.token ??
-      (typeof retry?.data === "string" ? retry.data : null);
-    if (typeof retryToken === "string" && retryToken.length > 0) {
-      setAuthToken(retryToken);
-      return true;
-    }
-  } catch {
-    // Session may not expose a JWT yet
-  }
-  return false;
 }
 
 export function AuthProvider({ children }: AuthProviderProps) {
@@ -49,6 +21,12 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
   // Use the Neon Auth / better-auth reactive session hook
   const { data: sessionData, isPending: loading } = authClient.useSession();
+
+  useEffect(() => {
+    // Remove JWTs left by the old client implementation. Neon Auth's HttpOnly
+    // session cookie, not a browser-stored access token, owns persistence.
+    clearLegacyAuthTokens();
+  }, []);
 
   const neonUser = sessionData?.user ?? null;
 
@@ -103,16 +81,6 @@ export function AuthProvider({ children }: AuthProviderProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id]);
 
-  // Keep a bearer JWT in localStorage whenever the Neon session is active.
-  // Fire on every render where user exists (not just ID change) so stale tokens
-  // get replaced after a re-authentication without a full page reload.
-  useEffect(() => {
-    if (user) {
-      void syncBearerTokenFromSession();
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.id, sessionData]);
-
   const setUser = useCallback((_u: User | null) => {
     // Session is reactive via Neon Auth; this is a no-op kept for API compatibility
   }, []);
@@ -143,14 +111,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
           setSubmitting(false);
           throw new Error(result.error.message);
         }
-        // Ensure the JWT is cached before navigating so the first API call succeeds
-        const synced = await syncBearerTokenFromSession();
-        if (!synced) {
-          // Give the session one more moment to propagate
-          await new Promise((r) => setTimeout(r, 500));
-          await syncBearerTokenFromSession();
-        }
-        router.push("/dashboard");
+        router.replace("/dashboard");
       } catch (err) {
         if (!error) {
           const msg = err instanceof Error ? err.message : "Sign-in failed";
@@ -187,12 +148,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
           setSubmitting(false);
           throw new Error(result.error.message);
         }
-        const synced = await syncBearerTokenFromSession();
-        if (!synced) {
-          await new Promise((r) => setTimeout(r, 500));
-          await syncBearerTokenFromSession();
-        }
-        router.push("/dashboard");
+        router.replace("/dashboard");
       } catch (err) {
         if (!error) {
           const msg = err instanceof Error ? err.message : "Registration failed";
@@ -207,10 +163,15 @@ export function AuthProvider({ children }: AuthProviderProps) {
   );
 
   const logout = useCallback(async () => {
-    await authClient.signOut();
-    clearAuthToken();
-    router.push("/login");
-  }, [router]);
+    const result = await authClient.signOut();
+    if (result?.error) {
+      throw new Error(result.error.message ?? "Could not sign out");
+    }
+    clearLegacyAuthTokens();
+    // A full navigation drops all in-memory project/user data, and replace
+    // prevents returning to the protected page from this history entry.
+    window.location.replace("/");
+  }, []);
 
   const resetPassword = useCallback(async (email: string) => {
     setSubmitting(true);

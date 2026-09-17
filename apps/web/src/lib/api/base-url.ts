@@ -3,7 +3,7 @@ const DEFAULT_FALLBACK_ORIGIN = "https://forgerix-cvvp.onrender.com";
 
 const FAILOVER_KEY = "pf_api_failover_active";
 
-export function useDevApiProxy(): boolean {
+export function shouldUseDevApiProxy(): boolean {
   // Production builds must never proxy to localhost — Vercel/hosting has no
   // rewrite to the Render API. Always use NEXT_PUBLIC_API_URL there.
   if (process.env.NODE_ENV === "production") {
@@ -62,7 +62,7 @@ function isFailoverActive(): boolean {
  * Returns the fallback origin when failover is active.
  */
 export function getApiOrigin(): string {
-  if (useDevApiProxy()) {
+  if (shouldUseDevApiProxy()) {
     if (typeof window !== "undefined") {
       return window.location.origin;
     }
@@ -76,7 +76,7 @@ export function getApiOrigin(): string {
 
 /** REST base URL — always ends with /api/v1 */
 export function getApiBaseUrl(): string {
-  if (useDevApiProxy()) {
+  if (shouldUseDevApiProxy()) {
     return "/api/v1";
   }
   return `${getApiOrigin()}/api/v1`;
@@ -84,7 +84,7 @@ export function getApiBaseUrl(): string {
 
 // ─── Global fetch interceptor (client-side only) ──────────────────────────────
 
-if (typeof window !== "undefined" && !useDevApiProxy()) {
+if (typeof window !== "undefined" && !shouldUseDevApiProxy()) {
   const primaryBase = stripTrailingSlash(getPrimaryOriginRaw()); // e.g. https://api.app.com/api/v1
   const fallbackBase = stripTrailingSlash(getFallbackOriginRaw());
 

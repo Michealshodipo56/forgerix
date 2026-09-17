@@ -60,6 +60,7 @@ export async function GET(
   const upstream = await fetch(upstreamUrl.toString(), {
     method: "GET",
     headers,
+    cache: "no-store",
   });
 
   const responseHeaders = new Headers();
@@ -69,6 +70,7 @@ export async function GET(
     if (key.toLowerCase() === "set-cookie") return;
     responseHeaders.append(key, value);
   });
+  responseHeaders.set("Cache-Control", "no-store");
 
   const responseBody = await upstream.arrayBuffer();
   return new Response(responseBody, {

@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import React, { useState } from "react";
+import { useRouter } from "next/navigation";
+import React, { useEffect, useState } from "react";
 
 import { Input } from "@/components/forms/Input";
 import { Button } from "@/components/foundation/Button";
@@ -12,7 +13,8 @@ import { AuthSocialButtons } from "../AuthSocialButtons";
 import styles from "../login/page.module.css";
 
 export default function RegisterPage() {
-  const { register, submitting, error, clearError } = useAuth();
+  const router = useRouter();
+  const { register, submitting, error, clearError, user, loading } = useAuth();
   const [formData, setFormData] = useState({
     name: "",
     email: "",
@@ -40,6 +42,14 @@ export default function RegisterPage() {
       [e.target.name]: e.target.value,
     }));
   };
+
+  useEffect(() => {
+    if (!loading && user) router.replace("/dashboard");
+  }, [loading, user, router]);
+
+  if (loading || user) {
+    return <div className={styles.body}>Checking your session...</div>;
+  }
 
   return (
     <>

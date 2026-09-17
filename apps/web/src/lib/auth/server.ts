@@ -10,4 +10,4 @@ export const auth = createNeonAuth({
     // verifier exchange to fail and the user to be kicked back to /login.
     sameSite: "lax" as const,
   },
-}) as any;
+});

@@ -17,9 +17,19 @@ export function ProtectedRoute({ children, fallback }: ProtectedRouteProps) {
 
   useEffect(() => {
     if (!loading && !user) {
-      router.push("/login");
+      router.replace("/login");
     }
   }, [user, loading, router]);
+
+  useEffect(() => {
+    const revalidateRestoredPage = (event: PageTransitionEvent) => {
+      // A back/forward-cache snapshot must never display private data after
+      // sign-out. Reload so Neon middleware checks the real session cookie.
+      if (event.persisted) window.location.reload();
+    };
+    window.addEventListener("pageshow", revalidateRestoredPage);
+    return () => window.removeEventListener("pageshow", revalidateRestoredPage);
+  }, []);
 
   if (loading) {
     return fallback || (

@@ -3,8 +3,7 @@
 import "../polyfill";
 import { createAuthClient } from "@neondatabase/auth/next";
 
-// Export with different pattern to avoid inference issues
-export const authClient = createAuthClient() as any;
+export const authClient: ReturnType<typeof createAuthClient> = createAuthClient();
 
 // Define Session type explicitly
 export type Session = {

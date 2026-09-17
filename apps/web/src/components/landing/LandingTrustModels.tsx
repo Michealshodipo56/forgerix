@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { Star, ArrowUpRight, Calendar, Plus } from "lucide-react";
 
+import { AppEntryLink as Link } from "./AppEntryLink";
 import { Reveal } from "./Reveal";
 import styles from "./sections.module.css";
 
@@ -146,4 +146,3 @@ export function LandingTrustModels() {
     </section>
   );
 }
-

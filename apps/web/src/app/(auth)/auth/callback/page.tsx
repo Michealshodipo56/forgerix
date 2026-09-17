@@ -5,7 +5,6 @@ import { Suspense, useEffect, useState } from "react";
 
 import styles from "../../login/page.module.css";
 
-import { setAuthToken } from "@/lib/api/client";
 import { authClient } from "@/lib/auth";
 
 function AuthCallbackContent() {
@@ -21,21 +20,15 @@ function AuthCallbackContent() {
         return;
       }
 
-      const accessToken = searchParams.get("accessToken");
       const returnTo = searchParams.get("returnTo") || "/dashboard";
 
-      if (!accessToken) {
-        router.replace("/login?error=Missing%20access%20token");
-        return;
-      }
-
       try {
-        setAuthToken(accessToken);
         const sessionRes = await authClient.getSession();
-        if (!sessionRes || sessionRes.error) {
+        if (!sessionRes?.data?.user || sessionRes.error) {
           throw new Error(sessionRes?.error?.message || "Not authenticated");
         }
-        router.replace(returnTo.startsWith("/") ? returnTo : "/dashboard");
+        const target = new URL(returnTo, window.location.origin);
+        router.replace(target.origin === window.location.origin ? `${target.pathname}${target.search}${target.hash}` : "/dashboard");
       } catch {
         setMessage("Sign-in failed. Redirecting...");
         router.replace("/login?error=OAuth%20sign-in%20failed");

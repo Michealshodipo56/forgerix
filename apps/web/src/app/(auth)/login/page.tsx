@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import React, { Suspense, useEffect, useState } from "react";
 
 import { Input } from "@/components/forms/Input";
@@ -15,7 +15,8 @@ import styles from "./page.module.css";
 
 function LoginForm() {
   const searchParams = useSearchParams();
-  const { login, submitting, error, clearError } = useAuth();
+  const router = useRouter();
+  const { login, submitting, error, clearError, user, loading } = useAuth();
   const [oauthError, setOauthError] = useState<string | null>(null);
   const [formData, setFormData] = useState({
     email: "",
@@ -28,6 +29,10 @@ function LoginForm() {
       setOauthError(errorParam);
     }
   }, [searchParams]);
+
+  useEffect(() => {
+    if (!loading && user) router.replace("/dashboard");
+  }, [loading, user, router]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -47,6 +52,10 @@ function LoginForm() {
       [e.target.name]: e.target.value,
     }));
   };
+
+  if (loading || user) {
+    return <div className={styles.body}>Checking your session...</div>;
+  }
 
   return (
     <>

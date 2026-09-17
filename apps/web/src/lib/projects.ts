@@ -214,11 +214,10 @@ class ProjectsAPI {
         .filter(Boolean)
         .join(" — ");
 
-      // On 401: clear any stale cached token, get a fresh JWT, retry once
+      // On 401: ask Neon Auth for a new short-lived JWT, then retry once.
       if (response.status === 401) {
         try {
-          const { clearAuthToken, getBearerToken: freshToken } = await import("./api/client");
-          clearAuthToken();
+          const { getBearerToken: freshToken } = await import("./api/client");
           const freshJwt = await freshToken();
           if (freshJwt) {
             const retryResponse = await fetch(`${API_BASE_URL}${endpoint}`, {
