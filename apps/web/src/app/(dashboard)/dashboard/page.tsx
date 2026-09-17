@@ -910,8 +910,12 @@ export default function DashboardPage() {
                     const id = confirmDeleteId;
                     setConfirmDeleteId(null);
                     if (!id) return;
-                    void deleteProject(id).catch(() => {
-                      toast({ title: "Failed to delete project", variant: "error" });
+                    void deleteProject(id).catch((err: Error) => {
+                      toast({
+                        title: "Failed to delete project",
+                        description: err.message || "An unexpected error occurred.",
+                        variant: "error",
+                      });
                     });
                   }}
                   style={{

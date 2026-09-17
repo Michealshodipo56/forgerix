@@ -65,9 +65,14 @@ export function ProjectsProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const deleteProject = useCallback(async (id: string) => {
-    await projectsAPI.deleteProject(id);
     setProjects((prev) => prev.filter((p) => p.id !== id));
-  }, []);
+    try {
+      await projectsAPI.deleteProject(id);
+    } catch (err) {
+      await refresh();
+      throw err;
+    }
+  }, [refresh]);
 
   const activeCount = projects.filter((p) => p.status === "completed" || p.status === "generating").length;
   const completedCount = projects.filter((p) => p.status === "completed").length;

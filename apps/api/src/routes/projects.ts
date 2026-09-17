@@ -1,4 +1,4 @@
-import { eq, desc, inArray } from "drizzle-orm";
+import { eq, desc, inArray, or } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 
@@ -525,8 +525,14 @@ export default async function projectRoutes(server: FastifyInstance) {
         // 3. Delete export jobs
         await tx.delete(exportJobs).where(eq(exportJobs.projectId, id));
 
-        // 4. Delete generated documents
-        await tx.delete(documents).where(eq(documents.projectId, id));
+        // 4. Delete generated documents (matching projectId OR jobId)
+        if (jobIds.length > 0) {
+          await tx
+            .delete(documents)
+            .where(or(eq(documents.projectId, id), inArray(documents.jobId, jobIds)));
+        } else {
+          await tx.delete(documents).where(eq(documents.projectId, id));
+        }
 
         // 5. Delete agent executions for generation jobs
         if (jobIds.length > 0) {
@@ -554,7 +560,8 @@ export default async function projectRoutes(server: FastifyInstance) {
       return reply.send({ success: true });
     } catch (error) {
       server.log.error(error);
-      return reply.status(500).send({ error: "Internal server error" });
+      const detail = error instanceof Error ? error.message : "Internal server error";
+      return reply.status(500).send({ error: "Failed to delete project", details: detail });
     }
   });
 }
