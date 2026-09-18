@@ -170,6 +170,7 @@ export function GenerationProvider({ children }: { children: React.ReactNode }) 
         apiDocs,
         agentModels: session.agentModels,
         jobComplete,
+        jobFailed: job.status === "failed" || job.status === "cancelled",
       });
 
       updateSession(session.projectId, {
@@ -409,6 +410,7 @@ export function GenerationProvider({ children }: { children: React.ReactNode }) 
           apiDocs,
           agentModels: session.agentModels,
           jobComplete: job.status === "completed",
+          jobFailed: job.status === "failed" || job.status === "cancelled",
         });
 
         setSessions((prev) => {

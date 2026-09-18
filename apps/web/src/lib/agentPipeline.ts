@@ -74,6 +74,7 @@ export interface AgentGenerationOptions {
   agentModels: Partial<Record<BackendAgentType, string>>;
   /** User BYOK from Agents page (general / provider key). */
   apiKey?: string;
+  configurationError?: string;
 }
 
 function addAgentWithDependencies(
@@ -124,12 +125,13 @@ export function readAgentGenerationOptions(): AgentGenerationOptions {
   }
 
   const activeConfigs = configs.filter((c) => c.active !== false);
+  const noAgentsSelected = configs.length > 0 && activeConfigs.length === 0;
   const activeIds =
     activeConfigs.length > 0
       ? activeConfigs.map((c) => c.id)
-      : ["biz-analysis", "prd", "sys-arch"];
+      : noAgentsSelected ? [] : ["biz-analysis", "prd", "sys-arch"];
 
-  const enabledAgents = activeIds.length === 1 && FRONTEND_TO_BACKEND_AGENT[activeIds[0]]
+  const enabledAgents = noAgentsSelected ? [] : activeIds.length === 1 && FRONTEND_TO_BACKEND_AGENT[activeIds[0]]
     ? [FRONTEND_TO_BACKEND_AGENT[activeIds[0]]]
     : resolveBackendAgents(activeIds);
 
@@ -146,6 +148,9 @@ export function readAgentGenerationOptions(): AgentGenerationOptions {
   const aiModel = primary?.model;
 
   let apiKey: string | undefined;
+  let configurationError: string | undefined = noAgentsSelected
+    ? "Select at least one document on Agents / API before generating."
+    : undefined;
   try {
     const rawKeys =
       typeof window !== "undefined"
@@ -160,7 +165,7 @@ export function readAgentGenerationOptions(): AgentGenerationOptions {
         detectedProvider?: string;
       }[];
       const general = keys.find(
-        (k) => k.provider === "general" && k.key && k.key.length > 0,
+        (k) => k.provider === "general" && k.key && k.key.length > 0 && k.status !== "invalid",
       );
       const anyConnected = keys.find(
         (k) => k.key && k.key.length > 0 && k.status !== "invalid",
@@ -168,9 +173,14 @@ export function readAgentGenerationOptions(): AgentGenerationOptions {
       const selectedKey = general || anyConnected;
       apiKey = selectedKey?.key || undefined;
       if (selectedKey) {
-        aiProvider = selectedKey.provider === "general"
-          ? selectedKey.providerHint || selectedKey.detectedProvider || aiProvider
-          : selectedKey.provider || aiProvider;
+        const selectedProvider = selectedKey.provider === "general"
+          ? selectedKey.providerHint || selectedKey.detectedProvider
+          : selectedKey.provider;
+        if (!selectedProvider || selectedProvider === "unknown") {
+          configurationError = "Choose the provider for your General Key on Agents / API, then save it again.";
+        } else {
+          aiProvider = selectedProvider;
+        }
       }
     }
   } catch {
@@ -183,5 +193,6 @@ export function readAgentGenerationOptions(): AgentGenerationOptions {
     enabledAgents,
     agentModels,
     apiKey,
+    configurationError,
   };
 }

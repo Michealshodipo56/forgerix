@@ -54,6 +54,18 @@ describe("AI Provider Layer Abstraction", () => {
       );
     });
 
+    it("explains when a key cannot use the selected model", async () => {
+      fetchMock.mockResolvedValueOnce({
+        ok: false,
+        status: 403,
+        statusText: "Forbidden",
+        json: async () => ({ error: { message: "Token is not allowed to use this model" } }),
+      });
+      const provider = getAIProvider("openrouter", "sk-or-example");
+      await expect(provider.generate([{ role: "user", content: "hello" }], { model: "restricted-model" }))
+        .rejects.toThrow(/Choose a model allowed by this API key/);
+    });
+
     it("should allow api key override", () => {
       const p = getAIProvider("openai", "custom-key");
       expect(p).toBeInstanceOf(OpenAIProvider);

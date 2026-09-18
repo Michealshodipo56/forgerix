@@ -54,9 +54,9 @@ export function SEO({
       {canonical && <link rel="canonical" href={canonical} />}
 
       {/* Favicon */}
-      <link rel="icon" type="image/webp" href="/logo.webp" />
-      <link rel="shortcut icon" type="image/webp" href="/logo.webp" />
-      <link rel="apple-touch-icon" href="/logo.webp" />
+      <link rel="icon" href="/favicon.ico" sizes="any" />
+      <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+      <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
 
       {/* Theme Color */}
       <meta name="theme-color" content="#000000" />

@@ -102,6 +102,9 @@ export class OpenRouterProvider implements AIProvider {
         if (status === 401) {
           throw new Error(`API Unauthorized / Invalid Key: ${errorMsg}`);
         }
+        if (status === 403) {
+          throw new Error(`API error (HTTP 403): Access denied for the selected model or account. Choose a model allowed by this API key on Agents / API. Provider response: ${errorMsg}`);
+        }
         throw new Error(`API error (HTTP ${status}): ${errorMsg}`);
       }
 

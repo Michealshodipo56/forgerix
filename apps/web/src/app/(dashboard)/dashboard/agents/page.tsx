@@ -31,6 +31,7 @@ import {
   TestTube2,
   GitBranch,
   Cpu,
+  Trash2,
 } from "lucide-react";
 import React, { useState, useCallback, useMemo, useEffect, useRef } from "react";
 
@@ -568,6 +569,10 @@ export default function AgentsPage() {
     );
   }, []);
 
+  const selectOnlyAgent = useCallback((id: string) => {
+    setAgents((prev) => prev.map((a) => ({ ...a, active: a.id === id })));
+  }, []);
+
   // Agent model change
   const changeModel = useCallback((id: string, model: string) => {
     setAgents((prev) =>
@@ -586,10 +591,80 @@ export default function AgentsPage() {
     });
   };
 
+  const handleKeyRemove = async (provider: KeyProvider) => {
+    const existingEntry = apiKeys.find((k) => k.provider === provider);
+    const providerId = provider === "general" ? existingEntry?.detectedProvider : provider;
+
+    setEditingKey((prev) => {
+      const copy = { ...prev };
+      delete copy[provider];
+      return copy;
+    });
+
+    const updatedKeys = apiKeys.map((k) =>
+      k.provider === provider
+        ? {
+            ...k,
+            key: "",
+            status: "unset" as ConnectionStatus,
+            lastTested: undefined,
+            detectedProvider: undefined,
+            providerHint: undefined,
+          }
+        : k,
+    );
+    setApiKeys(updatedKeys);
+    persistKeys(updatedKeys);
+
+    const remainingKey = updatedKeys.find((k) => k.key.length > 0);
+    if (remainingKey) {
+      const result = await fetchDynamicModels(
+        remainingKey.key,
+        remainingKey.providerHint || (remainingKey.provider === "general" ? undefined : remainingKey.provider)
+      );
+      setApiKeys((prev) =>
+        prev.map((item) =>
+          item.provider === remainingKey.provider
+            ? { ...item, status: result.validation === "valid" ? "connected" : result.validation, detectedProvider: result.provider }
+            : item
+        )
+      );
+    } else {
+      setDynamicModels([]);
+      persistAvailableModels([]);
+    }
+
+    if (providerId && providerId !== "unknown") {
+      try {
+        const { data: existing } = await settingsApi.getAIProviders();
+        const matches = existing.filter((p) => p.providerId === providerId);
+        for (const match of matches) {
+          await settingsApi.deleteAIProvider(match.id);
+        }
+      } catch {
+        /* ignore non-fatal backend sync errors */
+      }
+    }
+
+    toast({ title: `${existingEntry?.name || "API"} key removed`, variant: "success" });
+  };
+
   const handleKeySave = async (provider: KeyProvider) => {
-    // An untouched field has no draft. Reuse the saved value instead of
-    // replacing it with an empty string when Save is clicked again.
-    const newKey = (editingKey[provider] ?? apiKeys.find((key) => key.provider === provider)?.key ?? "").trim();
+    const draftKey = editingKey[provider];
+    const existingKey = apiKeys.find((key) => key.provider === provider)?.key ?? "";
+
+    // If user explicitly cleared out the input box:
+    if (draftKey !== undefined && draftKey.trim() === "") {
+      if (existingKey) {
+        await handleKeyRemove(provider);
+        return;
+      } else {
+        toast({ title: "Enter an API key before saving", variant: "error" });
+        return;
+      }
+    }
+
+    const newKey = (draftKey ?? existingKey).trim();
     if (!newKey) {
       toast({ title: "Enter an API key before saving", variant: "error" });
       return;
@@ -1022,6 +1097,7 @@ export default function AgentsPage() {
           <h2 className={styles.sectionTitle}>
             <BrainCircuit size={15} className={styles.sectionIcon} /> Available Agents
           </h2>
+          <span className={styles.sectionMeta}>{activeAgents} selected for generation</span>
           <div className={styles.categoryChips}>
             {["All", ...CATEGORIES].map((cat) => (
               <button
@@ -1089,6 +1165,14 @@ export default function AgentsPage() {
                       {agent.active ? "Active" : "Inactive"}
                     </span>
                   </div>
+                  <button
+                    type="button"
+                    className={styles.onlyAgentBtn}
+                    onClick={() => selectOnlyAgent(agent.id)}
+                    aria-label={`Select only ${agent.name} for generation`}
+                  >
+                    Select only this document
+                  </button>
                 </motion.div>
               );
             })}
@@ -1228,12 +1312,22 @@ export default function AgentsPage() {
                       </div>
 
                       <div className={styles.keyActions}>
+                        {(keyEntry.key.length > 0 || draft.length > 0) && (
+                          <button
+                            type="button"
+                            className={`${styles.keySecAction} ${styles.keyRemoveAction}`}
+                            onClick={() => void handleKeyRemove(keyEntry.provider)}
+                          >
+                            <Trash2 size={12} /> Remove key
+                          </button>
+                        )}
                         {draft && (
                           <button
                             type="button"
                             className={styles.keySecAction}
                             onClick={() => {
                               void navigator.clipboard.writeText(draft);
+                              toast({ title: "API key copied to clipboard", variant: "success" });
                             }}
                           >
                             <Copy size={12} /> Copy

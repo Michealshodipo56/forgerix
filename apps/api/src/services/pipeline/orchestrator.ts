@@ -258,19 +258,14 @@ export class PipelineOrchestrator {
           context = contextBuilder.updateContext(context, nextAgent, result.data);
           await queueManager.updateContext(jobId, context);
 
-          // Store the document
-          try {
-            await documentStore.storeAgentOutput(
-              job.projectId,
-              nextAgent,
-              result.data,
-              jobId,
-              undefined // agentExecutionId can be added if needed
-            );
-          } catch (error) {
-            // Log error but don't fail the pipeline
-            console.error(`Failed to store document for ${nextAgent}:`, error);
-          }
+          // A successful agent without a stored document is not a successful
+          // generation. Surface the failure instead of showing an empty card.
+          await documentStore.storeAgentOutput(
+            job.projectId,
+            nextAgent,
+            result.data,
+            jobId,
+          );
 
           // First generation: replace the raw prompt shown as the project
           // description with the analyzer's concise 1-2 sentence summary.
@@ -1064,7 +1059,11 @@ export class PipelineOrchestrator {
       } catch (error) {
         retryCount++;
         const message = error instanceof Error ? error.message : "Unknown error";
-        if (retryCount >= MAX_RETRY_COUNT) {
+        // Bad credentials, denied model access, and unsupported providers will
+        // not improve with another identical call. Fail promptly with the
+        // provider's actionable message instead of leaving a 0% card running.
+        const permanentFailure = /HTTP (401|403|404)\b|Invalid Key|Unsupported AI provider|No AI API key/i.test(message);
+        if (permanentFailure || retryCount >= MAX_RETRY_COUNT) {
           if (executionId) {
             try {
               await agentExecutionTracker.updateExecution(executionId, {

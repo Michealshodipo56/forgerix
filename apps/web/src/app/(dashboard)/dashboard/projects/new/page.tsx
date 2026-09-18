@@ -444,6 +444,10 @@ function NewProjectPageInner() {
       const title = fallbackProjectTitle(idea);
       const genOptions = readAgentGenerationOptions();
 
+      if (genOptions.configurationError) {
+        throw new Error(genOptions.configurationError);
+      }
+
       if (!genOptions.apiKey) {
         throw new Error(
           "No API key found. Open Agents / API, add a supported provider key, save it, then try again.",

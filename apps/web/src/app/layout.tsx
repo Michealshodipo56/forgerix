@@ -27,9 +27,13 @@ export const metadata: Metadata = {
     process.env.NEXT_PUBLIC_WEB_URL ?? "http://localhost:3000",
   ),
   icons: {
-    icon: "/logo.webp",
-    shortcut: "/logo.webp",
-    apple: "/logo.webp",
+    icon: [
+      { url: "/favicon.ico", sizes: "any" },
+      { url: "/favicon-32.png", type: "image/png", sizes: "32x32" },
+      { url: "/icon-192.png", type: "image/png", sizes: "192x192" },
+    ],
+    shortcut: "/favicon.ico",
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
   },
   openGraph: {
     type: "website",
@@ -79,9 +83,6 @@ export default function RootLayout({
       className={fontClassName}
     >
       <head>
-        <link rel="icon" type="image/webp" href="/logo.webp" />
-        <link rel="shortcut icon" type="image/webp" href="/logo.webp" />
-        <link rel="apple-touch-icon" href="/logo.webp" />
         {/* Prevent dark-mode flash before React hydrates */}
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
         {/* Google Analytics */}

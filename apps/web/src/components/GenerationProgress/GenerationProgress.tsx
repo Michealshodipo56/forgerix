@@ -189,6 +189,7 @@ export default function GenerationProgress({
           failedAgents: session?.failedAgents || [],
           currentAgent: session?.currentAgent,
           apiDocs: [],
+          jobFailed: session?.status === "failed" || session?.status === "cancelled",
         });
 
   const progress = session?.progress ?? 0;

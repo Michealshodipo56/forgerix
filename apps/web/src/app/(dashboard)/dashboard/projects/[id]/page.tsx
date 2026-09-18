@@ -384,6 +384,10 @@ export default function ProjectDetailPage() {
     if (!project) return;
     try {
       const genOptions = readAgentGenerationOptions();
+      if (genOptions.configurationError) {
+        showToast(genOptions.configurationError, "error");
+        return;
+      }
       if (!genOptions.apiKey) {
         showToast(
           "Add a supported provider API key on Agents / API before generating.",
@@ -424,6 +428,10 @@ export default function ProjectDetailPage() {
     setAddDocLoading(agentType);
     try {
       const genOptions = readAgentGenerationOptions();
+      if (genOptions.configurationError) {
+        showToast(genOptions.configurationError, "error");
+        return;
+      }
       if (!genOptions.apiKey) {
         showToast(
           "Add your EvoMap API key on Agents / API before generating.",

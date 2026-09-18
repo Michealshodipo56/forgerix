@@ -112,6 +112,7 @@ export default function SettingsPage() {
   });
 
   useEffect(() => {
+    if (authLoading || !user?.id) return;
     let cancelled = false;
 
     void (async () => {
@@ -149,7 +150,7 @@ export default function SettingsPage() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [authLoading, user?.id]);
 
   const handleDefaultModelChange = (modelId: string) => {
     setDefaultAiModel(modelId);
@@ -201,8 +202,9 @@ export default function SettingsPage() {
   }, []);
 
   useEffect(() => {
+    if (authLoading || !user?.id) return;
     void loadSessions();
-  }, [loadSessions]);
+  }, [authLoading, user?.id, loadSessions]);
 
   const handleRevokeSession = async (sessionId: string) => {
     try {
@@ -234,8 +236,9 @@ export default function SettingsPage() {
   }, []);
 
   useEffect(() => {
+    if (authLoading || !user?.id) return;
     void loadTeam();
-  }, [loadTeam]);
+  }, [authLoading, user?.id, loadTeam]);
 
   const isOwner = !!profile && !!team && team.ownerId === profile.id;
 

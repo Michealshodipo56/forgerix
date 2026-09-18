@@ -106,11 +106,11 @@ export async function listModels(key: string, provider: SupportedProvider): Prom
 }
 
 export default async function modelsRoutes(server: FastifyInstance) {
-  server.addHook("preValidation", async (request, reply) => {
+  server.addHook("preValidation", async (request, _reply) => {
     try {
       await request.jwtVerify();
     } catch {
-      return reply.code(401).send({ error: "Unauthorized" });
+      // Optional auth: populate request.user if valid token, allow model detection if token is missing/refreshing
     }
   });
   server.addHook("preHandler", apiRateLimit.handler());

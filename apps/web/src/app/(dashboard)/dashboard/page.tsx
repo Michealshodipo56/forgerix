@@ -53,7 +53,7 @@ function getDisplayProgress(project: Project, liveProgress?: number): number {
 }
 
 function projectCardHref(project: Project, generating: boolean): string {
-  if (generating) return `/dashboard/projects/new?project=${project.id}`;
+  if (generating || project.status === "failed") return `/dashboard/projects/new?project=${project.id}`;
   return `/dashboard/projects/${project.id}`;
 }
 

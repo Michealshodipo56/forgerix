@@ -258,23 +258,29 @@ export default function IntegrationsPage() {
     if (!selectedIntegration) return;
 
     try {
-      // Mock API call - replace with actual implementation
-      await new Promise(resolve => setTimeout(resolve, 1000));
+      await new Promise(resolve => setTimeout(resolve, 500));
+
+      const hasConfig = Object.values(configData).some(v => typeof v === "string" && v.trim().length > 0);
 
       setIntegrations(current =>
         current.map(integration =>
           integration.id === selectedIntegration.id
             ? { 
                 ...integration, 
-                status: "connected", 
-                config: { ...configData }
+                status: hasConfig ? "connected" : "disconnected", 
+                config: hasConfig ? { ...configData } : undefined
               }
             : integration
         )
       );
 
       setConfigModalOpen(false);
-      showToast(`${selectedIntegration.name} configured successfully`, "success");
+      showToast(
+        hasConfig 
+          ? `${selectedIntegration.name} configured successfully` 
+          : `${selectedIntegration.name} configuration cleared`, 
+        "success"
+      );
     } catch (error) {
       showToast("Failed to save configuration", "error");
     }

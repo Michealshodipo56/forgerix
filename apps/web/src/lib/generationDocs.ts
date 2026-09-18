@@ -60,6 +60,7 @@ export function buildGenerationDocs(input: {
   apiDocs: ApiProjectDocument[];
   agentModels?: Record<string, string>;
   jobComplete?: boolean;
+  jobFailed?: boolean;
 }): GenerationDoc[] {
   const enabled = CONTENT_AGENT_DOCS.filter(
     (spec) => input.enabledAgents.length === 0 || input.enabledAgents.includes(spec.agentType),
@@ -69,28 +70,27 @@ export function buildGenerationDocs(input: {
 
   for (const spec of enabled) {
     const apiDoc = matchApiDoc(spec, input.apiDocs);
-    const done =
-      input.jobComplete ||
-      input.completedAgents.includes(spec.agentType) ||
-      Boolean(apiDoc?.content);
+    // Scheduler prerequisites can be marked completed without ever creating a
+    // document. A card is only ready when a real stored document has content.
+    const hasContent = Boolean(apiDoc?.content?.trim());
     const failed = input.failedAgents.includes(spec.agentType);
     const current = input.currentAgent === spec.agentType;
 
-    if (done || failed) {
+    if (hasContent || failed) {
       docs.push({
         id: apiDoc?.id || spec.agentType,
         agentType: spec.agentType,
         documentType: spec.documentType,
         title: apiDoc?.title || spec.title,
         iconColor: spec.color,
-        status: failed && !apiDoc?.content ? "pending" : "ready",
+        status: hasContent ? "ready" : "pending",
         content: apiDoc?.content || "",
         aiModel: input.agentModels?.[spec.agentType],
       });
       continue;
     }
 
-    if (current) {
+    if (current && !input.jobComplete && !input.jobFailed && !failed) {
       docs.push({
         id: spec.agentType,
         agentType: spec.agentType,
@@ -105,7 +105,7 @@ export function buildGenerationDocs(input: {
   }
 
   const hasGenerating = docs.some((d) => d.status === "generating");
-  if (!input.jobComplete && !hasGenerating) {
+  if (!input.jobComplete && !input.jobFailed && input.failedAgents.length === 0 && !hasGenerating) {
     const next = enabled.find(
       (spec) =>
         !input.completedAgents.includes(spec.agentType) &&
