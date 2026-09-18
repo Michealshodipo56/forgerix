@@ -11,8 +11,6 @@ import {
   projects,
   shareAccess,
   shareLinks,
-  templateInstalls,
-  templates,
 } from "../db/schema";
 import {
   createFactId,
@@ -542,18 +540,7 @@ export default async function projectRoutes(server: FastifyInstance) {
         // 6. Delete generation jobs
         await tx.delete(generationJobs).where(eq(generationJobs.projectId, id));
 
-        // 7. Clear references in templates or templateInstalls
-        await tx
-          .update(templates)
-          .set({ sourceProjectId: null })
-          .where(eq(templates.sourceProjectId, id));
-
-        await tx
-          .update(templateInstalls)
-          .set({ projectId: null })
-          .where(eq(templateInstalls.projectId, id));
-
-        // 8. Delete the project record itself
+        // 7. Delete the project record itself
         await tx.delete(projects).where(eq(projects.id, id));
       });
 

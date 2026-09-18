@@ -15,8 +15,12 @@ import Link from "next/link";
 import React, { useMemo, useState } from "react";
 
 import { Card, CardContent } from "@/components/data-display/Card";
+import { ConfirmModal } from "@/components/feedback/ConfirmModal";
+import { useToast } from "@/components/feedback/Toast";
 import { Badge } from "@/components/foundation/Badge";
 import { Button } from "@/components/foundation/Button";
+import { useProjects } from "@/context/ProjectsContext";
+import type { Project as ContextProject } from "@/lib/projects";
 
 import styles from "./page.module.css";
 
@@ -24,7 +28,7 @@ import styles from "./page.module.css";
 type ProjectStatus = "draft" | "generating" | "completed" | "failed";
 type SortKey = "updatedAt" | "title" | "generationCount";
 
-interface Project {
+interface ProjectDisplay {
   id: string;
   title: string;
   description: string;
@@ -66,67 +70,20 @@ function timeAgo(iso: string) {
   return `${Math.floor(hrs / 24)}d ago`;
 }
 
-// ── Mock data ─────────────────────────────────────────────────────────────────
-const ALL_PROJECTS: Project[] = [
-  {
-    id: "1",
-    title: "AI-Powered E-Commerce Platform",
-    description:
-      "Full-stack e-commerce with Stripe, product catalog, and AI recommendations.",
-    status: "completed",
-    scaleTarget: "large",
-    generationCount: 3,
-    updatedAt: new Date(Date.now() - 2 * 3600 * 1000).toISOString(),
-  },
-  {
-    id: "2",
-    title: "SaaS Analytics Dashboard",
-    description:
-      "Real-time analytics and reporting platform for B2B customers.",
-    status: "generating",
-    scaleTarget: "medium",
-    generationCount: 1,
-    updatedAt: new Date(Date.now() - 10 * 60 * 1000).toISOString(),
-  },
-  {
-    id: "3",
-    title: "Healthcare Booking System",
-    description:
-      "HIPAA-compliant appointment scheduling and telemedicine platform.",
-    status: "draft",
-    scaleTarget: "enterprise",
-    generationCount: 0,
-    updatedAt: new Date(Date.now() - 86400 * 1000).toISOString(),
-  },
-  {
-    id: "4",
-    title: "Community Forum Platform",
-    description:
-      "Threaded discussions, voting, and moderation tools for developer communities.",
-    status: "completed",
-    scaleTarget: "medium",
-    generationCount: 2,
-    updatedAt: new Date(Date.now() - 3 * 86400 * 1000).toISOString(),
-  },
-  {
-    id: "5",
-    title: "Supply Chain Tracker",
-    description:
-      "End-to-end supply chain visibility with IoT integration and analytics.",
-    status: "failed",
-    scaleTarget: "enterprise",
-    generationCount: 1,
-    updatedAt: new Date(Date.now() - 5 * 86400 * 1000).toISOString(),
-  },
-];
-
-const PAGE_SIZE = 4;
+const PAGE_SIZE = 10;
 
 // ── Project Row ────────────────────────────────────────────────────────────────
-function ProjectRow({ project }: { project: Project }) {
-  const status = STATUS_MAP[project.status];
+function ProjectRow({
+  project,
+  onDeleteRequest,
+}: {
+  project: ProjectDisplay;
+  onDeleteRequest: (id: string) => void;
+}) {
+  const status = STATUS_MAP[project.status] || STATUS_MAP.draft;
+
   return (
-    <Link href={`/dashboard/projects/${project.id}`} className={styles.rowLink}>
+    <Link href={`/dashboard/projects/${project.id}`} passHref>
       <Card interactive className={styles.projectRow}>
         <CardContent style={{ paddingTop: "var(--spacing-4)" }}>
           <div className={styles.rowInner}>
@@ -163,10 +120,12 @@ function ProjectRow({ project }: { project: Project }) {
                 {project.generationCount !== 1 ? "s" : ""}
               </span>
               <button
+                type="button"
                 className={styles.deleteBtn}
                 onClick={(e) => {
                   e.preventDefault();
                   e.stopPropagation();
+                  onDeleteRequest(project.id);
                 }}
                 aria-label="Delete project"
               >
@@ -183,15 +142,13 @@ function ProjectRow({ project }: { project: Project }) {
 // ── Empty State ────────────────────────────────────────────────────────────────
 function EmptyState({ query }: { query: string }) {
   return (
-    <div className={styles.emptyState}>
-      <div className={styles.emptyIcon}>
-        <Folder size={36} />
-      </div>
+    <div className={styles.empty}>
+      <Folder size={40} className={styles.emptyIcon} />
       {query ? (
         <>
-          <h3 className="heading-3">No results for &ldquo;{query}&rdquo;</h3>
+          <h3 className="heading-3">No matching projects</h3>
           <p className="body" style={{ color: "var(--text-secondary)" }}>
-            Try a different search term or clear your filters.
+            No projects matched &ldquo;{query}&rdquo;. Try a different search term.
           </p>
         </>
       ) : (
@@ -214,15 +171,29 @@ function EmptyState({ query }: { query: string }) {
 
 // ── Page ──────────────────────────────────────────────────────────────────────
 export default function ProjectsPage() {
+  const { projects: contextProjects, deleteProject } = useProjects();
+  const { toast } = useToast();
+
   const [query, setQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState<ProjectStatus | "all">(
-    "all",
-  );
+  const [statusFilter, setStatusFilter] = useState<ProjectStatus | "all">("all");
   const [sortKey, setSortKey] = useState<SortKey>("updatedAt");
   const [page, setPage] = useState(1);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+
+  const displayList: ProjectDisplay[] = useMemo(() => {
+    return contextProjects.map((p: ContextProject) => ({
+      id: p.id,
+      title: p.name || (p as unknown as { title?: string }).title || "Untitled",
+      description: p.description || "",
+      status: (p.status as ProjectStatus) || "draft",
+      scaleTarget: p.scaleTarget || "medium",
+      generationCount: p.generationCount || 0,
+      updatedAt: p.updatedAt || new Date().toISOString(),
+    }));
+  }, [contextProjects]);
 
   const filtered = useMemo(() => {
-    let list = ALL_PROJECTS;
+    let list = displayList;
 
     if (query) {
       const q = query.toLowerCase();
@@ -245,7 +216,7 @@ export default function ProjectsPage() {
     });
 
     return list;
-  }, [query, statusFilter, sortKey]);
+  }, [displayList, query, statusFilter, sortKey]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const paginated = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
@@ -257,6 +228,26 @@ export default function ProjectsPage() {
   const handleQueryChange = (val: string) => {
     setQuery(val);
     setPage(1);
+  };
+
+  const handleDeleteConfirm = () => {
+    const id = confirmDeleteId;
+    setConfirmDeleteId(null);
+    if (!id) return;
+    void deleteProject(id)
+      .then(() => {
+        toast({
+          title: "Project deleted successfully",
+          variant: "success",
+        });
+      })
+      .catch((err: Error) => {
+        toast({
+          title: "Failed to delete project",
+          description: err.message || "An unexpected error occurred.",
+          variant: "error",
+        });
+      });
   };
 
   return (
@@ -271,7 +262,7 @@ export default function ProjectsPage() {
             Projects
           </h1>
           <p className="body" style={{ color: "var(--text-secondary)" }}>
-            {ALL_PROJECTS.length} project{ALL_PROJECTS.length !== 1 ? "s" : ""}{" "}
+            {displayList.length} project{displayList.length !== 1 ? "s" : ""}{" "}
             total
           </p>
         </div>
@@ -302,6 +293,7 @@ export default function ProjectsPage() {
             (s) => (
               <button
                 key={s}
+                type="button"
                 className={`${styles.filterBtn} ${statusFilter === s ? styles.filterBtnActive : ""}`}
                 onClick={() => handleFilterChange(s)}
               >
@@ -332,7 +324,11 @@ export default function ProjectsPage() {
       ) : (
         <div className={styles.list}>
           {paginated.map((p) => (
-            <ProjectRow key={p.id} project={p} />
+            <ProjectRow
+              key={p.id}
+              project={p}
+              onDeleteRequest={(id) => setConfirmDeleteId(id)}
+            />
           ))}
         </div>
       )}
