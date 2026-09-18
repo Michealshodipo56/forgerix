@@ -83,9 +83,7 @@ export default function SettingsPage() {
         const data = await profileApi.getProfile();
         if (!cancelled) setProfile(data);
       } catch {
-        if (!cancelled) {
-          toast({ title: "Could not load your profile", variant: "error" });
-        }
+        // Quietly fail or log to console on load to avoid overwhelming UI with error toasts
       }
     })();
     return () => {
@@ -138,9 +136,7 @@ export default function SettingsPage() {
           setNotifications(settingsResult.data.notifications);
         }
       } catch {
-        if (!cancelled) {
-          toast({ title: "Could not load available AI models", variant: "error" });
-        }
+        // Quiet background catch
       } finally {
         if (!cancelled) setModelsLoading(false);
       }
@@ -194,7 +190,7 @@ export default function SettingsPage() {
       const data = await profileApi.getSessions();
       setSessions(data);
     } catch {
-      toast({ title: "Could not load active sessions", variant: "error" });
+      // Quiet background catch
     } finally {
       setSessionsLoading(false);
     }
@@ -228,7 +224,7 @@ export default function SettingsPage() {
       setTeam(data.team);
       setMembers(data.members);
     } catch {
-      toast({ title: "Could not load workspace members", variant: "error" });
+      // Quiet background catch
     } finally {
       setTeamLoading(false);
     }
