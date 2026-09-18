@@ -93,8 +93,10 @@ export default async function projectRoutes(server: FastifyInstance) {
   server.addHook("preValidation", async (request, reply) => {
     try {
       await request.jwtVerify();
-    } catch (_err) {
-      return reply.status(401).send({ error: "Unauthorized" });
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : String(err);
+      server.log.warn({ reason }, "JWT verification failed on project route");
+      return reply.status(401).send({ error: "Unauthorized", reason });
     }
   });
 

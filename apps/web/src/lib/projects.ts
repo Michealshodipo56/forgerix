@@ -212,30 +212,42 @@ class ProjectsAPI {
         .filter(Boolean)
         .join(" — ");
 
-      // On 401: ask Neon Auth for a new short-lived JWT, then retry once.
+      // On 401: progressively retry with fresh tokens before giving up.
       if (response.status === 401) {
-        try {
-          const { getBearerToken: freshToken } = await import("./api/client");
-          const freshJwt = await freshToken();
-          if (freshJwt) {
-            const retryResponse = await fetch(`${API_BASE_URL}${endpoint}`, {
-              ...options,
-              credentials: "include",
-              headers: {
-                "Content-Type": "application/json",
-                Authorization: `Bearer ${freshJwt}`,
-                ...options.headers,
-              },
-            });
-            if (retryResponse.ok) {
-              return retryResponse.json() as T;
+        const retryDelays = [500, 1200, 2500];
+        for (const delay of retryDelays) {
+          await new Promise((r) => setTimeout(r, delay));
+          try {
+            const { getBearerToken: freshToken } = await import("./api/client");
+            const freshJwt = await freshToken();
+            if (freshJwt) {
+              const retryResponse = await fetch(`${API_BASE_URL}${endpoint}`, {
+                ...options,
+                credentials: "include",
+                headers: {
+                  "Content-Type": "application/json",
+                  Authorization: `Bearer ${freshJwt}`,
+                  ...options.headers,
+                },
+              });
+              if (retryResponse.ok) {
+                return retryResponse.json() as T;
+              }
+              // If 401 again loop to next attempt
+              const retryErr = await retryResponse.json().catch(() => ({})) as { error?: string };
+              if (retryResponse.status !== 401) {
+                throw new Error(retryErr.error || retryResponse.statusText);
+              }
+            }
+          } catch (retryEx) {
+            if ((retryEx as Error)?.message && !(retryEx as Error).message.includes('401')) {
+              throw retryEx;
             }
           }
-        } catch {
-          // retry failed — fall through to throw
         }
+        // All retries exhausted
         throw new Error(
-          "Unauthorized — your session may have expired. Please sign out and sign back in.",
+          "Could not authenticate request after multiple attempts. If the problem persists, sign out and sign back in.",
         );
       }
 
