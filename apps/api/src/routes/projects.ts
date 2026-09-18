@@ -67,8 +67,8 @@ const generateSchema = z.object({
   aiProvider: z.string().optional().default("evomap"),
   aiModel: z.string().optional(),
   generationOptions: z.record(z.any()).optional(),
-  /** List of backend agent IDs to run (e.g. 'business_analysis'). Empty = all run. */
-  enabledAgents: z.array(z.string()).optional(),
+  /** Agent IDs selected by the user. An empty selection must not start all agents. */
+  enabledAgents: z.array(z.string()).min(1).optional(),
   /** Per-agent model overrides keyed by backend agent type. */
   agentModels: z.record(z.string()).optional(),
   /** Optional BYOK — user's provider API key (not persisted on the project). */

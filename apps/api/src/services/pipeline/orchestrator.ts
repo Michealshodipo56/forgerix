@@ -93,11 +93,9 @@ export class PipelineOrchestrator {
       // You might want to fail here in production for strict billing enforcement
     }
 
-    // A focused request produces only the requested document. On the first
-    // generation it also produces Project Analysis; later runs reuse it.
-    // Multi-document requests retain the existing dependency pipeline.
+    // The enabled set mirrors the Agents-page toggles. Project Analysis is
+    // added only when it does not exist yet; no disabled document is generated.
     let effectiveEnabledAgents = input.enabledAgents;
-    let focusedDocument: AgentType | undefined;
     let seedDocuments: Partial<Record<AgentType, unknown>> = {};
 
     if (input.enabledAgents && input.enabledAgents.length > 0) {
@@ -110,7 +108,6 @@ export class PipelineOrchestrator {
       const plan = planAgents(input.enabledAgents, priorDocuments);
       effectiveEnabledAgents = plan.enabledAgents;
       seedDocuments = plan.seedDocuments;
-      focusedDocument = plan.focusedDocument;
     }
 
     // Build initial context
@@ -124,7 +121,7 @@ export class PipelineOrchestrator {
       scaleTarget: input.scaleTarget,
       aiProvider: input.aiProvider,
       aiModel: input.aiModel,
-      generationOptions: { ...input.generationOptions, focusedDocument },
+      generationOptions: input.generationOptions,
       enabledAgents: effectiveEnabledAgents,
       agentModels: input.agentModels,
       backfillDescription: input.backfillDescriptionOnAnalyzer,
@@ -391,9 +388,11 @@ export class PipelineOrchestrator {
         let output: any;
         let tokensUsed = 0;
 
-        if (agentType !== "analyzer" && context.generationOptions?.focusedDocument === agentType && agentType !== "business_analysis") {
-          // A single selected document is written directly from the idea and
-          // Project Analysis. Do not invoke or persist unrelated agents.
+        const prerequisitesReady = agentScheduler.getTransitiveDependencies(agentType)
+          .every((dependency) => Boolean(context.documents[dependency]));
+        if (agentType !== "analyzer" && !prerequisitesReady) {
+          // Write an enabled document directly from the idea and available
+          // analysis when its usual prerequisites were toggled off.
           await agentExecutionTracker.updateExecution(execution.id, { status: "generating" });
           const response = await aiProvider.generate([
             { role: "system", content: `You are an expert product and software architect. Write only the requested ${agentScheduler.getAgentDisplayName(agentType)} document in comprehensive Markdown. Do not generate other documents.` },

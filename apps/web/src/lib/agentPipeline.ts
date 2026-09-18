@@ -29,22 +29,6 @@ const AGENT_EXECUTION_ORDER: BackendAgentType[] = [
   "validation",
 ];
 
-const AGENT_DEPENDENCIES: Record<BackendAgentType, BackendAgentType[]> = {
-  analyzer: [],
-  business_analysis: ["analyzer"],
-  prd: ["business_analysis"],
-  user_stories: ["prd"],
-  architecture: ["user_stories"],
-  database: ["architecture"],
-  backend: ["architecture", "database"],
-  frontend: ["architecture", "backend"],
-  api: ["backend", "frontend"],
-  security: ["api"],
-  roadmap: ["security"],
-  prompt_generator: ["roadmap"],
-  validation: ["prompt_generator"],
-};
-
 /** Maps UI agent ids (Agents page) to backend pipeline agent types. */
 export const FRONTEND_TO_BACKEND_AGENT: Record<string, BackendAgentType> = {
   "biz-analysis": "business_analysis",
@@ -77,17 +61,6 @@ export interface AgentGenerationOptions {
   configurationError?: string;
 }
 
-function addAgentWithDependencies(
-  agent: BackendAgentType,
-  expanded: Set<BackendAgentType>,
-) {
-  if (expanded.has(agent)) return;
-  for (const dep of AGENT_DEPENDENCIES[agent]) {
-    addAgentWithDependencies(dep, expanded);
-  }
-  expanded.add(agent);
-}
-
 export function resolveBackendAgents(frontendAgentIds: string[]): BackendAgentType[] {
   const wanted = new Set<BackendAgentType>();
 
@@ -96,17 +69,9 @@ export function resolveBackendAgents(frontendAgentIds: string[]): BackendAgentTy
     if (backend) wanted.add(backend);
   }
 
-  if (wanted.size === 0) {
-    wanted.add("analyzer");
-    wanted.add("business_analysis");
-  }
-
-  const expanded = new Set<BackendAgentType>();
-  for (const agent of wanted) {
-    addAgentWithDependencies(agent, expanded);
-  }
-
-  return AGENT_EXECUTION_ORDER.filter((agent) => expanded.has(agent));
+  // Toggle state is the selection. Never add another document merely because
+  // an enabled agent has a dependency on it.
+  return AGENT_EXECUTION_ORDER.filter((agent) => wanted.has(agent));
 }
 
 export function readAgentGenerationOptions(): AgentGenerationOptions {
@@ -129,11 +94,11 @@ export function readAgentGenerationOptions(): AgentGenerationOptions {
   const activeIds =
     activeConfigs.length > 0
       ? activeConfigs.map((c) => c.id)
-      : noAgentsSelected ? [] : ["biz-analysis", "prd", "sys-arch"];
+      : noAgentsSelected
+        ? []
+        : ["biz-analysis", "prd", "sys-arch", "frontend-bp", "backend-bp", "api-spec", "scalability", "devops"];
 
-  const enabledAgents = noAgentsSelected ? [] : activeIds.length === 1 && FRONTEND_TO_BACKEND_AGENT[activeIds[0]]
-    ? [FRONTEND_TO_BACKEND_AGENT[activeIds[0]]]
-    : resolveBackendAgents(activeIds);
+  const enabledAgents = resolveBackendAgents(activeIds);
 
   const agentModels: Partial<Record<BackendAgentType, string>> = {};
   for (const config of activeConfigs) {

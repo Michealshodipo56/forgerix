@@ -5,8 +5,7 @@ import { planAgents } from "./agent-plan";
 describe("generation agent plan", () => {
   it("generates Project Analysis and only the selected document on first run", () => {
     const plan = planAgents(["security"], {});
-    expect(plan.enabledAgents).toEqual(["security", "analyzer"]);
-    expect(plan.focusedDocument).toBe("security");
+    expect(plan.enabledAgents).toEqual(["analyzer", "security"]);
   });
 
   it("reuses Project Analysis and runs only the selected document later", () => {
@@ -16,10 +15,15 @@ describe("generation agent plan", () => {
     expect(plan.seedDocuments.analyzer).toBe(analyzer);
   });
 
-  it("keeps dependency expansion for multi-document runs", () => {
+  it("never generates switched-off prerequisite documents in multi-document runs", () => {
     const plan = planAgents(["prd", "architecture"], {});
-    expect(plan.enabledAgents).toContain("business_analysis");
-    expect(plan.enabledAgents).toContain("user_stories");
-    expect(plan.focusedDocument).toBeUndefined();
+    expect(plan.enabledAgents).toEqual(["analyzer", "prd", "architecture"]);
+    expect(plan.enabledAgents).not.toContain("business_analysis");
+    expect(plan.enabledAgents).not.toContain("user_stories");
+  });
+
+  it("reuses analysis without adding it to later runs", () => {
+    const plan = planAgents(["prd", "architecture"], { analyzer: { description: "Existing" } });
+    expect(plan.enabledAgents).toEqual(["prd", "architecture"]);
   });
 });

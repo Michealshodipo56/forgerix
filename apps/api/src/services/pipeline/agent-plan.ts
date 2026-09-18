@@ -1,5 +1,4 @@
-import { agentScheduler } from "./agent-scheduler";
-import type { AgentType } from "./types";
+import { AGENT_EXECUTION_ORDER, type AgentType } from "./types";
 
 export function planAgents(
   requestedAgents: AgentType[],
@@ -7,28 +6,18 @@ export function planAgents(
 ): {
   enabledAgents: AgentType[];
   seedDocuments: Partial<Record<AgentType, unknown>>;
-  focusedDocument?: AgentType;
 } {
-  const focusedDocument = requestedAgents.length === 1 ? requestedAgents[0] : undefined;
   const requested = new Set(requestedAgents);
-  const closure = new Set<AgentType>();
   const seedDocuments: Partial<Record<AgentType, unknown>> = {};
-
-  if (focusedDocument) {
-    closure.add(focusedDocument);
-    if (!priorDocuments.analyzer && focusedDocument !== "analyzer") closure.add("analyzer");
-    else if (priorDocuments.analyzer) seedDocuments.analyzer = priorDocuments.analyzer;
-  } else {
-    for (const agent of requested) {
-      closure.add(agent);
-      for (const dep of agentScheduler.getTransitiveDependencies(agent)) closure.add(dep);
-    }
+  if (!requested.has("analyzer") && priorDocuments.analyzer) {
+    seedDocuments.analyzer = priorDocuments.analyzer;
+  } else if (!requested.has("analyzer")) {
+    // First generation always includes Project Analysis; no other disabled
+    // document may be pulled into the run as a prerequisite.
+    requested.add("analyzer");
   }
-
-  const enabledAgents: AgentType[] = [];
-  for (const agent of closure) {
-    if (focusedDocument || requested.has(agent) || !priorDocuments[agent]) enabledAgents.push(agent);
-    else seedDocuments[agent] = priorDocuments[agent];
-  }
-  return { enabledAgents, seedDocuments, focusedDocument };
+  return {
+    enabledAgents: AGENT_EXECUTION_ORDER.filter((agent) => requested.has(agent)),
+    seedDocuments,
+  };
 }
