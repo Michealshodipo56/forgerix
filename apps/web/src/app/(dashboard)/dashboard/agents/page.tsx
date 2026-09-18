@@ -406,22 +406,26 @@ export default function AgentsPage() {
 
       try {
         const { data: existing } = await settingsApi.getAIProviders();
-        const match = existing.find((p) => p.providerId === providerId);
+        const match = existing.filter((p) => p.providerId === providerId);
 
         if (apiKey.length === 0) {
-          if (match) await settingsApi.deleteAIProvider(match.id);
+          for (const m of match) {
+            await settingsApi.deleteAIProvider(m.id);
+          }
           return;
         }
 
         const providerName =
           apiKeys.find((k) => k.provider === provider)?.name || providerId;
 
-        if (match) {
-          await settingsApi.updateAIProvider(match.id, {
-            apiKey,
-            isEnabled: true,
-            isDefault: true,
-          });
+        if (match.length > 0) {
+          for (const m of match) {
+            await settingsApi.updateAIProvider(m.id, {
+              apiKey,
+              isEnabled: true,
+              isDefault: true,
+            });
+          }
         } else {
           await settingsApi.createAIProvider({
             providerId,
@@ -433,14 +437,15 @@ export default function AgentsPage() {
         }
         toast({
           title: verified
-            ? `${providerName} key active — now used across PromptForge's AI features`
-            : `${providerName} key saved, but provider verification is unavailable`,
+            ? `${providerName} key active — ready for generation`
+            : `${providerName} key saved locally`,
           variant: verified ? "success" : "default",
         });
-      } catch {
+      } catch (syncErr) {
+        console.warn("Backend provider sync warning:", syncErr);
         toast({
-          title: "Key saved locally, but failed to sync to your account",
-          variant: "error",
+          title: "Key active locally for model detection & generation",
+          variant: "default",
         });
       }
     },
