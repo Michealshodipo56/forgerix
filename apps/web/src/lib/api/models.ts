@@ -9,6 +9,8 @@ export interface ModelsResult {
   success: boolean;
   provider: string;
   models: AvailableModel[];
+  validation?: "valid" | "invalid" | "unverified";
+  message?: string;
 }
 
 export const modelsApi = {
@@ -24,10 +26,10 @@ export const modelsApi = {
   /**
    * Detect the provider and list models available for a user-supplied key.
    */
-  async detect(apiKey: string): Promise<ModelsResult> {
+  async detect(apiKey: string, provider?: string): Promise<ModelsResult> {
     return apiCall("/models/detect", {
       method: "POST",
-      body: JSON.stringify({ apiKey }),
+      body: JSON.stringify({ apiKey, provider: provider || undefined }),
     });
   },
 };

@@ -41,7 +41,7 @@ import {
   providerForModel,
   type ModelProvider,
 } from "@/lib/agentModels";
-import { getApiOrigin } from "@/lib/api/base-url";
+import { modelsApi } from "@/lib/api/models";
 import { settingsApi } from "@/lib/api/settings";
 import {
   activityPercent,
@@ -59,7 +59,7 @@ import styles from "./page.module.css";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 type KeyProvider = Exclude<ModelProvider, "evomap"> | "general";
-type ConnectionStatus = "connected" | "invalid" | "unset";
+type ConnectionStatus = "connected" | "invalid" | "unverified" | "unset";
 
 interface AgentConfig {
   id: string;
@@ -80,6 +80,8 @@ interface ApiKey {
   key: string;
   status: ConnectionStatus;
   lastTested?: string;
+  providerHint?: string;
+  detectedProvider?: string;
 }
 
 const AGENTS_STORAGE_KEY = "promptforge_agent_configs";
@@ -205,7 +207,7 @@ const INITIAL_KEYS: ApiKey[] = [
     provider: "general",
     name: "General Key",
     logoColor: "#f43f5e",
-    description: "Add any compatible API key (EvoMap, OpenRouter, OpenAI, Anthropic, etc.). PromptForge will detect the provider and populate the model list automatically.",
+    description: "Use a supported provider's API key. Choose its provider below if the key format cannot be detected safely.",
     key: "",
     status: "unset",
   },
@@ -285,6 +287,8 @@ function loadPersistedKeys(): ApiKey[] {
         key: value,
         status: value.length > 0 ? match.status || "connected" : "unset",
         lastTested: match.lastTested,
+        providerHint: match.providerHint,
+        detectedProvider: match.detectedProvider,
       };
     });
   } catch {
@@ -321,6 +325,7 @@ function StatusPill({ status }: { status: ConnectionStatus }) {
   const map = {
     connected: { label: "Connected", className: styles.statusConnected, Icon: CheckCircle2 },
     invalid: { label: "Invalid key", className: styles.statusInvalid, Icon: XCircle },
+    unverified: { label: "Not verified", className: styles.statusUnset, Icon: AlertCircle },
     unset: { label: "Not configured", className: styles.statusUnset, Icon: AlertCircle },
   };
   const { label, className, Icon } = map[status];
@@ -362,26 +367,19 @@ export default function AgentsPage() {
 
   const fetchDynamicModels = useCallback(async (
     key: string,
-  ): Promise<{ ok: boolean; provider: string | undefined }> => {
+    provider?: string,
+  ): Promise<{ validation: "valid" | "invalid" | "unverified"; provider?: string; message?: string }> => {
     try {
-      const res = await fetch(`${getApiOrigin()}/api/v1/models/detect`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ apiKey: key }),
-      });
-      if (res.ok) {
-        const data = await res.json();
-        if (data.models && data.models.length > 0) {
-          const fetchedModels = data.models.map((m: any) => m.name || m.id);
-          setDynamicModels(fetchedModels);
-          persistAvailableModels(fetchedModels);
-          return { ok: true as const, provider: data.provider as string | undefined };
-        }
+      const data = await modelsApi.detect(key, provider);
+      if (data.validation === "valid") {
+        const fetchedModels = data.models.map((m) => m.id);
+        setDynamicModels(fetchedModels);
+        persistAvailableModels(fetchedModels);
       }
+      return { validation: data.validation || "unverified", provider: data.provider, message: data.message };
     } catch {
-      // ignore
+      return { validation: "unverified", message: "Could not verify this key right now. Check your session and try again." };
     }
-    return { ok: false as const, provider: undefined };
   }, []);
 
   /**
@@ -392,7 +390,7 @@ export default function AgentsPage() {
    * key still works for model detection here even if this sync fails.
    */
   const syncKeyToBackend = useCallback(
-    async (provider: KeyProvider, apiKey: string, detectedProvider?: string) => {
+    async (provider: KeyProvider, apiKey: string, detectedProvider?: string, verified = true) => {
       const providerId = provider === "general" ? detectedProvider : provider;
       if (!providerId || providerId === "unknown") {
         if (apiKey.length > 0) {
@@ -432,8 +430,10 @@ export default function AgentsPage() {
           });
         }
         toast({
-          title: `${providerName} key active — now used across PromptForge's AI features`,
-          variant: "success",
+          title: verified
+            ? `${providerName} key active — now used across PromptForge's AI features`
+            : `${providerName} key saved, but provider verification is unavailable`,
+          variant: verified ? "success" : "default",
         });
       } catch {
         toast({
@@ -453,15 +453,18 @@ export default function AgentsPage() {
       setApiKeys(keys);
 
       // Only models from the user's saved API key — never free-tier / server templates
-      const generalKey = keys.find((k) => k.provider === "general" && k.key.length > 0)?.key;
+      const generalKey = keys.find((k) => k.provider === "general" && k.key.length > 0);
       const providerKey = keys.find(
         (k) => k.provider !== "general" && k.key.length > 0,
-      )?.key;
+      );
       const keyToDetect = generalKey || providerKey;
 
       if (keyToDetect) {
-        const { ok } = await fetchDynamicModels(keyToDetect);
-        if (!ok) {
+        const result = await fetchDynamicModels(keyToDetect.key, keyToDetect.providerHint || (keyToDetect.provider === "general" ? undefined : keyToDetect.provider));
+        setApiKeys((prev) => prev.map((item) => item.provider === keyToDetect.provider
+          ? { ...item, status: result.validation === "valid" ? "connected" : result.validation, detectedProvider: result.provider }
+          : item));
+        if (result.validation !== "valid") {
           setDynamicModels([]);
           persistAvailableModels([]);
         }
@@ -606,17 +609,18 @@ export default function AgentsPage() {
       ),
     );
 
-    const { ok, provider: detectedProvider } = await fetchDynamicModels(newKey);
-    if (!ok) {
-      setApiKeys((prev) =>
-        prev.map((k) =>
-          k.provider === provider ? { ...k, status: "invalid" as ConnectionStatus } : k,
-        ),
-      );
+    const selected = apiKeys.find((item) => item.provider === provider);
+    const result = await fetchDynamicModels(newKey, selected?.providerHint || (provider === "general" ? undefined : provider));
+    setApiKeys((prev) => prev.map((item) => item.provider === provider
+      ? { ...item, status: result.validation === "valid" ? "connected" : result.validation, detectedProvider: result.provider }
+      : item));
+    if (result.validation !== "valid") {
       setDynamicModels([]);
       persistAvailableModels([]);
-    } else {
-      void syncKeyToBackend(provider, newKey, detectedProvider);
+      toast({ title: result.message || "Could not verify this key", variant: result.validation === "invalid" ? "error" : "default" });
+    }
+    if (result.validation !== "invalid" && result.provider && result.provider !== "unknown") {
+      void syncKeyToBackend(provider, newKey, result.provider, result.validation === "valid");
     }
 
     setSavedKeys((prev) => new Set([...prev, provider]));
@@ -1162,6 +1166,27 @@ export default function AgentsPage() {
                     >
                       <p className={styles.keyDescription}>{keyEntry.description}</p>
 
+                      {keyEntry.provider === "general" && (
+                        <select
+                          className={styles.keyInput}
+                          aria-label="API key provider"
+                          value={keyEntry.providerHint || ""}
+                          onChange={(event) => setApiKeys((prev) => prev.map((item) => item.provider === "general"
+                            ? { ...item, providerHint: event.target.value || undefined, status: item.key ? "unverified" : "unset" }
+                            : item))}
+                        >
+                          <option value="">Auto-detect provider</option>
+                          <option value="openrouter">OpenRouter</option>
+                          <option value="openai">OpenAI</option>
+                          <option value="anthropic">Anthropic</option>
+                          <option value="google">Google Gemini</option>
+                          <option value="groq">Groq</option>
+                          <option value="deepseek">DeepSeek</option>
+                          <option value="agentrouter">AgentRouter (.org)</option>
+                          <option value="evomap">EvoMap</option>
+                        </select>
+                      )}
+
                       <div className={styles.keyInputRow}>
                         <div className={styles.keyInputWrap}>
                           <Key size={14} className={styles.keyInputIcon} />
@@ -1170,7 +1195,7 @@ export default function AgentsPage() {
                             className={styles.keyInput}
                             placeholder={
                               keyEntry.provider === "general"
-                                ? "Paste any API key — sk-evomap-..., sk-or-..., sk-..., AIza..."
+                                ? "Paste a key from the selected provider"
                                 : `sk-... (${keyEntry.name} API key)`
                             }
                             value={draft}
@@ -1241,7 +1266,7 @@ export default function AgentsPage() {
                       )}
                       {keyEntry.provider === "general" && keyEntry.status === "connected" && dynamicModels.length === 0 && (
                         <p style={{ margin: "8px 0 0", fontSize: 12, color: "#f59e0b" }}>
-                          ⚠ No models detected — key may be invalid or provider unreachable
+                          ⚠ Key verified, but this provider returned no compatible text models.
                         </p>
                       )}
                     </motion.div>

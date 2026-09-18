@@ -2,9 +2,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: var(--radius-md);
-  font-weight: var(--font-weight-medium);
-  transition: var(--transition-colors);
+  border-radius: 10px;
+  font-weight: 600;
+  transition: all 0.2s ease;
   position: relative;
   border: none;
   cursor: pointer;
@@ -16,8 +16,8 @@
 }
 
 .button:focus-visible {
-  outline: 2px solid var(--primary-500);
-  outline-offset: 2px;
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.2);
 }
 
 .reduced-motion {
@@ -25,57 +25,65 @@
 }
 
 .button-sm {
-  padding: var(--spacing-2) var(--spacing-3);
-  font-size: var(--text-sm);
+  padding: 8px 16px;
+  font-size: 13px;
 }
 .button-md {
-  padding: var(--spacing-2) var(--spacing-4);
-  font-size: var(--text-base);
+  padding: 10px 20px;
+  font-size: 14px;
 }
 .button-lg {
-  padding: var(--spacing-3) var(--spacing-6);
-  font-size: var(--text-lg);
+  padding: 12px 24px;
+  font-size: 15px;
 }
 
 .button-primary {
-  background: var(--primary-500);
-  color: var(--text-on-primary);
+  background: #4f46e5;
+  color: #ffffff;
+  box-shadow: 0 2px 4px rgba(79, 70, 229, 0.2);
 }
 .button-primary:hover:not(:disabled) {
-  background: var(--primary-600);
+  background: #4338ca;
 }
 
 .button-secondary {
-  background: var(--bg-surface-secondary);
-  color: var(--text-primary);
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  color: #334155;
 }
 .button-secondary:hover:not(:disabled) {
-  background: var(--bg-surface-active);
+  background: #e2e8f0;
+  color: #0f172a;
 }
 
 .button-outline {
   background: transparent;
-  border: 1px solid var(--border-strong);
-  color: var(--text-primary);
+  border: 1px solid #cbd5e1;
+  color: #334155;
 }
 .button-outline:hover:not(:disabled) {
-  background: var(--bg-surface-hover);
+  background: #f8fafc;
+  border-color: #94a3b8;
+  color: #0f172a;
 }
 
 .button-ghost {
-  background: transparent;
-  color: var(--text-primary);
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  color: #475569;
 }
 .button-ghost:hover:not(:disabled) {
-  background: var(--bg-surface-hover);
+  background: #e2e8f0;
+  color: #0f172a;
 }
 
 .button-destructive {
-  background: var(--error);
-  color: var(--text-on-primary);
+  background: #dc2626;
+  color: #ffffff;
+  box-shadow: 0 2px 4px rgba(220, 38, 38, 0.2);
 }
 .button-destructive:hover:not(:disabled) {
-  background: var(--error-dark);
+  background: #b91c1c;
 }
 
 .loader {

@@ -1,4 +1,5 @@
 import type { AIMessage, AIGenerateOptions, AIGenerateResponse, AIProvider } from "./types";
+import { PROVIDER_BASE_URLS, type SupportedProvider } from "./provider-config";
 
 interface OpenRouterResponse {
   choices?: Array<{
@@ -27,26 +28,32 @@ interface OpenRouterRequestBody {
   response_format?: { type: "json_object" };
 }
 
-function resolveBaseUrl(apiKey: string): string {
-  if (apiKey.startsWith("sk-evomap-")) {
-    return process.env.EVOMAP_BASE_URL || "https://api.evomap.ai/v1";
-  }
-  return process.env.OPENROUTER_BASE_URL || "https://openrouter.ai/api/v1";
-}
-
 export class OpenRouterProvider implements AIProvider {
-  readonly name = "openrouter";
+  readonly name: string;
   private apiKey: string;
   private baseUrl: string;
-  private defaultModel = "Gemini 3.1 Pro";
+  private defaultModel: string;
 
-  constructor(apiKey?: string) {
+  constructor(apiKey?: string, provider: SupportedProvider = "openrouter") {
     const key = apiKey || process.env.OPENROUTER_API_KEY || process.env.GENERAL_API_KEY;
     if (!key) {
       throw new Error("API key is missing. Please set OPENROUTER_API_KEY or GENERAL_API_KEY in your environment variables.");
     }
     this.apiKey = key;
-    this.baseUrl = resolveBaseUrl(key);
+    this.name = provider;
+    this.baseUrl = provider === "openrouter"
+      ? process.env.OPENROUTER_BASE_URL || PROVIDER_BASE_URLS.openrouter
+      : PROVIDER_BASE_URLS[provider];
+    this.defaultModel = {
+      evomap: "Gemini 3.1 Pro",
+      openrouter: "openrouter/auto",
+      openai: "gpt-4o-mini",
+      anthropic: "claude-3-5-sonnet-20241022",
+      google: "gemini-flash-latest",
+      groq: "llama-3.3-70b-versatile",
+      deepseek: "deepseek-flash",
+      agentrouter: "gpt-5.5",
+    }[provider];
   }
 
   async generate(messages: AIMessage[], options?: AIGenerateOptions): Promise<AIGenerateResponse> {

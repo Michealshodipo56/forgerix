@@ -14,10 +14,13 @@ export function getAIProvider(providerName: string, apiKeyOverride?: string): AI
     case "openrouter":
     case "evomap":
     case "google":
-      return new OpenRouterProvider(apiKeyOverride);
+    case "groq":
+    case "deepseek":
+    case "agentrouter":
+      return new OpenRouterProvider(apiKeyOverride, name);
     default:
       throw new Error(
-        `Unsupported AI provider: "${providerName}". Supported providers are "openai", "anthropic", "openrouter", "google", "evomap".`
+        `Unsupported AI provider: "${providerName}". Supported providers are "openai", "anthropic", "openrouter", "google", "groq", "deepseek", "agentrouter", "evomap".`
       );
   }
 }

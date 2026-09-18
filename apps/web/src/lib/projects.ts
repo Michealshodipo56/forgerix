@@ -50,6 +50,7 @@ export interface ProjectGenerationJob {
   currentAgent?: string;
   completedAgents: string[];
   failedAgents: string[];
+  enabledAgents?: string[];
   progress: number;
   totalTokens: number;
   message?: string;

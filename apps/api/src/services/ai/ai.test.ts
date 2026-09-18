@@ -39,6 +39,21 @@ describe("AI Provider Layer Abstraction", () => {
       expect(p.name).toBe("openrouter");
     });
 
+    it("routes a selected Groq key to Groq rather than OpenRouter", async () => {
+      fetchMock.mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ choices: [{ message: { content: "ok" } }] }),
+      });
+      const provider = getAIProvider("groq", "gsk_user-key");
+      await provider.generate([{ role: "user", content: "hello" }]);
+      expect(fetchMock).toHaveBeenCalledWith(
+        "https://api.groq.com/openai/v1/chat/completions",
+        expect.objectContaining({
+          headers: expect.objectContaining({ Authorization: "Bearer gsk_user-key" }),
+        }),
+      );
+    });
+
     it("should allow api key override", () => {
       const p = getAIProvider("openai", "custom-key");
       expect(p).toBeInstanceOf(OpenAIProvider);

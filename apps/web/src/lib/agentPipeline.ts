@@ -129,7 +129,9 @@ export function readAgentGenerationOptions(): AgentGenerationOptions {
       ? activeConfigs.map((c) => c.id)
       : ["biz-analysis", "prd", "sys-arch"];
 
-  const enabledAgents = resolveBackendAgents(activeIds);
+  const enabledAgents = activeIds.length === 1 && FRONTEND_TO_BACKEND_AGENT[activeIds[0]]
+    ? [FRONTEND_TO_BACKEND_AGENT[activeIds[0]]]
+    : resolveBackendAgents(activeIds);
 
   const agentModels: Partial<Record<BackendAgentType, string>> = {};
   for (const config of activeConfigs) {
@@ -140,7 +142,7 @@ export function readAgentGenerationOptions(): AgentGenerationOptions {
   }
 
   const primary = activeConfigs[0];
-  const aiProvider = primary?.provider || "evomap";
+  let aiProvider = primary?.provider || "evomap";
   const aiModel = primary?.model;
 
   let apiKey: string | undefined;
@@ -154,6 +156,8 @@ export function readAgentGenerationOptions(): AgentGenerationOptions {
         provider?: string;
         key?: string;
         status?: string;
+        providerHint?: string;
+        detectedProvider?: string;
       }[];
       const general = keys.find(
         (k) => k.provider === "general" && k.key && k.key.length > 0,
@@ -161,7 +165,13 @@ export function readAgentGenerationOptions(): AgentGenerationOptions {
       const anyConnected = keys.find(
         (k) => k.key && k.key.length > 0 && k.status !== "invalid",
       );
-      apiKey = general?.key || anyConnected?.key || undefined;
+      const selectedKey = general || anyConnected;
+      apiKey = selectedKey?.key || undefined;
+      if (selectedKey) {
+        aiProvider = selectedKey.provider === "general"
+          ? selectedKey.providerHint || selectedKey.detectedProvider || aiProvider
+          : selectedKey.provider || aiProvider;
+      }
     }
   } catch {
     apiKey = undefined;

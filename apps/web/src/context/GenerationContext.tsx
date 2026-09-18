@@ -370,7 +370,9 @@ export function GenerationProvider({ children }: { children: React.ReactNode }) 
         if (!job) return existing ?? null;
 
         const persisted = loadPersisted().find((s) => s.projectId === projectId);
-        const enabledAgents = persisted?.enabledAgents?.length
+        const enabledAgents = job.enabledAgents?.length
+          ? job.enabledAgents
+          : persisted?.enabledAgents?.length
           ? persisted.enabledAgents
           : CONTENT_AGENT_DOCS.map((d) => d.agentType);
 

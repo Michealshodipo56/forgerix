@@ -19,6 +19,7 @@ export const CONTENT_AGENT_DOCS: {
   title: string;
   color: string;
 }[] = [
+  { agentType: "analyzer", documentType: "business_analysis", title: "Project Analysis", color: "#5b42f3" },
   { agentType: "business_analysis", documentType: "business_analysis", title: "Business Analysis Document", color: "#059669" },
   { agentType: "prd", documentType: "prd", title: "Product Requirements Document", color: "#5b42f3" },
   { agentType: "user_stories", documentType: "user_stories", title: "User Stories", color: "#6366f1" },
@@ -30,11 +31,15 @@ export const CONTENT_AGENT_DOCS: {
   { agentType: "security", documentType: "security_spec", title: "Security Architecture", color: "#dc2626" },
   { agentType: "roadmap", documentType: "roadmap", title: "Implementation Roadmap", color: "#e11d48" },
   { agentType: "prompt_generator", documentType: "cursor_prompt", title: "AI Coding Prompts", color: "#ec4899" },
+  { agentType: "validation", documentType: "business_analysis", title: "Validation Report", color: "#7c3aed" },
 ];
 
 const AGENT_META = Object.fromEntries(CONTENT_AGENT_DOCS.map((d) => [d.agentType, d]));
 
 function matchApiDoc(spec: (typeof CONTENT_AGENT_DOCS)[number], apiDocs: ApiProjectDocument[]) {
+  if (spec.agentType === "analyzer") return apiDocs.find((doc) => doc.title === "Project Analysis");
+  if (spec.agentType === "business_analysis") return apiDocs.find((doc) => doc.title === "Business Analysis");
+  if (spec.agentType === "validation") return apiDocs.find((doc) => doc.title === "Validation Report");
   return apiDocs.find(
     (doc) =>
       doc.documentType === spec.documentType ||

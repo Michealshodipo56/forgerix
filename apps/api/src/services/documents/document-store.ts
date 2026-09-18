@@ -118,6 +118,7 @@ export class DocumentStore {
    * Format content for agent output
    */
   private formatContentForAgent(agentType: AgentType, output: any): string {
+    if (typeof output === "string") return output;
     if (agentType === "analyzer") {
       return this.formatAnalyzerOutput(output);
     }
@@ -1333,4 +1334,3 @@ ${output.final_recommendations.map((rec: string, i: number) => `${i + 1}. ${rec}
 }
 
 export const documentStore = new DocumentStore();
-

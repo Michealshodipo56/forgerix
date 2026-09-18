@@ -68,15 +68,18 @@ function persistSavedPrompts(prompts: SavedPrompt[]) {
 }
 
 /** Read the user's pasted API key from Agents page storage. */
-function loadUserApiKey(): string | null {
+function loadUserApiKey(): { key: string; provider?: string } | null {
   try {
     const raw = localStorage.getItem(KEYS_STORAGE_KEY);
     if (!raw) return null;
-    const keys = JSON.parse(raw) as Array<{ provider: string; key?: string }>;
+    const keys = JSON.parse(raw) as Array<{ provider: string; key?: string; providerHint?: string; detectedProvider?: string }>;
     if (!Array.isArray(keys)) return null;
     const general = keys.find((k) => k.provider === "general" && (k.key?.length ?? 0) > 0);
     const other = keys.find((k) => k.provider !== "general" && (k.key?.length ?? 0) > 0);
-    return general?.key || other?.key || null;
+    const selected = general || other;
+    return selected?.key
+      ? { key: selected.key, provider: selected.provider === "general" ? selected.providerHint || selected.detectedProvider : selected.provider }
+      : null;
   } catch {
     return null;
   }
@@ -190,7 +193,7 @@ export default function PromptsPage() {
       }
 
       try {
-        const result = await modelsApi.detect(apiKey);
+        const result = await modelsApi.detect(apiKey.key, apiKey.provider);
         const models = (result.models ?? [])
           .map((m) => m.name || m.id)
           .filter((name): name is string => Boolean(name));

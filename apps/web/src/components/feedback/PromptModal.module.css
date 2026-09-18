@@ -1,12 +1,12 @@
 .modal {
-  max-width: 420px;
+  max-width: 480px;
 }
 
 .form {
-  padding: 20px;
+  padding: 24px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 18px;
 }
 
 .error {
@@ -18,7 +18,8 @@
 
 .actions {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
-  gap: 10px;
-  margin-top: 4px;
+  gap: 12px;
+  margin-top: 8px;
 }

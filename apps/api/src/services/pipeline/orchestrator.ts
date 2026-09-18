@@ -22,6 +22,7 @@ import { billingService } from "../billing";
 import { documentStore } from "../documents";
 
 import { agentExecutionTracker } from "./agent-execution-tracker";
+import { planAgents } from "./agent-plan";
 import { agentScheduler } from "./agent-scheduler";
 import { contextBuilder } from "./context-builder";
 import { queueManager } from "./queue-manager";
@@ -59,6 +60,7 @@ export interface ProgressUpdate {
   currentAgentStatus?: "waiting" | "scheduled" | "running" | "generating" | "validating" | "completed" | "failed";
   completedAgents: AgentType[];
   failedAgents: AgentType[];
+  enabledAgents?: AgentType[];
   progress: number;
   totalTokens: number;
   message?: string;
@@ -91,38 +93,24 @@ export class PipelineOrchestrator {
       // You might want to fail here in production for strict billing enforcement
     }
 
-    // When only a subset of agents is requested (regenerating/adding a single
-    // document from the project page), reuse previously-generated outputs for
-    // any dependency that already ran instead of re-running the whole chain.
-    // Any dependency that's never produced output gets pulled into the run.
+    // A focused request produces only the requested document. On the first
+    // generation it also produces Project Analysis; later runs reuse it.
+    // Multi-document requests retain the existing dependency pipeline.
     let effectiveEnabledAgents = input.enabledAgents;
-    const seedDocuments: Partial<Record<AgentType, unknown>> = {};
+    let focusedDocument: AgentType | undefined;
+    let seedDocuments: Partial<Record<AgentType, unknown>> = {};
 
     if (input.enabledAgents && input.enabledAgents.length > 0) {
-      const requested = new Set(input.enabledAgents);
       const latestJob = await queueManager.getLatestJobForProject(input.projectId);
       const priorDocuments =
         ((latestJob?.context as ProjectContext | undefined)?.documents as
           | Partial<Record<AgentType, unknown>>
           | undefined) || {};
 
-      const closure = new Set<AgentType>();
-      for (const agent of requested) {
-        closure.add(agent);
-        for (const dep of agentScheduler.getTransitiveDependencies(agent)) {
-          closure.add(dep);
-        }
-      }
-
-      const runList: AgentType[] = [];
-      for (const agent of closure) {
-        if (requested.has(agent) || !priorDocuments[agent]) {
-          runList.push(agent);
-        } else {
-          seedDocuments[agent] = priorDocuments[agent];
-        }
-      }
-      effectiveEnabledAgents = runList;
+      const plan = planAgents(input.enabledAgents, priorDocuments);
+      effectiveEnabledAgents = plan.enabledAgents;
+      seedDocuments = plan.seedDocuments;
+      focusedDocument = plan.focusedDocument;
     }
 
     // Build initial context
@@ -136,7 +124,7 @@ export class PipelineOrchestrator {
       scaleTarget: input.scaleTarget,
       aiProvider: input.aiProvider,
       aiModel: input.aiModel,
-      generationOptions: input.generationOptions,
+      generationOptions: { ...input.generationOptions, focusedDocument },
       enabledAgents: effectiveEnabledAgents,
       agentModels: input.agentModels,
       backfillDescription: input.backfillDescriptionOnAnalyzer,
@@ -408,7 +396,17 @@ export class PipelineOrchestrator {
         let output: any;
         let tokensUsed = 0;
 
-        if (agentType === "analyzer") {
+        if (agentType !== "analyzer" && context.generationOptions?.focusedDocument === agentType && agentType !== "business_analysis") {
+          // A single selected document is written directly from the idea and
+          // Project Analysis. Do not invoke or persist unrelated agents.
+          await agentExecutionTracker.updateExecution(execution.id, { status: "generating" });
+          const response = await aiProvider.generate([
+            { role: "system", content: `You are an expert product and software architect. Write only the requested ${agentScheduler.getAgentDisplayName(agentType)} document in comprehensive Markdown. Do not generate other documents.` },
+            { role: "user", content: `Project: ${context.projectName}\nIdea: ${context.projectDescription}\nProject Analysis: ${JSON.stringify(context.documents.analyzer || {})}\nTechnology preferences: ${JSON.stringify(context.techPreferences || {})}\nWrite the ${agentScheduler.getAgentDisplayName(agentType)} with concrete, project-specific details.` },
+          ], { model: agentModel, temperature: 0.5, maxTokens: 4000 });
+          output = response.content;
+          tokensUsed = response.usage?.totalTokens || 0;
+        } else if (agentType === "analyzer") {
           // Use real Analyzer Agent
           output = await analyzerAgent.execute(
             aiProvider,
@@ -1234,6 +1232,10 @@ Respond in JSON format with validation results.`,
   private validateAgentOutput(_agentType: AgentType, output: any): string[] {
     const errors: string[] = [];
 
+    if (typeof output === "string") {
+      return output.trim() ? [] : ["Document is empty"];
+    }
+
     if (!output || typeof output !== "object") {
       errors.push("Output must be a valid object");
       return errors;
@@ -1276,14 +1278,17 @@ Respond in JSON format with validation results.`,
     const job = await queueManager.getJob(jobId);
     if (!job) return;
 
+    const enabledAgents = (job.context as ProjectContext)?.enabledAgents;
+    const completed = ((job.completedAgents as AgentType[]) || []).filter((agent) => !enabledAgents || enabledAgents.includes(agent));
     const update: ProgressUpdate = {
       jobId: job.id,
       projectId: job.projectId,
       status: job.status as any,
       currentAgent: job.currentAgent as AgentType | undefined,
-      completedAgents: (job.completedAgents as AgentType[]) || [],
+      completedAgents: completed,
       failedAgents: (job.failedAgents as AgentType[]) || [],
-      progress: agentScheduler.getProgress((job.completedAgents as AgentType[]) || []),
+      enabledAgents,
+      progress: enabledAgents?.length ? Math.round(completed.length / enabledAgents.length * 100) : agentScheduler.getProgress(completed),
       totalTokens: job.totalTokens || 0,
       message,
       timestamp: new Date().toISOString(),
@@ -1310,14 +1315,17 @@ Respond in JSON format with validation results.`,
     const job = await queueManager.getJob(jobId);
     if (!job) return null;
 
+    const enabledAgents = (job.context as ProjectContext)?.enabledAgents;
+    const completed = ((job.completedAgents as AgentType[]) || []).filter((agent) => !enabledAgents || enabledAgents.includes(agent));
     return {
       jobId: job.id,
       projectId: job.projectId,
       status: job.status as any,
       currentAgent: job.currentAgent as AgentType | undefined,
-      completedAgents: (job.completedAgents as AgentType[]) || [],
+      completedAgents: completed,
       failedAgents: (job.failedAgents as AgentType[]) || [],
-      progress: agentScheduler.getProgress((job.completedAgents as AgentType[]) || []),
+      enabledAgents,
+      progress: enabledAgents?.length ? Math.round(completed.length / enabledAgents.length * 100) : agentScheduler.getProgress(completed),
       totalTokens: job.totalTokens || 0,
       error: job.errorMessage || undefined,
       timestamp: new Date().toISOString(),

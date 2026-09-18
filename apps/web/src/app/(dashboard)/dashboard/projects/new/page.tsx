@@ -446,7 +446,7 @@ function NewProjectPageInner() {
 
       if (!genOptions.apiKey) {
         throw new Error(
-          "No API key found. Open Agents / API, paste your EvoMap key, save it, then try again.",
+          "No API key found. Open Agents / API, add a supported provider key, save it, then try again.",
         );
       }
 
@@ -469,7 +469,9 @@ function NewProjectPageInner() {
         jobId,
         idea: idea.trim(),
         title,
-        enabledAgents: genOptions.enabledAgents,
+        enabledAgents: genOptions.enabledAgents.length === 1 && genOptions.enabledAgents[0] !== "analyzer"
+          ? ["analyzer", ...genOptions.enabledAgents]
+          : genOptions.enabledAgents,
         agentModels: genOptions.agentModels,
       });
 
