@@ -141,9 +141,6 @@ function unwrapProjectPayload(data: { project: ApiProjectRow } | ApiProjectRow):
 class ProjectsAPI {
   private async request<T = unknown>(endpoint: string, options: RequestInit = {}): Promise<T> {
     const token = await getBearerToken();
-    if (!token) {
-      throw new Error("You must be signed in to create projects.");
-    }
 
     let response: Response;
     try {
@@ -167,7 +164,7 @@ class ProjectsAPI {
     const contentType = response.headers.get("content-type") || "";
     if (!contentType.includes("application/json")) {
       if (response.redirected || response.url.includes("/login")) {
-        throw new Error("You must be signed in to create projects.");
+        throw new Error("Your session has expired. Please sign in again.");
       }
 
       const bodyText = await response.text().catch(() => "");

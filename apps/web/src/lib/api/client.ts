@@ -21,26 +21,19 @@ export function clearLegacyAuthTokens(): void {
  */
 async function getNeonAccessToken(): Promise<string | null> {
   if (typeof window === "undefined") return null;
-  try {
-    const { authClient } = await import("../auth/client");
-
-    const result = await authClient.token();
-    const fromData = result.data?.token;
-
-    if (typeof fromData === "string" && fromData.length > 0) {
-      return fromData;
+  const delays = [0, 600, 1200, 2000];
+  for (const delay of delays) {
+    if (delay > 0) await new Promise((r) => setTimeout(r, delay));
+    try {
+      const { authClient } = await import("../auth/client");
+      const result = await authClient.token();
+      const token = result?.data?.token;
+      if (typeof token === "string" && token.length > 0) {
+        return token;
+      }
+    } catch {
+      // continue to next retry
     }
-
-    // If we got nothing (race: session not yet propagated), wait briefly and retry once
-    await new Promise((r) => setTimeout(r, 600));
-    const retry = await authClient.token();
-    const fromRetry = retry.data?.token;
-
-    if (typeof fromRetry === "string" && fromRetry.length > 0) {
-      return fromRetry;
-    }
-  } catch {
-    // Token endpoint not reachable or session not active — fall through
   }
   return null;
 }

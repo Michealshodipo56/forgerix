@@ -283,7 +283,7 @@ function loadPersistedKeys(): ApiKey[] {
       return {
         ...key,
         key: value,
-        status: value.length > 0 ? (match.status as ConnectionStatus) || "connected" : "unset",
+        status: value.length > 0 ? match.status || "connected" : "unset",
         lastTested: match.lastTested,
       };
     });
@@ -297,15 +297,6 @@ function persistKeys(keys: ApiKey[]) {
     localStorage.setItem(KEYS_STORAGE_KEY, JSON.stringify(keys));
   } catch {
     /* ignore */
-  }
-}
-
-function loadPersistedAvailableModels(): string[] {
-  try {
-    const raw = localStorage.getItem(AVAILABLE_MODELS_STORAGE_KEY);
-    return raw ? JSON.parse(raw) : [];
-  } catch {
-    return [];
   }
 }
 
@@ -593,7 +584,13 @@ export default function AgentsPage() {
   };
 
   const handleKeySave = async (provider: KeyProvider) => {
-    const newKey = editingKey[provider] ?? "";
+    // An untouched field has no draft. Reuse the saved value instead of
+    // replacing it with an empty string when Save is clicked again.
+    const newKey = (editingKey[provider] ?? apiKeys.find((key) => key.provider === provider)?.key ?? "").trim();
+    if (!newKey) {
+      toast({ title: "Enter an API key before saving", variant: "error" });
+      return;
+    }
     
     // Set immediate status
     setApiKeys((prev) =>
@@ -609,25 +606,17 @@ export default function AgentsPage() {
       ),
     );
 
-    if (newKey.length > 0) {
-      const { ok, provider: detectedProvider } = await fetchDynamicModels(newKey);
-      if (!ok) {
-        setApiKeys((prev) =>
-          prev.map((k) =>
-            k.provider === provider ? { ...k, status: "invalid" as ConnectionStatus } : k,
-          ),
-        );
-        setDynamicModels([]);
-        persistAvailableModels([]);
-      } else {
-        void syncKeyToBackend(provider, newKey, detectedProvider);
-      }
+    const { ok, provider: detectedProvider } = await fetchDynamicModels(newKey);
+    if (!ok) {
+      setApiKeys((prev) =>
+        prev.map((k) =>
+          k.provider === provider ? { ...k, status: "invalid" as ConnectionStatus } : k,
+        ),
+      );
+      setDynamicModels([]);
+      persistAvailableModels([]);
     } else {
-      void syncKeyToBackend(provider, newKey);
-      if (provider === "general") {
-        setDynamicModels([]);
-        persistAvailableModels([]);
-      }
+      void syncKeyToBackend(provider, newKey, detectedProvider);
     }
 
     setSavedKeys((prev) => new Set([...prev, provider]));

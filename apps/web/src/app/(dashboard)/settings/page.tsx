@@ -23,6 +23,7 @@ import { type AvailableModel, modelsApi } from "@/lib/api/models";
 import { profileApi, resolveAssetUrl, type UserProfile, type UserSession } from "@/lib/api/profile";
 import { settingsApi, type UserSettings } from "@/lib/api/settings";
 import { teamsApi, type TeamView, type TeamMemberView } from "@/lib/api/teams";
+import { useAuth } from "@/lib/auth";
 import { authClient } from "@/lib/auth/client";
 
 import styles from "./page.module.css";
@@ -54,6 +55,7 @@ function initials(name: string | null): string {
 
 export default function SettingsPage() {
   const { toast } = useToast();
+  const { user, loading: authLoading } = useAuth();
   const usage = useUsage();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -70,6 +72,10 @@ export default function SettingsPage() {
   const [savingTitle, setSavingTitle] = useState(false);
 
   useEffect(() => {
+    // The dashboard can mount while Neon is still restoring its session.
+    // Fetch only once the authenticated user is known, then refetch when the
+    // account changes instead of leaving a failed first request blank forever.
+    if (authLoading || !user?.id) return;
     let cancelled = false;
     void (async () => {
       try {
@@ -85,7 +91,7 @@ export default function SettingsPage() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [authLoading, user?.id]);
 
   // ── AI model + export format + notifications (all live in /settings) ──
   const [defaultAiModel, setDefaultAiModel] = useState("");
@@ -287,8 +293,8 @@ export default function SettingsPage() {
   };
 
   const startEditName = () => {
-    if (!profile) return;
-    setNameInput(profile.name);
+    if (!user) return;
+    setNameInput(profile?.name || user.name || "");
     setEditingName(true);
   };
 
@@ -363,7 +369,11 @@ export default function SettingsPage() {
     });
   };
 
-  const avatarSrc = resolveAssetUrl(profile?.avatarUrl) || null;
+  // Core identity comes from the already-restored Neon session. The API adds
+  // app-specific fields, but an unavailable profile endpoint must not hide
+  // the user's name, email, or provider avatar.
+  const displayName = profile?.name || user?.name || null;
+  const avatarSrc = resolveAssetUrl(profile?.avatarUrl) || resolveAssetUrl(user?.avatarUrl) || null;
 
   return (
     <div className={styles.container}>
@@ -397,9 +407,9 @@ export default function SettingsPage() {
           <div className={`${styles.card} ${styles.profileCard}`}>
             <div className={styles.avatarWrapper}>
               {avatarSrc ? (
-                <img src={avatarSrc} alt={profile?.name || "Avatar"} className={styles.avatarImg} />
+                <img src={avatarSrc} alt={displayName || "Avatar"} className={styles.avatarImg} />
               ) : (
-                <div className={styles.avatarFallback}>{initials(profile?.name ?? null)}</div>
+                <div className={styles.avatarFallback}>{initials(displayName)}</div>
               )}
               <button
                 className={styles.avatarEditBtn}
@@ -429,8 +439,8 @@ export default function SettingsPage() {
               </div>
             ) : (
               <h2 className={styles.profileName}>
-                {profile?.name || "…"}
-                <button className={styles.inlineEditTrigger} onClick={startEditName} disabled={!profile} aria-label="Edit name">
+                {displayName || "…"}
+                <button className={styles.inlineEditTrigger} onClick={startEditName} disabled={!user} aria-label="Edit name">
                   <Pencil size={11} />
                 </button>
               </h2>
@@ -462,7 +472,7 @@ export default function SettingsPage() {
               </div>
             )}
 
-            <div className={styles.profileEmail}>{profile?.email}</div>
+            <div className={styles.profileEmail}>{profile?.email || user?.email}</div>
             <span className={styles.premiumBadgeBtn}>
               <Zap size={14} fill="currentColor" />
               <span>{profile?.plan === "paid" ? "Premium Plan" : "Free Plan"}</span>

@@ -69,7 +69,15 @@ export function ProjectsProvider({ children }: { children: React.ReactNode }) {
     try {
       await projectsAPI.deleteProject(id);
     } catch (err) {
+      // Restore the project list on failure
       await refresh();
+      // Provide a cleaner error message for auth failures
+      if (err instanceof Error) {
+        const msg = err.message.toLowerCase();
+        if (msg.includes("signed in") || msg.includes("unauthorized") || msg.includes("session")) {
+          throw new Error("Your session has expired. Please sign out and sign back in.");
+        }
+      }
       throw err;
     }
   }, [refresh]);
