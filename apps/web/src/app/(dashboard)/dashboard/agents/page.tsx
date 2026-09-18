@@ -378,8 +378,9 @@ export default function AgentsPage() {
         persistAvailableModels(fetchedModels);
       }
       return { validation: data.validation || "unverified", provider: data.provider, message: data.message };
-    } catch {
-      return { validation: "unverified", message: "Could not verify this key right now. Check your session and try again." };
+    } catch (err) {
+      const msg = err instanceof Error && err.message ? err.message : "Could not verify this key right now. Check your connection or API server.";
+      return { validation: "unverified", message: msg };
     }
   }, []);
 
@@ -567,10 +568,6 @@ export default function AgentsPage() {
     setAgents((prev) =>
       prev.map((a) => (a.id === id ? { ...a, active: !a.active } : a))
     );
-  }, []);
-
-  const selectOnlyAgent = useCallback((id: string) => {
-    setAgents((prev) => prev.map((a) => ({ ...a, active: a.id === id })));
   }, []);
 
   // Agent model change
@@ -1165,14 +1162,6 @@ export default function AgentsPage() {
                       {agent.active ? "Active" : "Inactive"}
                     </span>
                   </div>
-                  <button
-                    type="button"
-                    className={styles.onlyAgentBtn}
-                    onClick={() => selectOnlyAgent(agent.id)}
-                    aria-label={`Select only ${agent.name} for generation`}
-                  >
-                    Select only this document
-                  </button>
                 </motion.div>
               );
             })}
