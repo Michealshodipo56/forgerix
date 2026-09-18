@@ -12,6 +12,7 @@ import {
   AlertTriangle,
   Bell,
   Monitor,
+  LogOut,
 } from "lucide-react";
 import React, { useState, useRef, useEffect, useCallback } from "react";
 
@@ -55,7 +56,7 @@ function initials(name: string | null): string {
 
 export default function SettingsPage() {
   const { toast } = useToast();
-  const { user, loading: authLoading } = useAuth();
+  const { user, loading: authLoading, logout } = useAuth();
   const usage = useUsage();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -473,10 +474,20 @@ export default function SettingsPage() {
             )}
 
             <div className={styles.profileEmail}>{profile?.email || user?.email}</div>
-            <span className={styles.premiumBadgeBtn}>
-              <Zap size={14} fill="currentColor" />
-              <span>{profile?.plan === "paid" ? "Premium Plan" : "Free Plan"}</span>
-            </span>
+            <div className={styles.profileActions}>
+              <span className={styles.premiumBadgeBtn}>
+                <Zap size={14} fill="currentColor" />
+                <span>{profile?.plan === "paid" ? "Premium Plan" : "Free Plan"}</span>
+              </span>
+              <button
+                type="button"
+                className={styles.profileLogoutBtn}
+                onClick={() => void logout()}
+              >
+                <LogOut size={14} />
+                <span>Log Out</span>
+              </button>
+            </div>
           </div>
 
           {/* Quota & Usage Card */}
@@ -523,6 +534,20 @@ export default function SettingsPage() {
                 onClick={() => setChangePasswordOpen(true)}
               >
                 Update
+              </button>
+            </div>
+            <div className={styles.securityRow}>
+              <div>
+                <div className={styles.securityInfoTitle}>Account Session</div>
+                <div className={styles.securityInfoSub}>Sign out of your account on this device</div>
+              </div>
+              <button
+                type="button"
+                className={styles.logoutBtn}
+                onClick={() => void logout()}
+              >
+                <LogOut size={14} />
+                <span>Log Out</span>
               </button>
             </div>
           </div>

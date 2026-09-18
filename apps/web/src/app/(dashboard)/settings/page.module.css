@@ -252,6 +252,14 @@
   margin-bottom: 20px;
 }
 
+.profileActions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
 .premiumBadgeBtn {
   display: inline-flex;
   align-items: center;
@@ -269,6 +277,27 @@
 
 .premiumBadgeBtn:hover {
   background: #c7d2fe;
+}
+
+.profileLogoutBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  border-radius: 20px;
+  background: #fef2f2;
+  color: #dc2626;
+  font-size: 13px;
+  font-weight: 600;
+  border: 1px solid #fecaca;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.profileLogoutBtn:hover {
+  background: #fee2e2;
+  border-color: #fca5a5;
+  color: #b91c1c;
 }
 
 /* ── Quota & Usage Card ──────────────────────────────────────────── */
@@ -389,6 +418,27 @@
 .updateBtn:hover {
   background: #f8fafc;
   border-color: #94a3b8;
+}
+
+.logoutBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 16px;
+  border: 1px solid #fecaca;
+  background: #fef2f2;
+  color: #dc2626;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.logoutBtn:hover {
+  background: #fee2e2;
+  border-color: #fca5a5;
+  color: #b91c1c;
 }
 
 /* ── Toggle Switch ───────────────────────────────────────────────── */
