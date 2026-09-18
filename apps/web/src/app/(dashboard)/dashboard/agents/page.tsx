@@ -436,16 +436,14 @@ export default function AgentsPage() {
           });
         }
         toast({
-          title: verified
-            ? `${providerName} key active — ready for generation`
-            : `${providerName} key saved locally`,
-          variant: verified ? "success" : "default",
+          title: `${providerName} key saved and synced to your account`,
+          variant: "success",
         });
       } catch (syncErr) {
-        console.warn("Backend provider sync warning:", syncErr);
+        console.warn("Backend provider sync error:", syncErr);
         toast({
-          title: "Key active locally for model detection & generation",
-          variant: "default",
+          title: "Failed to sync key to your account. Check connection to server.",
+          variant: "error",
         });
       }
     },
