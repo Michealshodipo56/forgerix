@@ -20,6 +20,7 @@ import {
 import { getAIProvider } from "../ai/factory";
 import { billingService } from "../billing";
 import { documentStore } from "../documents";
+import { settingsService } from "../settings";
 
 import { agentExecutionTracker } from "./agent-execution-tracker";
 import { planAgents } from "./agent-plan";
@@ -371,7 +372,25 @@ export class PipelineOrchestrator {
         });
 
         // Get AI provider — prefer per-job BYOK, else server env keys
-        const apiKeyOverride = this.jobApiKeys.get(jobId);
+        let apiKeyOverride = this.jobApiKeys.get(jobId);
+        let providerName = context.aiProvider;
+        if (!apiKeyOverride) {
+          try {
+            const providers = await settingsService.getUserAIProviders(context.userId);
+            const savedProvider = providers.find(
+              (provider) => provider.isEnabled && provider.isDefault && provider.apiKey,
+            ) || providers.find((provider) => provider.isEnabled && provider.apiKey);
+            if (savedProvider?.apiKey) {
+              apiKeyOverride = savedProvider.apiKey;
+              providerName = savedProvider.providerId;
+            }
+          } catch (error) {
+            console.warn(
+              `[Pipeline] Could not load saved AI provider for user ${context.userId}; falling back to server configuration`,
+              error,
+            );
+          }
+        }
         if (!apiKeyOverride) {
           // Fail fast with a clear message if neither BYOK nor server key exists
           const envKey =
@@ -382,7 +401,7 @@ export class PipelineOrchestrator {
             );
           }
         }
-        const aiProvider = getAIProvider(context.aiProvider, apiKeyOverride);
+        const aiProvider = getAIProvider(providerName, apiKeyOverride);
 
         // Execute agent based on type
         let output: any;

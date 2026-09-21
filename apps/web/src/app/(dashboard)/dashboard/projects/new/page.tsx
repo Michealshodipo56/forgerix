@@ -448,12 +448,6 @@ function NewProjectPageInner() {
         throw new Error(genOptions.configurationError);
       }
 
-      if (!genOptions.apiKey) {
-        throw new Error(
-          "No API key found. Open Agents / API, add a supported provider key, save it, then try again.",
-        );
-      }
-
       const project = await projectsAPI.createProject({
         name: title,
         description: idea.trim(),

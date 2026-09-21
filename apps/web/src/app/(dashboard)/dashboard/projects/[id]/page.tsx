@@ -388,13 +388,6 @@ export default function ProjectDetailPage() {
         showToast(genOptions.configurationError, "error");
         return;
       }
-      if (!genOptions.apiKey) {
-        showToast(
-          "Add a supported provider API key on Agents / API before generating.",
-          "error",
-        );
-        return;
-      }
       const { jobId } = await projectsAPI.startGeneration(project.id, {
         aiProvider: genOptions.aiProvider,
         aiModel: genOptions.aiModel,
@@ -430,13 +423,6 @@ export default function ProjectDetailPage() {
       const genOptions = readAgentGenerationOptions();
       if (genOptions.configurationError) {
         showToast(genOptions.configurationError, "error");
-        return;
-      }
-      if (!genOptions.apiKey) {
-        showToast(
-          "Add your EvoMap API key on Agents / API before generating.",
-          "error",
-        );
         return;
       }
       const { jobId } = await projectsAPI.startGeneration(project.id, {
