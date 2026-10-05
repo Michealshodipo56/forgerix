@@ -1,22 +1,24 @@
-import { sql } from "drizzle-orm";
-import { type FastifyPluginAsync } from 'fastify';
+import { totalmem } from "node:os";
 
-import { db } from '../db/index.js';
-import { redis } from '../redis/index.js';
+import { sql } from "drizzle-orm";
+import { type FastifyPluginAsync } from "fastify";
+
+import { db } from "../db/index.js";
+import { redis } from "../redis/index.js";
 
 interface HealthCheck {
-  status: 'healthy' | 'degraded' | 'unhealthy';
+  status: "healthy" | "degraded" | "unhealthy";
   timestamp: string;
   version: string;
   uptime: number;
   services: {
     database: {
-      status: 'healthy' | 'unhealthy';
+      status: "healthy" | "unhealthy";
       responseTime?: number;
       error?: string;
     };
     redis: {
-      status: 'healthy' | 'unhealthy';
+      status: "healthy" | "unhealthy";
       responseTime?: number;
       error?: string;
     };
@@ -30,21 +32,21 @@ interface HealthCheck {
 
 const healthRoutes: FastifyPluginAsync = async (fastify) => {
   // Basic health check
-  await fastify.get('/health', async (_request, reply) => {
+  await fastify.get("/health", async (_request, reply) => {
     const healthCheck: HealthCheck = {
-      status: 'healthy',
+      status: "healthy",
       timestamp: new Date().toISOString(),
-      version: process.env.npm_package_version || '1.0.0',
+      version: process.env.npm_package_version || "1.0.0",
       uptime: Math.floor(process.uptime()),
       services: {
-        database: { status: 'healthy' },
-        redis: { status: 'healthy' },
+        database: { status: "healthy" },
+        redis: { status: "healthy" },
         memory: {
           used: 0,
           total: 0,
-          percentage: 0
-        }
-      }
+          percentage: 0,
+        },
+      },
     };
 
     // Check database
@@ -53,9 +55,10 @@ const healthRoutes: FastifyPluginAsync = async (fastify) => {
       await db.execute(sql`SELECT 1`);
       healthCheck.services.database.responseTime = Date.now() - dbStart;
     } catch (error) {
-      healthCheck.services.database.status = 'unhealthy';
-      healthCheck.services.database.error = error instanceof Error ? error.message : 'Unknown error';
-      healthCheck.status = 'unhealthy';
+      healthCheck.services.database.status = "unhealthy";
+      healthCheck.services.database.error =
+        error instanceof Error ? error.message : "Unknown error";
+      healthCheck.status = "unhealthy";
     }
 
     // Check Redis
@@ -64,39 +67,47 @@ const healthRoutes: FastifyPluginAsync = async (fastify) => {
       await redis.ping();
       healthCheck.services.redis.responseTime = Date.now() - redisStart;
     } catch (error) {
-      healthCheck.services.redis.status = 'unhealthy';
-      healthCheck.services.redis.error = error instanceof Error ? error.message : 'Unknown error';
-      healthCheck.status = healthCheck.status === 'unhealthy' ? 'unhealthy' : 'degraded';
+      healthCheck.services.redis.status = "unhealthy";
+      healthCheck.services.redis.error =
+        error instanceof Error ? error.message : "Unknown error";
+      healthCheck.status =
+        healthCheck.status === "unhealthy" ? "unhealthy" : "degraded";
     }
 
     // Check memory usage
     const memUsage = process.memoryUsage();
+    const constrainedMemory = process.constrainedMemory?.() || 0;
+    const memoryLimit = constrainedMemory > 0 ? constrainedMemory : totalmem();
     healthCheck.services.memory = {
-      used: Math.round(memUsage.heapUsed / 1024 / 1024), // MB
-      total: Math.round(memUsage.heapTotal / 1024 / 1024), // MB
-      percentage: Math.round((memUsage.heapUsed / memUsage.heapTotal) * 100)
+      used: Math.round(memUsage.rss / 1024 / 1024), // MB
+      total: Math.round(memoryLimit / 1024 / 1024), // MB
+      percentage: Math.round((memUsage.rss / memoryLimit) * 100),
     };
 
     // Determine overall status based on service health
-    if (healthCheck.services.database.status === 'unhealthy') {
-      healthCheck.status = 'unhealthy';
-    } else if (healthCheck.services.redis.status === 'unhealthy') {
-      healthCheck.status = 'degraded';
+    if (healthCheck.services.database.status === "unhealthy") {
+      healthCheck.status = "unhealthy";
+    } else if (healthCheck.services.redis.status === "unhealthy") {
+      healthCheck.status = "degraded";
     }
 
     // Memory pressure check
     if (healthCheck.services.memory.percentage > 90) {
-      healthCheck.status = 'degraded';
+      healthCheck.status = "degraded";
     }
 
-    const statusCode = healthCheck.status === 'healthy' ? 200 : 
-                      healthCheck.status === 'degraded' ? 200 : 503;
+    const statusCode =
+      healthCheck.status === "healthy"
+        ? 200
+        : healthCheck.status === "degraded"
+          ? 200
+          : 503;
 
     return reply.status(statusCode).send(healthCheck);
   });
 
   // Detailed metrics endpoint
-  await fastify.get('/metrics', async (_request, reply) => {
+  await fastify.get("/metrics", async (_request, reply) => {
     const metrics = {
       timestamp: new Date().toISOString(),
       system: {
@@ -105,44 +116,44 @@ const healthRoutes: FastifyPluginAsync = async (fastify) => {
         cpu: process.cpuUsage(),
         nodeVersion: process.version,
         platform: process.platform,
-        arch: process.arch
+        arch: process.arch,
       },
       application: {
-        version: process.env.npm_package_version || '1.0.0',
-        environment: process.env.NODE_ENV || 'development',
-        port: process.env.PORT || 3001
-      }
+        version: process.env.npm_package_version || "1.0.0",
+        environment: process.env.NODE_ENV || "development",
+        port: process.env.PORT || 3001,
+      },
     };
 
     return reply.send(metrics);
   });
 
   // Ready check for container orchestration
-  await fastify.get('/ready', async (_request, reply) => {
+  await fastify.get("/ready", async (_request, reply) => {
     try {
       // Check critical dependencies
       await db.execute(sql`SELECT 1`);
       await redis.ping();
-      
-      return reply.status(200).send({ 
-        status: 'ready',
-        timestamp: new Date().toISOString()
+
+      return reply.status(200).send({
+        status: "ready",
+        timestamp: new Date().toISOString(),
       });
     } catch (error) {
-      return reply.status(503).send({ 
-        status: 'not ready',
-        error: error instanceof Error ? error.message : 'Unknown error',
-        timestamp: new Date().toISOString()
+      return reply.status(503).send({
+        status: "not ready",
+        error: error instanceof Error ? error.message : "Unknown error",
+        timestamp: new Date().toISOString(),
       });
     }
   });
 
   // Liveness check for container orchestration
-  await fastify.get('/alive', async (_request, reply) => {
-    return reply.status(200).send({ 
-      status: 'alive',
+  await fastify.get("/alive", async (_request, reply) => {
+    return reply.status(200).send({
+      status: "alive",
       timestamp: new Date().toISOString(),
-      uptime: Math.floor(process.uptime())
+      uptime: Math.floor(process.uptime()),
     });
   });
 };

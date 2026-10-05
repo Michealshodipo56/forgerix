@@ -144,13 +144,13 @@ describe("AnalyzerAgent", () => {
         agent.execute(mockProvider, {
           projectName: "Test",
           projectDescription: "Test project",
-        })
+        }),
       ).rejects.toThrow("Failed to parse analyzer output");
     });
   });
 
   describe("validation", () => {
-    it("should reject empty target_users array", async () => {
+    it("should repair an empty target_users array", async () => {
       const invalidResponse = JSON.stringify({
         project_type: "SaaS",
         description: "A tool.",
@@ -165,15 +165,14 @@ describe("AnalyzerAgent", () => {
 
       mockProvider.setMockResponse(invalidResponse);
 
-      await expect(
-        agent.execute(mockProvider, {
-          projectName: "Test",
-          projectDescription: "Test",
-        })
-      ).rejects.toThrow("target_users must have at least 1 item");
+      const result = await agent.execute(mockProvider, {
+        projectName: "Test",
+        projectDescription: "Test",
+      });
+      expect(result.target_users).toEqual(["Primary end users", "Operators"]);
     });
 
-    it("should reject empty core_features array", async () => {
+    it("should repair an empty core_features array", async () => {
       const invalidResponse = JSON.stringify({
         project_type: "SaaS",
         description: "A tool.",
@@ -188,15 +187,14 @@ describe("AnalyzerAgent", () => {
 
       mockProvider.setMockResponse(invalidResponse);
 
-      await expect(
-        agent.execute(mockProvider, {
-          projectName: "Test",
-          projectDescription: "Test",
-        })
-      ).rejects.toThrow("core_features must have at least 1 item");
+      const result = await agent.execute(mockProvider, {
+        projectName: "Test",
+        projectDescription: "Test",
+      });
+      expect(result.core_features).toHaveLength(3);
     });
 
-    it("should reject more than 8 core_features", async () => {
+    it("should limit core_features to 8 items", async () => {
       const invalidResponse = JSON.stringify({
         project_type: "SaaS",
         description: "A tool.",
@@ -221,15 +219,14 @@ describe("AnalyzerAgent", () => {
 
       mockProvider.setMockResponse(invalidResponse);
 
-      await expect(
-        agent.execute(mockProvider, {
-          projectName: "Test",
-          projectDescription: "Test",
-        })
-      ).rejects.toThrow("core_features must have max 8 items");
+      const result = await agent.execute(mockProvider, {
+        projectName: "Test",
+        projectDescription: "Test",
+      });
+      expect(result.core_features).toHaveLength(8);
     });
 
-    it("should reject name_suggestions with punctuation", async () => {
+    it("should preserve provider name suggestions with punctuation", async () => {
       const invalidResponse = JSON.stringify({
         project_type: "SaaS",
         description: "A tool.",
@@ -244,15 +241,14 @@ describe("AnalyzerAgent", () => {
 
       mockProvider.setMockResponse(invalidResponse);
 
-      await expect(
-        agent.execute(mockProvider, {
-          projectName: "Test",
-          projectDescription: "Test",
-        })
-      ).rejects.toThrow("contains punctuation");
+      const result = await agent.execute(mockProvider, {
+        projectName: "Test",
+        projectDescription: "Test",
+      });
+      expect(result.name_suggestions).toEqual(["App-Name", "Tool.io"]);
     });
 
-    it("should reject name_suggestions with more than 3 words", async () => {
+    it("should preserve longer provider name suggestions", async () => {
       const invalidResponse = JSON.stringify({
         project_type: "SaaS",
         description: "A tool.",
@@ -267,12 +263,11 @@ describe("AnalyzerAgent", () => {
 
       mockProvider.setMockResponse(invalidResponse);
 
-      await expect(
-        agent.execute(mockProvider, {
-          projectName: "Test",
-          projectDescription: "Test",
-        })
-      ).rejects.toThrow("has more than 3 words");
+      const result = await agent.execute(mockProvider, {
+        projectName: "Test",
+        projectDescription: "Test",
+      });
+      expect(result.name_suggestions).toEqual(["My Super Amazing App Tool"]);
     });
   });
 
