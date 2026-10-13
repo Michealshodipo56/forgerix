@@ -30,6 +30,7 @@ import { useParams, useRouter } from "next/navigation";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 
 import { DocumentViewer } from "@/components/documents/DocumentViewer";
+import { RepositoryExportDialog } from "@/components/export/RepositoryExportDialog";
 import { ConfirmModal } from "@/components/feedback/ConfirmModal";
 import { Modal } from "@/components/feedback/Modal";
 import { useToast } from "@/components/feedback/Toast";
@@ -182,6 +183,7 @@ export default function ProjectDetailPage() {
   const [addDocLoading, setAddDocLoading] = useState<string | null>(null);
   const [regenerateAllConfirmOpen, setRegenerateAllConfirmOpen] = useState(false);
   const [regenerateAfterSaveOpen, setRegenerateAfterSaveOpen] = useState(false);
+  const [repositoryExportOpen, setRepositoryExportOpen] = useState(false);
 
   const showToast = (
     title: string,
@@ -695,7 +697,7 @@ export default function ProjectDetailPage() {
             <button
               type="button"
               className={styles.outlineBtn}
-              onClick={() => showToast("Export feature coming soon")}
+              onClick={() => setRepositoryExportOpen(true)}
             >
               <Download size={14} />
               Export
@@ -1526,6 +1528,13 @@ export default function ProjectDetailPage() {
         confirmLabel="Regenerate"
         onConfirm={() => void handleStartGeneration()}
         onCancel={() => setRegenerateAfterSaveOpen(false)}
+      />
+
+      <RepositoryExportDialog
+        isOpen={repositoryExportOpen}
+        onClose={() => setRepositoryExportOpen(false)}
+        projectId={project.id}
+        projectName={project.name}
       />
     </div>
   );
