@@ -26,3 +26,45 @@ export function inferProviderFromKey(key: string): SupportedProvider | null {
   if (key.startsWith("sk-proj-") || key.startsWith("sk-svcacct-")) return "openai";
   return null;
 }
+
+function usableKey(value: string | undefined): value is string {
+  return Boolean(value && !/placeholder|your[_-]?key|changeme/i.test(value));
+}
+
+/** Resolve a server-managed credential without guessing an ambiguous key's
+ * vendor. GENERAL_API_PROVIDER can explicitly identify a general key; otherwise
+ * only an unambiguous prefix is used before falling back to provider-specific
+ * environment variables. */
+export function resolveServerProviderConfig(): {
+  provider: SupportedProvider;
+  apiKey: string;
+} | null {
+  const generalKey = process.env.GENERAL_API_KEY;
+  const configuredGeneralProvider = (process.env.GENERAL_API_PROVIDER || "").toLowerCase();
+  if (
+    usableKey(generalKey) &&
+    isSupportedProvider(configuredGeneralProvider)
+  ) {
+    return { provider: configuredGeneralProvider, apiKey: generalKey };
+  }
+
+  const explicit: Array<[SupportedProvider, string | undefined]> = [
+    ["openai", process.env.OPENAI_API_KEY],
+    ["openrouter", process.env.OPENROUTER_API_KEY],
+    ["anthropic", process.env.ANTHROPIC_API_KEY],
+    ["google", process.env.GOOGLE_API_KEY || process.env.GEMINI_API_KEY],
+    ["groq", process.env.GROQ_API_KEY],
+    ["deepseek", process.env.DEEPSEEK_API_KEY],
+    ["agentrouter", process.env.AGENTROUTER_API_KEY],
+    ["evomap", process.env.EVOMAP_API_KEY],
+  ];
+  const match = explicit.find(([, key]) => usableKey(key));
+  if (match) return { provider: match[0], apiKey: match[1] as string };
+
+  if (usableKey(generalKey)) {
+    const inferred = inferProviderFromKey(generalKey);
+    if (inferred) return { provider: inferred, apiKey: generalKey };
+  }
+
+  return null;
+}

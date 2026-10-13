@@ -60,7 +60,7 @@ import styles from "./page.module.css";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 type KeyProvider = Exclude<ModelProvider, "evomap"> | "general";
-type ConnectionStatus = "connected" | "invalid" | "unverified" | "unset";
+type ConnectionStatus = "checking" | "verified" | "connected" | "save_failed" | "invalid" | "unverified" | "unset";
 
 interface AgentConfig {
   id: string;
@@ -324,7 +324,10 @@ const itemVariants: Variants = {
 // ── Helpers ───────────────────────────────────────────────────────────────────
 function StatusPill({ status }: { status: ConnectionStatus }) {
   const map = {
+    checking: { label: "Checking key…", className: styles.statusChecking, Icon: RefreshCcw },
+    verified: { label: "Key verified", className: styles.statusVerified, Icon: CheckCircle2 },
     connected: { label: "Connected", className: styles.statusConnected, Icon: CheckCircle2 },
+    save_failed: { label: "Not saved", className: styles.statusInvalid, Icon: XCircle },
     invalid: { label: "Invalid key", className: styles.statusInvalid, Icon: XCircle },
     unverified: { label: "Not verified", className: styles.statusUnset, Icon: AlertCircle },
     unset: { label: "Not configured", className: styles.statusUnset, Icon: AlertCircle },
@@ -365,6 +368,7 @@ export default function AgentsPage() {
   const [savedKeys, setSavedKeys] = useState<Set<KeyProvider>>(new Set());
   const [activeSlice, setActiveSlice] = useState<string | null>(null);
   const [dynamicModels, setDynamicModels] = useState<string[]>([]);
+  const [savingKeys, setSavingKeys] = useState<Set<KeyProvider>>(new Set());
 
   const fetchDynamicModels = useCallback(async (
     key: string,
@@ -392,7 +396,7 @@ export default function AgentsPage() {
    * key still works for model detection here even if this sync fails.
    */
   const syncKeyToBackend = useCallback(
-    async (provider: KeyProvider, apiKey: string, detectedProvider?: string, verified = true) => {
+    async (provider: KeyProvider, apiKey: string, detectedProvider?: string) => {
       const providerId = provider === "general" ? detectedProvider : provider;
       if (!providerId || providerId === "unknown") {
         if (apiKey.length > 0) {
@@ -401,7 +405,7 @@ export default function AgentsPage() {
             variant: "error",
           });
         }
-        return;
+        return false;
       }
 
       try {
@@ -424,6 +428,11 @@ export default function AgentsPage() {
               apiKey,
               isEnabled: true,
               isDefault: true,
+              configuration: {
+                ...m.configuration,
+                source: provider,
+                detectedProvider: providerId,
+              },
             });
           }
         } else {
@@ -433,28 +442,57 @@ export default function AgentsPage() {
             apiKey,
             isEnabled: true,
             isDefault: true,
+            configuration: { source: provider, detectedProvider: providerId },
           });
         }
-        toast({
-          title: `${providerName} key saved and synced to your account`,
-          variant: "success",
-        });
+        return true;
       } catch (syncErr) {
         console.warn("Backend provider sync error:", syncErr);
         toast({
           title: "Failed to sync key to your account. Check connection to server.",
           variant: "error",
         });
+        return false;
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [apiKeys],
   );
 
+  const generalProviderHint = apiKeys.find((item) => item.provider === "general")?.providerHint;
+
   useEffect(() => {
     const hydrate = async () => {
-      const keys = loadPersistedKeys();
+      let keys = loadPersistedKeys();
       setAgents(loadPersistedAgents());
+
+      // The encrypted backend record is the account-wide source of truth. Local
+      // storage is retained only as a fast same-browser fallback while offline.
+      try {
+        const { data: providers } = await settingsApi.getAIProviders();
+        const enabled = providers.filter((item) => item.isEnabled && item.apiKey);
+        keys = INITIAL_KEYS.map((entry) => {
+            const match = enabled.find((item) =>
+              entry.provider === "general"
+                ? item.configuration?.source === "general" ||
+                  (!enabled.some((candidate) => candidate.configuration?.source === "general") && item.isDefault)
+                : item.providerId === entry.provider && item.configuration?.source !== "general",
+            );
+            if (!match?.apiKey) return entry;
+            return {
+              ...entry,
+              key: match.apiKey,
+              status: "checking" as ConnectionStatus,
+              providerHint: entry.provider === "general" ? match.providerId : undefined,
+              detectedProvider: match.providerId,
+            };
+          });
+        // This also clears a stale browser copy when the user removed the key
+        // from their account on another device.
+        persistKeys(keys);
+      } catch {
+        // Offline startup can still use the last locally cached account state.
+      }
       setApiKeys(keys);
 
       // Only models from the user's saved API key — never free-tier / server templates
@@ -482,6 +520,26 @@ export default function AgentsPage() {
     };
     void hydrate();
   }, [fetchDynamicModels]);
+
+  // Give immediate, honest feedback after a General Key is pasted. Detection is
+  // debounced so typing never flashes an "Invalid" state between keystrokes.
+  useEffect(() => {
+    if (!hydrated) return;
+    const draft = editingKey.general?.trim();
+    if (!draft) return;
+    setApiKeys((prev) => prev.map((item) => item.provider === "general"
+      ? { ...item, status: "checking" }
+      : item));
+    const timeout = window.setTimeout(() => {
+      void (async () => {
+        const result = await fetchDynamicModels(draft, generalProviderHint);
+        setApiKeys((prev) => prev.map((item) => item.provider === "general"
+          ? { ...item, status: result.validation === "valid" ? "verified" : result.validation, detectedProvider: result.provider }
+          : item));
+      })();
+    }, 650);
+    return () => window.clearTimeout(timeout);
+  }, [editingKey.general, hydrated, fetchDynamicModels, generalProviderHint]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -670,15 +728,15 @@ export default function AgentsPage() {
       return;
     }
     
-    // Set immediate status
+    setSavingKeys((prev) => new Set(prev).add(provider));
+    // Never claim success until provider validation and account persistence finish.
     setApiKeys((prev) =>
       prev.map((k) =>
         k.provider === provider
           ? {
               ...k,
               key: newKey,
-              status: newKey.length > 0 ? "connected" : "unset",
-              lastTested: new Date().toLocaleTimeString(),
+              status: "checking",
             }
           : k,
       ),
@@ -687,25 +745,42 @@ export default function AgentsPage() {
     const selected = apiKeys.find((item) => item.provider === provider);
     const result = await fetchDynamicModels(newKey, selected?.providerHint || (provider === "general" ? undefined : provider));
     setApiKeys((prev) => prev.map((item) => item.provider === provider
-      ? { ...item, status: result.validation === "valid" ? "connected" : result.validation, detectedProvider: result.provider }
+      ? { ...item, status: result.validation === "valid" ? "checking" : result.validation, detectedProvider: result.provider }
       : item));
     if (result.validation !== "valid") {
       setDynamicModels([]);
       persistAvailableModels([]);
       toast({ title: result.message || "Could not verify this key", variant: result.validation === "invalid" ? "error" : "default" });
     }
-    if (result.validation !== "invalid" && result.provider && result.provider !== "unknown") {
-      void syncKeyToBackend(provider, newKey, result.provider, result.validation === "valid");
+    let synced = false;
+    if (result.validation === "valid" && result.provider && result.provider !== "unknown") {
+      synced = await syncKeyToBackend(provider, newKey, result.provider);
     }
 
-    setSavedKeys((prev) => new Set([...prev, provider]));
-    setTimeout(() => {
-      setSavedKeys((prev) => {
-        const s = new Set(prev);
-        s.delete(provider);
-        return s;
-      });
-    }, 2000);
+    if (synced) {
+      setApiKeys((prev) => prev.map((item) => item.provider === provider
+        ? { ...item, key: newKey, status: "connected", lastTested: new Date().toLocaleTimeString() }
+        : item));
+      setEditingKey((prev) => ({ ...prev, [provider]: newKey }));
+      setSavedKeys((prev) => new Set([...prev, provider]));
+      toast({ title: "API key verified and saved to your account", variant: "success" });
+      setTimeout(() => {
+        setSavedKeys((prev) => {
+          const s = new Set(prev);
+          s.delete(provider);
+          return s;
+        });
+      }, 2000);
+    } else if (result.validation === "valid") {
+      setApiKeys((prev) => prev.map((item) => item.provider === provider
+        ? { ...item, status: "save_failed" }
+        : item));
+    }
+    setSavingKeys((prev) => {
+      const next = new Set(prev);
+      next.delete(provider);
+      return next;
+    });
   };
 
   const filtered = selectedCategory === "All"
@@ -1188,8 +1263,8 @@ export default function AgentsPage() {
           <AlertCircle size={14} className={styles.byokIcon} />
           <p className={styles.byokText}>
             Add an API key below to detect available models. Agent dropdowns only show
-            models returned for that key — no built-in templates. Keys stay in your
-            browser and are never logged.
+            models returned for that key — no built-in templates. Saved keys are encrypted
+            on your account, restored on your other devices, and never logged.
           </p>
         </div>
 
@@ -1199,6 +1274,7 @@ export default function AgentsPage() {
             const isVisible = visibleKeys.has(keyEntry.provider);
             const draft = editingKey[keyEntry.provider] ?? keyEntry.key;
             const isSaved = savedKeys.has(keyEntry.provider);
+            const isSaving = savingKeys.has(keyEntry.provider);
 
             return (
               <motion.div
@@ -1294,8 +1370,11 @@ export default function AgentsPage() {
                           type="button"
                           className={`${styles.keySaveBtn} ${isSaved ? styles.keySaveBtnSaved : ""}`}
                           onClick={() => handleKeySave(keyEntry.provider)}
+                          disabled={isSaving}
                         >
-                          {isSaved ? (
+                          {isSaving ? (
+                            <><RefreshCcw size={14} className={styles.spinIcon} /> Verifying…</>
+                          ) : isSaved ? (
                             <><CheckCircle2 size={14} /> Saved</>
                           ) : (
                             <><Save size={14} /> Save</>

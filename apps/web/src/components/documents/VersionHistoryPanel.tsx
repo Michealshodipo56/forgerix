@@ -1,6 +1,6 @@
 "use client";
 
-import { Clock, RotateCcw, Eye } from "lucide-react";
+import { Clock, RotateCcw, Eye, History } from "lucide-react";
 import React, { useEffect, useState, useCallback } from "react";
 
 
@@ -32,15 +32,21 @@ export function VersionHistoryPanel({
   const { toast } = useToast();
   const [history, setHistory] = useState<ProjectDocument[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [restoringId, setRestoringId] = useState<string | null>(null);
   const [restoreTarget, setRestoreTarget] = useState<ProjectDocument | null>(null);
 
   const loadHistory = useCallback(async () => {
     try {
       setLoading(true);
+      setLoadError(null);
       const data = await projectsAPI.getVersionHistory(projectId, documentType);
-      setHistory(data);
+      // Keep the viewer correct against older API deployments that included
+      // the active document in the history response.
+      setHistory(data.filter((doc) => !doc.isActive && doc.id !== currentDocumentId));
     } catch (error) {
+      setHistory([]);
+      setLoadError("Version history is temporarily unavailable. Please try again.");
       toast({
         title: "Failed to load version history",
         variant: "error",
@@ -48,7 +54,7 @@ export function VersionHistoryPanel({
     } finally {
       setLoading(false);
     }
-  }, [projectId, documentType, toast]);
+  }, [projectId, documentType, currentDocumentId, toast]);
 
   useEffect(() => {
     void loadHistory();
@@ -102,6 +108,22 @@ export function VersionHistoryPanel({
     <>
     <div className={styles.panel}>
       <h3 className={styles.title}>Version History</h3>
+      {loadError ? (
+        <div className={styles.emptyState} role="status">
+          <History size={22} />
+          <strong>Couldn&apos;t load previous versions</strong>
+          <span>{loadError}</span>
+          <Button variant="outline" size="sm" onClick={() => void loadHistory()}>
+            Try again
+          </Button>
+        </div>
+      ) : history.length === 0 ? (
+        <div className={styles.emptyState} role="status">
+          <History size={22} />
+          <strong>No previous versions yet</strong>
+          <span>Earlier versions will appear here after this document is regenerated.</span>
+        </div>
+      ) : (
       <div className={styles.list}>
         {history.map((doc) => {
           const isActive = doc.isActive;
@@ -150,6 +172,7 @@ export function VersionHistoryPanel({
           );
         })}
       </div>
+      )}
     </div>
 
     <ConfirmModal

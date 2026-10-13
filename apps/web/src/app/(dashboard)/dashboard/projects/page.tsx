@@ -81,9 +81,12 @@ function ProjectRow({
   onDeleteRequest: (id: string) => void;
 }) {
   const status = STATUS_MAP[project.status] || STATUS_MAP.draft;
+  const href = project.status === "generating"
+    ? `/dashboard/projects/new?project=${project.id}`
+    : `/dashboard/projects/${project.id}`;
 
   return (
-    <Link href={`/dashboard/projects/${project.id}`} passHref>
+    <Link href={href} passHref>
       <Card interactive className={styles.projectRow}>
         <CardContent style={{ paddingTop: "var(--spacing-4)" }}>
           <div className={styles.rowInner}>

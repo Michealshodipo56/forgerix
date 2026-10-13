@@ -5,6 +5,7 @@ import { apiRateLimit } from "../middleware/rate-limit";
 import {
   inferProviderFromKey,
   PROVIDER_BASE_URLS,
+  resolveServerProviderConfig,
   type SupportedProvider,
 } from "../services/ai/provider-config";
 
@@ -139,12 +140,11 @@ export default async function modelsRoutes(server: FastifyInstance) {
   });
 
   server.get("/models/general", async (_request, reply) => {
-    const key = process.env.GENERAL_API_KEY || process.env.OPENROUTER_API_KEY;
+    const config = resolveServerProviderConfig();
     reply.header("Cache-Control", "no-store");
-    if (!key || key.includes("placeholder")) {
+    if (!config) {
       return { success: true, provider: "unknown", models: [], validation: "unverified" } satisfies DetectionResult;
     }
-    const provider = inferProviderFromKey(key) || "openrouter";
-    return listModels(key, provider);
+    return listModels(config.apiKey, config.provider);
   });
 }

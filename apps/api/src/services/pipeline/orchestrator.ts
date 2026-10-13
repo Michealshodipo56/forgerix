@@ -18,6 +18,8 @@ import {
   validationAgent,
 } from "../agents";
 import { getAIProvider } from "../ai/factory";
+import { resolveServerProviderConfig } from "../ai/provider-config";
+import { toUserFacingAIError } from "../ai/user-facing-error";
 import { billingService } from "../billing";
 import { documentStore } from "../documents";
 import { settingsService } from "../settings";
@@ -392,14 +394,17 @@ export class PipelineOrchestrator {
           }
         }
         if (!apiKeyOverride) {
-          // Fail fast with a clear message if neither BYOK nor server key exists
-          const envKey =
-            process.env.GENERAL_API_KEY || process.env.OPENROUTER_API_KEY || "";
-          if (!envKey || envKey.includes("placeholder")) {
+          // Fail fast with a clear message if neither BYOK nor a securely
+          // identifiable server key exists. Never guess the vendor for an
+          // ambiguous general key.
+          const serverProvider = resolveServerProviderConfig();
+          if (!serverProvider) {
             throw new Error(
               "No AI API key available. Add your EvoMap/OpenRouter key on the Agents page, or set GENERAL_API_KEY on the API server.",
             );
           }
+          apiKeyOverride = serverProvider.apiKey;
+          providerName = serverProvider.provider;
         }
         const aiProvider = getAIProvider(providerName, apiKeyOverride);
 
@@ -1076,11 +1081,12 @@ export class PipelineOrchestrator {
         };
       } catch (error) {
         retryCount++;
-        const message = error instanceof Error ? error.message : "Unknown error";
+        const rawMessage = error instanceof Error ? error.message : "Unknown error";
+        const message = toUserFacingAIError(error);
         // Bad credentials, denied model access, and unsupported providers will
         // not improve with another identical call. Fail promptly with the
         // provider's actionable message instead of leaving a 0% card running.
-        const permanentFailure = /HTTP (401|403|404)\b|Invalid Key|Unsupported AI provider|No AI API key/i.test(message);
+        const permanentFailure = /HTTP (401|403|404)\b|Invalid Key|Unsupported AI provider|No AI API key|no credits|credits remaining|insufficient[_ ]quota|billing/i.test(rawMessage);
         if (permanentFailure || retryCount >= MAX_RETRY_COUNT) {
           if (executionId) {
             try {

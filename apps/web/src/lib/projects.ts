@@ -149,8 +149,10 @@ class ProjectsAPI {
         ...options,
         credentials: "include",
         headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
+          ...(options.body !== undefined
+            ? { "Content-Type": "application/json" }
+            : {}),
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
           ...options.headers,
         },
       });
@@ -258,17 +260,15 @@ class ProjectsAPI {
   }
 
   async getProjects(): Promise<Project[]> {
-    const cacheKey = 'projects:list';
-    const cached = cache.get<Project[]>(cacheKey);
-    if (cached) return cached;
-    
+    // The project list is live state (new jobs appear immediately and their
+    // status/progress changes in the background). Caching it caused an older
+    // in-flight dashboard request to overwrite a just-created project with an
+    // empty 30-second snapshot. Always fetch the authoritative list.
     const data = await this.request<{ projects?: ApiProjectRow[] } | ApiProjectRow[]>(
       "/projects",
     );
     const rows = Array.isArray(data) ? data : data.projects ?? [];
-    const projects = rows.map(normalizeApiProject);
-    cache.set(cacheKey, projects);
-    return projects;
+    return rows.map(normalizeApiProject);
   }
 
   async getProject(id: string): Promise<Project> {
@@ -421,15 +421,17 @@ class ProjectsAPI {
   }
 
   async getVersionHistory(projectId: string, documentType: string): Promise<ProjectDocument[]> {
-    return this.request<ProjectDocument[]>(
+    const result = await this.request<ProjectDocument[] | { data?: ProjectDocument[] }>(
       `/projects/${projectId}/documents/${documentType}/history`
     );
+    return Array.isArray(result) ? result : result.data ?? [];
   }
 
   async restoreDocumentVersion(documentId: string): Promise<ProjectDocument> {
-    return this.request<ProjectDocument>(`/documents/${documentId}/restore`, {
+    const result = await this.request<ProjectDocument | { data: ProjectDocument }>(`/documents/${documentId}/restore`, {
       method: "POST",
     });
+    return "data" in result ? result.data : result;
   }
 }
 

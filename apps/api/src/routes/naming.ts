@@ -4,6 +4,7 @@ import { generationRateLimit } from "../middleware/rate-limit";
 
 import { namingAgent } from "../services/agents/naming-agent";
 import { resolveAiProvider, resolveDefaultModel } from "../services/ai/resolve-user-provider";
+import { toUserFacingAIError } from "../services/ai/user-facing-error";
 
 const NAME_STYLES = [
   "Auto",
@@ -78,7 +79,7 @@ export default async function namingRoutes(server: FastifyInstance) {
         server.log.error(error);
         return reply.code(500).send({
           success: false,
-          error: error instanceof Error ? error.message : "Internal server error",
+          error: toUserFacingAIError(error),
         });
       }
     },

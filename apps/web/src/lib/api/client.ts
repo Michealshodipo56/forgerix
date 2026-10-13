@@ -15,9 +15,8 @@ export function clearLegacyAuthTokens(): void {
 }
 
 /**
- * Neon Auth verifies bearer JWTs via JWKS. `authClient.token()` from the
- * JWT plugin returns `{ data: { token: string } }` (BetterFetchResponse).
- * We must NOT use the opaque session cookie token — only the JWT from this endpoint.
+ * Neon Auth verifies bearer JWTs via JWKS. The same-origin token route returns
+ * the short-lived JWT without exposing the provider's session cookie.
  */
 async function getNeonAccessToken(): Promise<string | null> {
   if (typeof window === "undefined") return null;
@@ -25,9 +24,16 @@ async function getNeonAccessToken(): Promise<string | null> {
   for (const delay of delays) {
     if (delay > 0) await new Promise((r) => setTimeout(r, delay));
     try {
-      const { authClient } = await import("../auth/client");
-      const result = await authClient.token();
-      const token = result?.data?.token;
+      const response = await fetch("/api/auth/token", {
+        credentials: "include",
+        cache: "no-store",
+      });
+      if (!response.ok) continue;
+      const payload = (await response.json()) as {
+        token?: unknown;
+        data?: { token?: unknown };
+      };
+      const token = payload.token ?? payload.data?.token;
       if (typeof token === "string" && token.length > 0) {
         return token;
       }
@@ -56,9 +62,9 @@ export async function apiCall<T>(
       ...options,
       credentials: "include",
       headers: {
-        ...(options.body instanceof FormData
-          ? {}
-          : { "Content-Type": "application/json" }),
+        ...(options.body !== undefined && !(options.body instanceof FormData)
+          ? { "Content-Type": "application/json" }
+          : {}),
         ...(token && { Authorization: `Bearer ${token}` }),
         ...options.headers,
       },

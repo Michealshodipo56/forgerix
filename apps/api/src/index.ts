@@ -29,7 +29,25 @@ import teamsRoutes from "./routes/teams";
 initSentry();
 
 const server = Fastify({
-  logger: true,
+  logger: {
+    serializers: {
+      req(request: {
+        method?: string;
+        url?: string;
+        hostname?: string;
+        ip?: string;
+        socket?: { remotePort?: number };
+      }) {
+        return {
+          method: request.method,
+          url: request.url?.split("?", 1)[0],
+          hostname: request.hostname,
+          remoteAddress: request.ip,
+          remotePort: request.socket?.remotePort,
+        };
+      },
+    },
+  },
   pluginTimeout: 60000,
 });
 

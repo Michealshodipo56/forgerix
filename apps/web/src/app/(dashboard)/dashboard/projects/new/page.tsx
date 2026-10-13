@@ -21,6 +21,7 @@ import {
   ChevronDown,
   ChevronUp,
   X,
+  XCircle,
   Loader2,
   DownloadCloud,
   ArrowUpRight,
@@ -42,12 +43,13 @@ import { readAgentGenerationOptions } from "@/lib/agentPipeline";
 import { namingApi } from "@/lib/api/naming";
 import { decorateDomains, type Domain } from "@/lib/domainDecoration";
 import { colorForDocumentType, type GenerationDoc } from "@/lib/generationDocs";
+import { formatGenerationError } from "@/lib/generationError";
 import { projectsAPI } from "@/lib/projects";
 
 import styles from "./page.module.css";
 
 // ── Types ──────────────────────────────────────────────────────────────────────
-type DocStatus = "ready" | "generating" | "pending";
+type DocStatus = "ready" | "generating" | "pending" | "failed";
 
 interface ProjectDocument {
   id: string;
@@ -264,6 +266,8 @@ function DocCard({
             className={`${styles.docStatusBadge} ${
               doc.status === "generating"
                 ? styles.docStatusGen
+                : doc.status === "failed"
+                  ? styles.docStatusFailed
                 : doc.status === "pending"
                   ? styles.docStatusPending
                   : ""
@@ -271,11 +275,19 @@ function DocCard({
           >
             {doc.status === "generating" ? (
               <Loader2 size={10} className={styles.spin} />
+            ) : doc.status === "failed" ? (
+              <XCircle size={10} />
             ) : doc.status === "pending" ? null : (
               <Check size={10} />
             )}
             <span>
-              {doc.status === "generating" ? "Generating" : doc.status === "pending" ? "Queued" : "Ready"}
+              {doc.status === "generating"
+                ? "Generating"
+                : doc.status === "failed"
+                  ? "Failed"
+                  : doc.status === "pending"
+                    ? "Queued"
+                    : "Ready"}
             </span>
           </div>
         </div>
@@ -419,7 +431,7 @@ function NewProjectPageInner() {
         setIdea(resumed.idea);
       }
       if (resumed?.error) {
-        setGenerationError(resumed.error);
+        setGenerationError(formatGenerationError(resumed.error));
       }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -622,7 +634,9 @@ function NewProjectPageInner() {
         )}
 
         { (generationError || session?.error) && (
-          <p className={styles.limitError}>{generationError || session?.error}</p>
+          <p className={styles.limitError}>
+            {formatGenerationError(generationError || session?.error || "Generation failed.")}
+          </p>
         )}
 
         {/* ── Idea Input Box ── */}

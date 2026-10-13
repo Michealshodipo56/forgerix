@@ -826,6 +826,25 @@
   color: #059669;
 }
 
+.statusVerified {
+  background: rgba(5, 150, 105, 0.08);
+  color: #047857;
+}
+
+.statusChecking {
+  background: rgba(79, 70, 229, 0.1);
+  color: #4f46e5;
+}
+
+.statusChecking svg,
+.spinIcon {
+  animation: keyStatusSpin 0.9s linear infinite;
+}
+
+@keyframes keyStatusSpin {
+  to { transform: rotate(360deg); }
+}
+
 .statusInvalid {
   background: rgba(220, 38, 38, 0.1);
   color: #dc2626;

@@ -1,6 +1,6 @@
 import type { ProjectDocument as ApiProjectDocument } from "@/lib/projects";
 
-export type DocStatus = "ready" | "generating" | "pending";
+export type DocStatus = "ready" | "generating" | "pending" | "failed";
 
 export interface GenerationDoc {
   id: string;
@@ -83,7 +83,7 @@ export function buildGenerationDocs(input: {
         documentType: spec.documentType,
         title: apiDoc?.title || spec.title,
         iconColor: spec.color,
-        status: hasContent ? "ready" : "pending",
+        status: hasContent ? "ready" : "failed",
         content: apiDoc?.content || "",
         aiModel: input.agentModels?.[spec.agentType],
       });
@@ -127,7 +127,7 @@ export function buildGenerationDocs(input: {
   }
 
   return docs.sort((a, b) => {
-    const rank = { ready: 0, generating: 1, pending: 2 };
+    const rank = { ready: 0, generating: 1, pending: 2, failed: 3 };
     return rank[a.status] - rank[b.status];
   });
 }

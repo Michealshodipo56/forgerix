@@ -863,15 +863,17 @@ ${output.pagination_strategy}
   }
 
   /**
-   * Get full version history for a document type within a project.
-   * Returns ALL versions (active and inactive), newest first.
+   * Get previous versions for a document type within a project.
+   * The active document is the current version shown by the viewer, not
+   * history. A first-generation document therefore correctly returns [].
    */
   async getVersionHistory(projectId: string, documentType: string) {
     return db.query.documents.findMany({
       where: (docs, { eq, and }) =>
         and(
           eq(docs.projectId, projectId),
-          eq(docs.documentType, documentType as any)
+          eq(docs.documentType, documentType as any),
+          eq(docs.isActive, false),
         ),
       orderBy: (docs, { desc }) => [desc(docs.version), desc(docs.createdAt)],
     });

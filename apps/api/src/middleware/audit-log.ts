@@ -54,7 +54,10 @@ export class AuditLogger {
         await this.log({
           userId: user?.sub,
           action: request.method,
-          resource: request.url,
+          // Never persist query strings: the SSE endpoint carries a short-lived
+          // bearer token in `?token=...`, and the audit column is intentionally
+          // sized for route paths rather than arbitrary query data.
+          resource: request.url.split("?", 1)[0],
           resourceId: request.params ? JSON.stringify(request.params) : undefined,
           ipAddress: request.ip,
           userAgent: request.headers['user-agent'],

@@ -12,6 +12,7 @@ import {
   Globe,
   Loader2,
   Sparkles,
+  XCircle,
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -106,11 +107,31 @@ function DocCard({
           )}
           <div
             className={`${styles.docStatusBadge} ${
-              doc.status === "generating" ? styles.docStatusGen : ""
+              doc.status === "generating"
+                ? styles.docStatusGen
+                : doc.status === "failed"
+                  ? styles.docStatusFailed
+                  : doc.status === "pending"
+                    ? styles.docStatusPending
+                    : ""
             }`}
           >
-            {doc.status === "generating" ? <Loader2 size={10} className={styles.spin} /> : <Check size={10} />}
-            <span>{doc.status === "generating" ? "Generating" : "Ready"}</span>
+            {doc.status === "generating" ? (
+              <Loader2 size={10} className={styles.spin} />
+            ) : doc.status === "failed" ? (
+              <XCircle size={10} />
+            ) : doc.status === "pending" ? null : (
+              <Check size={10} />
+            )}
+            <span>
+              {doc.status === "generating"
+                ? "Generating"
+                : doc.status === "failed"
+                  ? "Failed"
+                  : doc.status === "pending"
+                    ? "Queued"
+                    : "Ready"}
+            </span>
           </div>
         </div>
       </div>

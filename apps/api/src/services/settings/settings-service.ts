@@ -52,11 +52,15 @@ export class SettingsService {
       .limit(1);
 
     if (!settings) {
-      // Create default settings
+      // Older databases were created by drizzle/0004 before user_id was made
+      // unique in the schema. Do not use ON CONFLICT here: PostgreSQL rejects it
+      // when that legacy constraint is absent, which made the settings page fail
+      // for otherwise valid users. The preceding lookup keeps this idempotent for
+      // the normal request path; the schema-level unique constraint still protects
+      // databases created from the current schema.
       [settings] = await db
         .insert(userSettings)
         .values({ userId })
-        .onConflictDoUpdate({ target: userSettings.userId, set: { userId } })
         .returning();
     }
 
@@ -117,7 +121,22 @@ export class SettingsService {
    */
   async getUserAIProviders(userId: string): Promise<AIProviderConfig[]> {
     const providers = await db
-      .select()
+      // Select only fields used by the API. Some existing installations predate
+      // connection_status/last_tested_at; selecting the whole current schema
+      // made every saved key unreadable on those databases.
+      .select({
+        id: userAIProviders.id,
+        providerId: userAIProviders.providerId,
+        providerName: userAIProviders.providerName,
+        apiKey: userAIProviders.apiKey,
+        baseUrl: userAIProviders.baseUrl,
+        isEnabled: userAIProviders.isEnabled,
+        isDefault: userAIProviders.isDefault,
+        configuration: userAIProviders.configuration,
+        rateLimits: userAIProviders.rateLimits,
+        createdAt: userAIProviders.createdAt,
+        updatedAt: userAIProviders.updatedAt,
+      })
       .from(userAIProviders)
       .where(eq(userAIProviders.userId, userId));
 
@@ -151,33 +170,48 @@ export class SettingsService {
         .where(eq(userAIProviders.userId, userId));
     }
 
-    const [provider] = await db
-      .insert(userAIProviders)
-      .values({
-        userId,
-        providerId: request.providerId,
-        providerName: request.providerName,
-        apiKey: request.apiKey ? this.encryptApiKey(request.apiKey) : null,
-        baseUrl: request.baseUrl || null,
-        isEnabled: request.isEnabled ?? false,
-        isDefault: request.isDefault ?? false,
-        configuration: request.configuration || {},
-        rateLimits: request.rateLimits || {},
-      })
-      .returning();
+    // Use the stable column set shared by both the original and current
+    // schema. Drizzle's full-table insert also emitted defaults for newer
+    // connection_status/last_tested_at columns, breaking older databases.
+    const rows = (await db.execute(sql`
+      insert into user_ai_providers (
+        user_id, provider_id, provider_name, api_key, base_url,
+        is_enabled, is_default, configuration, rate_limits
+      ) values (
+        ${userId}, ${request.providerId}, ${request.providerName},
+        ${request.apiKey ? this.encryptApiKey(request.apiKey) : null},
+        ${request.baseUrl || null}, ${request.isEnabled ?? false},
+        ${request.isDefault ?? false}, ${JSON.stringify(request.configuration || {})}::jsonb,
+        ${JSON.stringify(request.rateLimits || {})}::jsonb
+      )
+      returning id, provider_id, provider_name, base_url, is_enabled, is_default,
+                configuration, rate_limits, created_at, updated_at
+    `)) as unknown as Array<{
+      id: string;
+      provider_id: string;
+      provider_name: string;
+      base_url: string | null;
+      is_enabled: boolean;
+      is_default: boolean;
+      configuration: Record<string, any>;
+      rate_limits: Record<string, any>;
+      created_at: Date;
+      updated_at: Date;
+    }>;
+    const provider = rows[0];
 
     return {
       id: provider.id,
-      providerId: provider.providerId,
-      providerName: provider.providerName,
+      providerId: provider.provider_id,
+      providerName: provider.provider_name,
       apiKey: request.apiKey,
-      baseUrl: provider.baseUrl || undefined,
-      isEnabled: provider.isEnabled,
-      isDefault: provider.isDefault,
+      baseUrl: provider.base_url || undefined,
+      isEnabled: provider.is_enabled,
+      isDefault: provider.is_default,
       configuration: provider.configuration as Record<string, any>,
-      rateLimits: provider.rateLimits as Record<string, any>,
-      createdAt: provider.createdAt.toISOString(),
-      updatedAt: provider.updatedAt.toISOString(),
+      rateLimits: provider.rate_limits as Record<string, any>,
+      createdAt: provider.created_at.toISOString(),
+      updatedAt: provider.updated_at.toISOString(),
     };
   }
 
@@ -191,7 +225,7 @@ export class SettingsService {
   ): Promise<AIProviderConfig> {
     // Verify ownership
     const [existing] = await db
-      .select()
+      .select({ id: userAIProviders.id })
       .from(userAIProviders)
       .where(and(
         eq(userAIProviders.userId, userId),
@@ -231,7 +265,18 @@ export class SettingsService {
         eq(userAIProviders.userId, userId),
         eq(userAIProviders.id, providerId)
       ))
-      .returning();
+      .returning({
+        id: userAIProviders.id,
+        providerId: userAIProviders.providerId,
+        providerName: userAIProviders.providerName,
+        baseUrl: userAIProviders.baseUrl,
+        isEnabled: userAIProviders.isEnabled,
+        isDefault: userAIProviders.isDefault,
+        configuration: userAIProviders.configuration,
+        rateLimits: userAIProviders.rateLimits,
+        createdAt: userAIProviders.createdAt,
+        updatedAt: userAIProviders.updatedAt,
+      });
 
     return {
       id: updated.id,

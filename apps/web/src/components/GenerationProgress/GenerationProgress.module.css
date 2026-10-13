@@ -150,6 +150,16 @@
   background: rgba(217, 119, 6, 0.12);
 }
 
+.docStatusPending {
+  color: #64748b;
+  background: rgba(100, 116, 139, 0.12);
+}
+
+.docStatusFailed {
+  color: #dc2626;
+  background: rgba(220, 38, 38, 0.12);
+}
+
 .modelBadge {
   color: #6366f1;
   background: rgba(99, 102, 241, 0.1);
