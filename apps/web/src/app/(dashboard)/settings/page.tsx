@@ -96,6 +96,7 @@ export default function SettingsPage() {
   const [defaultAiModel, setDefaultAiModel] = useState("");
   const [availableModels, setAvailableModels] = useState<AvailableModel[]>([]);
   const [modelsProvider, setModelsProvider] = useState<string>("none");
+  const [modelsSource, setModelsSource] = useState<"account" | "server" | undefined>();
   const [modelsLoading, setModelsLoading] = useState(true);
 
   const [exportFormat, setExportFormat] = useState<UserSettings["preferences"]["defaultExportFormat"]>("markdown");
@@ -123,12 +124,15 @@ export default function SettingsPage() {
 
         setAvailableModels(modelsResult.models);
         setModelsProvider(modelsResult.provider);
+        setModelsSource(modelsResult.source);
 
         const savedModel = settingsResult.data.preferences?.defaultAiModel;
-        if (savedModel) {
+        if (savedModel && modelsResult.models.some((model) => model.id === savedModel)) {
           setDefaultAiModel(savedModel);
         } else if (modelsResult.models[0]) {
           setDefaultAiModel(modelsResult.models[0].id);
+        } else {
+          setDefaultAiModel("");
         }
 
         setExportFormat(settingsResult.data.preferences?.defaultExportFormat || "markdown");
@@ -642,8 +646,10 @@ export default function SettingsPage() {
                   {modelsLoading
                     ? "Loading available models…"
                     : modelsProvider === "none" || availableModels.length === 0
-                      ? "No AI provider key configured on the server"
-                      : "Used for generation unless specified"}
+                      ? "No compatible models found. Add or verify a key in Agents / API"
+                      : modelsSource === "account"
+                        ? `Available through your saved ${modelsProvider} key`
+                        : `Available through the workspace ${modelsProvider} key`}
                 </span>
                 <select
                   className={styles.selectInput}

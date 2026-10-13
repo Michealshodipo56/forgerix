@@ -11,13 +11,13 @@ export interface ModelsResult {
   models: AvailableModel[];
   validation?: "valid" | "invalid" | "unverified";
   message?: string;
+  source?: "account" | "server";
 }
 
 export const modelsApi = {
   /**
-   * List models available under the server's general AI key
-   * (GENERAL_API_KEY / OPENROUTER_API_KEY) — the key actually used for
-   * ad-hoc AI features like the domain-name brainstorm and prompt enhancer.
+   * List models available to the authenticated user. The API prefers the
+   * provider key saved in Agents / API and falls back to the server key.
    */
   async getGeneral(): Promise<ModelsResult> {
     return apiCall("/models/general");

@@ -4,10 +4,12 @@ import { z } from "zod";
 import { apiRateLimit } from "../middleware/rate-limit";
 import {
   inferProviderFromKey,
+  isSupportedProvider,
   PROVIDER_BASE_URLS,
   resolveServerProviderConfig,
   type SupportedProvider,
 } from "../services/ai/provider-config";
+import { settingsService } from "../services/settings";
 
 const providerSchema = z.enum([
   "evomap", "openrouter", "openai", "anthropic", "google",
@@ -23,6 +25,7 @@ interface DetectionResult {
   models: Model[];
   validation: Validation;
   message?: string;
+  source?: "account" | "server";
 }
 
 export async function listModels(key: string, provider: SupportedProvider): Promise<DetectionResult> {
@@ -126,7 +129,7 @@ export default async function modelsRoutes(server: FastifyInstance) {
     }
 
     const provider = parsed.data.provider || inferProviderFromKey(parsed.data.apiKey);
-    reply.header("Cache-Control", "no-store");
+    void reply.header("Cache-Control", "no-store");
     if (!provider) {
       return {
         success: true,
@@ -139,12 +142,38 @@ export default async function modelsRoutes(server: FastifyInstance) {
     return listModels(parsed.data.apiKey, provider);
   });
 
-  server.get("/models/general", async (_request, reply) => {
+  server.get("/models/general", async (request, reply) => {
+    const user = request.user as { sub?: string } | undefined;
+    if (user?.sub) {
+      try {
+        const providers = await settingsService.getUserAIProviders(user.sub);
+        const savedProvider =
+          providers.find((provider) => provider.isEnabled && provider.isDefault && provider.apiKey) ||
+          providers.find((provider) => provider.isEnabled && provider.apiKey);
+        if (
+          savedProvider?.apiKey &&
+          isSupportedProvider(savedProvider.providerId)
+        ) {
+          void reply.header("Cache-Control", "no-store");
+          return {
+            ...(await listModels(savedProvider.apiKey, savedProvider.providerId)),
+            source: "account",
+          } satisfies DetectionResult;
+        }
+      } catch (error) {
+        server.log.warn({ err: error }, "Could not load saved provider for model listing");
+      }
+    }
+
     const config = resolveServerProviderConfig();
-    reply.header("Cache-Control", "no-store");
+    void reply.header("Cache-Control", "no-store");
     if (!config) {
       return { success: true, provider: "unknown", models: [], validation: "unverified" } satisfies DetectionResult;
     }
-    return listModels(config.apiKey, config.provider);
+    return {
+      ...(await listModels(config.apiKey, config.provider)),
+      source: "server",
+    } satisfies DetectionResult;
   });
+  await Promise.resolve();
 }
