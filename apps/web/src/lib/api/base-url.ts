@@ -1,5 +1,5 @@
 const DEFAULT_API_ORIGIN = "http://localhost:3001";
-const DEFAULT_FALLBACK_ORIGIN = "https://forgerix-cvvp.onrender.com";
+const DEFAULT_FALLBACK_ORIGIN = "https://forgerix-api.145-241-223-113.nip.io";
 
 const FAILOVER_KEY = "pf_api_failover_active";
 
@@ -32,6 +32,11 @@ function toOrigin(raw: string): string {
     : trimmed;
 }
 
+/** REST base — always origin + /api/v1, even if the env var omitted the suffix. */
+function toApiBase(raw: string): string {
+  return `${toOrigin(raw)}/api/v1`;
+}
+
 function getPrimaryOriginRaw(): string {
   return (
     process.env.NEXT_PUBLIC_API_URL ??
@@ -46,20 +51,25 @@ function getFallbackOriginRaw(): string {
   );
 }
 
-function isFailoverActive(): boolean {
-  if (typeof window === "undefined") return false;
+function clearStoredFailover(): void {
+  if (typeof window === "undefined") return;
   try {
-    return localStorage.getItem(FAILOVER_KEY) === "true";
+    localStorage.removeItem(FAILOVER_KEY);
   } catch {
-    return false;
+    /* storage not available */
   }
+}
+
+function isGatewayFailure(status: number): boolean {
+  return status === 502 || status === 503 || status === 504;
 }
 
 // ─── Public helpers ────────────────────────────────────────────────────────────
 
 /**
  * Server origin without the /api/v1 suffix.
- * Returns the fallback origin when failover is active.
+ * Always the primary API — failover is handled per-request by the fetch
+ * interceptor so a stale localStorage flag cannot pin the app to a dead host.
  */
 export function getApiOrigin(): string {
   if (shouldUseDevApiProxy()) {
@@ -69,9 +79,7 @@ export function getApiOrigin(): string {
     return "http://localhost:3000";
   }
 
-  return isFailoverActive()
-    ? toOrigin(getFallbackOriginRaw())
-    : toOrigin(getPrimaryOriginRaw());
+  return toOrigin(getPrimaryOriginRaw());
 }
 
 /** REST base URL — always ends with /api/v1 */
@@ -79,38 +87,71 @@ export function getApiBaseUrl(): string {
   if (shouldUseDevApiProxy()) {
     return "/api/v1";
   }
-  return `${getApiOrigin()}/api/v1`;
+  return toApiBase(getPrimaryOriginRaw());
 }
 
 // ─── Global fetch interceptor (client-side only) ──────────────────────────────
 
 if (typeof window !== "undefined" && !shouldUseDevApiProxy()) {
-  const primaryBase = stripTrailingSlash(getPrimaryOriginRaw()); // e.g. https://api.app.com/api/v1
-  const fallbackBase = stripTrailingSlash(getFallbackOriginRaw());
+  const primaryBase = toApiBase(getPrimaryOriginRaw());
+  const fallbackBase = toApiBase(getFallbackOriginRaw());
 
-  // Only install if a distinct fallback is configured
-  if (fallbackBase && primaryBase !== fallbackBase) {
+  // Drop a leftover pin from older builds that routed every request through
+  // the fallback origin via localStorage (including suspended Render hosts).
+  clearStoredFailover();
+
+  if (fallbackBase && fallbackBase !== primaryBase) {
     const originalFetch = window.fetch.bind(window);
 
-    let failoverActive = isFailoverActive();
+    let failoverActive = false;
+    let fallbackDisabled = false;
+    let fallbackHealth: Promise<boolean> | null = null;
 
-    /** Re-write a URL that starts with primaryBase to use fallbackBase. */
+    const fallbackHealthUrl = `${toOrigin(fallbackBase)}/health`;
+    const primaryHealthUrl = `${toOrigin(primaryBase)}/health`;
+
+    const probe = async (url: string): Promise<boolean> => {
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 5000);
+        const res = await originalFetch(url, {
+          method: "GET",
+          signal: controller.signal,
+        });
+        clearTimeout(timer);
+        return res.ok;
+      } catch {
+        return false;
+      }
+    };
+
+    const ensureFallbackUsable = (): Promise<boolean> => {
+      if (fallbackDisabled) return Promise.resolve(false);
+      if (!fallbackHealth) {
+        fallbackHealth = probe(fallbackHealthUrl).then((ok) => {
+          if (!ok) fallbackDisabled = true;
+          return ok;
+        });
+      }
+      return fallbackHealth;
+    };
+
+    void ensureFallbackUsable();
+
     const rewrite = (url: string): string =>
       url.startsWith(primaryBase)
         ? fallbackBase + url.slice(primaryBase.length)
         : url;
 
-    /** Coerce any RequestInfo to a plain string URL. */
     const extractUrl = (input: RequestInfo | URL): string => {
       if (typeof input === "string") return input;
       if (input instanceof URL) return input.href;
       return input.url;
     };
 
-    /** Build a new RequestInfo with the rewritten URL. */
     const rewriteInput = (
       input: RequestInfo | URL,
-      newUrl: string
+      newUrl: string,
     ): RequestInfo | URL => {
       if (typeof input === "string") return newUrl;
       if (input instanceof URL) return new URL(newUrl);
@@ -119,87 +160,57 @@ if (typeof window !== "undefined" && !shouldUseDevApiProxy()) {
 
     window.fetch = async function (
       input: RequestInfo | URL,
-      init?: RequestInit
+      init?: RequestInit,
     ): Promise<Response> {
       const url = extractUrl(input);
 
-      // Only intercept calls that target the primary API
       if (!url.startsWith(primaryBase)) {
         return originalFetch(input, init);
       }
 
-      // ── Failover is already active → route directly to fallback ──────────
-      if (failoverActive) {
+      const tryFallback = async (): Promise<Response | null> => {
+        if (!(await ensureFallbackUsable())) return null;
+        failoverActive = true;
         return originalFetch(rewriteInput(input, rewrite(url)), init);
+      };
+
+      if (failoverActive) {
+        const fallbackResponse = await tryFallback();
+        if (fallbackResponse && !isGatewayFailure(fallbackResponse.status)) {
+          return fallbackResponse;
+        }
+        failoverActive = false;
       }
 
-      // ── Try primary; on failure switch to fallback ────────────────────────
       try {
         const response = await originalFetch(input, init);
 
-        if (response.status >= 502 && response.status <= 504) {
-          // eslint-disable-next-line no-console
-          console.warn(
-            `[PromptForge] Primary backend returned ${response.status}. ` +
-              "Switching to fallback server."
-          );
-          failoverActive = true;
-          try {
-            localStorage.setItem(FAILOVER_KEY, "true");
-          } catch { /* storage not available */ }
-
-          return originalFetch(rewriteInput(input, rewrite(url)), init);
+        if (isGatewayFailure(response.status)) {
+          const fallbackResponse = await tryFallback();
+          if (fallbackResponse && !isGatewayFailure(fallbackResponse.status)) {
+            return fallbackResponse;
+          }
         }
 
         return response;
       } catch (err) {
-        // eslint-disable-next-line no-console
-        console.warn(
-          "[PromptForge] Primary backend is unreachable. " +
-            "Switching to fallback server.",
-          err
-        );
-        failoverActive = true;
-        try {
-          localStorage.setItem(FAILOVER_KEY, "true");
-        } catch { /* storage not available */ }
-
-        return originalFetch(rewriteInput(input, rewrite(url)), init);
+        const fallbackResponse = await tryFallback();
+        if (fallbackResponse) {
+          return fallbackResponse;
+        }
+        throw err;
       }
     };
-
-    // ── Background health check — revert when primary recovers ────────────
-    const primaryHealthUrl = `${toOrigin(getPrimaryOriginRaw())}/health`;
 
     const checkPrimary = async () => {
       if (!failoverActive) return;
-
-      try {
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 5000);
-
-        const res = await originalFetch(primaryHealthUrl, {
-          method: "GET",
-          signal: controller.signal,
-        });
-
-        clearTimeout(timer);
-
-        if (res.ok) {
-          // eslint-disable-next-line no-console
-          console.info(
-            "[PromptForge] Primary backend is back online. Reverting to primary."
-          );
-          failoverActive = false;
-          try {
-            localStorage.removeItem(FAILOVER_KEY);
-          } catch { /* storage not available */ }
-        }
-      } catch {
-        // Primary still down — keep failover active
+      if (await probe(primaryHealthUrl)) {
+        failoverActive = false;
       }
     };
 
-    setInterval(() => { void checkPrimary(); }, 30_000);
+    setInterval(() => {
+      void checkPrimary();
+    }, 30_000);
   }
 }
