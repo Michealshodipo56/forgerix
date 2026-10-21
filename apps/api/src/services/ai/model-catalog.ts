@@ -70,13 +70,19 @@ export function parseProviderModels(
       .filter((model) => model.id.length > 0);
   }
 
-  const data =
-    (payload as { data?: Array<{ id?: string; name?: string }> }).data ?? [];
+  const record = payload as {
+    data?: Array<{ id?: string; name?: string }>;
+    models?: Array<{ id?: string; name?: string; displayName?: string }>;
+  };
+  const data = record.data ?? record.models ?? [];
   return data
-    .map((model) => ({
-      id: model.id || "",
-      name: model.name || model.id || "",
-    }))
+    .map((model) => {
+      const id = (model.id || "").replace(/^models\//, "");
+      return {
+        id,
+        name: model.name || model.displayName || id,
+      };
+    })
     .filter((model) => model.id.length > 0);
 }
 

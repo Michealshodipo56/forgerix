@@ -27,9 +27,17 @@ export const modelsApi = {
    * Detect the provider and list models available for a user-supplied key.
    */
   async detect(apiKey: string, provider?: string): Promise<ModelsResult> {
-    return apiCall("/models/detect", {
+    const response = await fetch("/api/models/detect", {
       method: "POST",
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ apiKey, provider: provider || undefined }),
     });
+    const payload = (await response.json().catch(() => ({}))) as ModelsResult & {
+      error?: string;
+    };
+    if (!response.ok) {
+      throw new Error(payload.error || payload.message || "Could not list models for this key.");
+    }
+    return payload;
   },
 };

@@ -10,7 +10,6 @@ import {
   type SupportedProvider,
 } from "../services/ai/provider-config";
 import {
-  fallbackModelList,
   parseProviderModels,
   sanitizeApiKey,
 } from "../services/ai/model-catalog";
@@ -87,8 +86,10 @@ export async function listModels(key: string, provider: SupportedProvider): Prom
 
     const payload = await response.json();
     result.validation = "valid";
-    const parsed = parseProviderModels(provider, payload);
-    result.models = parsed.length > 0 ? parsed : fallbackModelList();
+    result.models = parseProviderModels(provider, payload);
+    if (result.models.length === 0) {
+      result.message = "This key is valid, but the provider returned no models.";
+    }
     return result;
   } catch {
     result.message = "Could not reach the provider to verify this key. It has not been marked invalid.";
@@ -115,7 +116,8 @@ export default async function modelsRoutes(server: FastifyInstance) {
       return reply.code(400).send({ error: "Provide a supported provider and an API key between 1 and 512 characters." });
     }
 
-    const provider = parsed.data.provider || inferProviderFromKey(parsed.data.apiKey);
+    const apiKey = sanitizeApiKey(parsed.data.apiKey);
+    const provider = parsed.data.provider || inferProviderFromKey(apiKey);
     void reply.header("Cache-Control", "no-store");
     if (!provider) {
       return {
