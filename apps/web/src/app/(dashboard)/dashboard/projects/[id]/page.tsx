@@ -30,6 +30,7 @@ import { useParams, useRouter } from "next/navigation";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 
 import { DocumentViewer } from "@/components/documents/DocumentViewer";
+import { MatchedDomains } from "@/components/domains/MatchedDomains";
 import { RepositoryExportDialog } from "@/components/export/RepositoryExportDialog";
 import { ConfirmModal } from "@/components/feedback/ConfirmModal";
 import { Modal } from "@/components/feedback/Modal";
@@ -37,7 +38,10 @@ import { useToast } from "@/components/feedback/Toast";
 import { Spinner } from "@/components/foundation/Spinner";
 import GenerationLogs from "@/components/GenerationLogs";
 import GenerationProgress from "@/components/GenerationProgress";
+import { useGeneration } from "@/context/GenerationContext";
 import { readAgentGenerationOptions } from "@/lib/agentPipeline";
+import { withoutIdeaMashes } from "@/lib/brandDomains";
+import type { Domain } from "@/lib/domainDecoration";
 import { projectsAPI, type Project, type ProjectDocument } from "@/lib/projects";
 
 import styles from "./page.module.css";
@@ -142,10 +146,20 @@ function timeAgo(dateString: string) {
   return `Updated ${days}d ago`;
 }
 
+function readSavedDomains(value: unknown): Domain[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((item): item is Domain => {
+    if (!item || typeof item !== "object") return false;
+    const domain = item as Partial<Domain>;
+    return typeof domain.name === "string" && domain.name.includes(".");
+  });
+}
+
 export default function ProjectDetailPage() {
   const params = useParams();
   const router = useRouter();
   const { toast } = useToast();
+  const { sessions } = useGeneration();
 
   const [project, setProject] = useState<Project | null>(null);
   const [documents, setDocuments] = useState<ProjectDocument[]>([]);
@@ -623,6 +637,12 @@ export default function ProjectDetailPage() {
       </div>
     );
   }
+
+  const savedDomains = readSavedDomains(project.techPreferences?.suggestedDomains);
+  const workspaceDomains = withoutIdeaMashes(
+    savedDomains.length > 0 ? savedDomains : sessions[project.id]?.domains ?? [],
+    project.prompt || project.description || "",
+  );
 
   return (
     <div className={styles.page}>
@@ -1124,6 +1144,8 @@ export default function ProjectDetailPage() {
               </ul>
             </section>
           )}
+
+          <MatchedDomains domains={workspaceDomains} />
         </>
       )}
 
