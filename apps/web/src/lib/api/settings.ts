@@ -107,7 +107,6 @@ export interface SettingsExportData {
 import { getApiBaseUrl } from "./base-url";
 import { apiCall, getBearerToken } from "./client";
 
-const API_BASE = getApiBaseUrl();
 
 export const settingsApi = {
   // User Settings
@@ -159,7 +158,7 @@ export const settingsApi = {
   async exportUserSettings(): Promise<Blob> {
     const token = await getBearerToken();
     
-    const response = await fetch(`${API_BASE}/settings/export`, {
+    const response = await fetch(`${getApiBaseUrl()}/settings/export`, {
       headers: {
         ...(token && { Authorization: `Bearer ${token}` }),
       },
