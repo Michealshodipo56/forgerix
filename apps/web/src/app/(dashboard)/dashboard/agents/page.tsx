@@ -44,10 +44,12 @@ import {
   type ModelProvider,
 } from "@/lib/agentModels";
 import {
-  deleteAccountApiKeys,
+  deleteAccountApiKey,
+  KEY_SLOTS,
+  matchAccountProviderForSlot,
   migrateLegacyLocalKeyToAccount,
-  pickAccountProvider,
   upsertAccountApiKey,
+  type KeySlot,
 } from "@/lib/accountAiKey";
 import { modelsApi } from "@/lib/api/models";
 import {
@@ -65,7 +67,7 @@ import {
 import styles from "./page.module.css";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
-type KeyProvider = "general";
+type KeyProvider = KeySlot;
 type ConnectionStatus = "checking" | "verified" | "connected" | "save_failed" | "invalid" | "unverified" | "unreachable" | "unset";
 
 interface AgentConfig {
@@ -208,16 +210,54 @@ const INITIAL_AGENTS: AgentConfig[] = [
   },
 ];
 
+const ACCOUNT_KEY_BLURB =
+  "Saved to your account (encrypted), not this browser. Sign in on any device to use it.";
+
 const INITIAL_KEYS: ApiKey[] = [
   {
-    provider: "general",
+    provider: "evomap",
     name: "EvoMap Key",
     logoColor: "#f43f5e",
-    description: "Saved to your account (encrypted), not this browser. Sign in on any device to use it.",
+    description: ACCOUNT_KEY_BLURB,
     key: "",
     status: "unset",
-    providerHint: "evomap",
   },
+  {
+    provider: "anthropic",
+    name: "Claude Key",
+    logoColor: "#d97757",
+    description: ACCOUNT_KEY_BLURB,
+    key: "",
+    status: "unset",
+  },
+  {
+    provider: "google",
+    name: "Gemini Key",
+    logoColor: "#4285f4",
+    description: ACCOUNT_KEY_BLURB,
+    key: "",
+    status: "unset",
+  },
+  {
+    provider: "general",
+    name: "Any Key",
+    logoColor: "#8b5cf6",
+    description: "Paste any supported provider key (OpenRouter, OpenAI, Groq, DeepSeek, and others). Saved to your account.",
+    key: "",
+    status: "unset",
+  },
+];
+
+const ANY_PROVIDER_OPTIONS: { id: string; label: string }[] = [
+  { id: "", label: "Auto-detect provider" },
+  { id: "openrouter", label: "OpenRouter" },
+  { id: "openai", label: "OpenAI" },
+  { id: "anthropic", label: "Anthropic (Claude)" },
+  { id: "google", label: "Google Gemini" },
+  { id: "evomap", label: "EvoMap" },
+  { id: "groq", label: "Groq" },
+  { id: "deepseek", label: "DeepSeek" },
+  { id: "agentrouter", label: "AgentRouter" },
 ];
 
 const CATEGORIES = ["Planning", "Architecture", "Implementation", "Quality", "Infrastructure"];
@@ -283,6 +323,10 @@ function providerKeyUrl(provider?: string): string {
       return "https://aistudio.google.com/app/apikey";
     case "evomap":
       return "https://evomap.ai";
+    case "groq":
+      return "https://console.groq.com/keys";
+    case "deepseek":
+      return "https://platform.deepseek.com/api_keys";
     default:
       return "https://openrouter.ai/keys";
   }
@@ -336,6 +380,8 @@ export default function AgentsPage() {
   const [activeSlice, setActiveSlice] = useState<string | null>(null);
   const [dynamicModels, setDynamicModels] = useState<string[]>([]);
   const [savingKeys, setSavingKeys] = useState<Set<KeyProvider>>(new Set());
+  const apiKeysRef = useRef(apiKeys);
+  apiKeysRef.current = apiKeys;
 
   const fetchDynamicModels = useCallback(async (
     key: string,
@@ -356,8 +402,9 @@ export default function AgentsPage() {
   }, []);
 
   const saveKeyToAccount = useCallback(
-    async (provider: KeyProvider, apiKey: string, detectedProvider?: string) => {
-      const providerId = provider === "general" ? detectedProvider : provider;
+    async (slot: KeyProvider, apiKey: string, detectedProvider?: string) => {
+      const dedicated = slot !== "general";
+      const providerId = dedicated ? slot : detectedProvider;
       if (!providerId || providerId === "unknown") {
         toast({
           title: "Choose the provider that issued this key, then save again.",
@@ -366,14 +413,22 @@ export default function AgentsPage() {
         return false;
       }
 
+      const source: KeySlot =
+        slot === "general" && KEY_SLOTS.includes(providerId as KeySlot) && providerId !== "general"
+          ? (providerId as KeySlot)
+          : slot;
+
       try {
         await upsertAccountApiKey({
           apiKey,
           providerId,
+          source,
           providerName:
-            apiKeys.find((item) => item.provider === provider)?.name || providerId,
+            apiKeys.find((item) => item.provider === source)?.name ||
+            apiKeys.find((item) => item.provider === slot)?.name ||
+            providerId,
         });
-        return true;
+        return source;
       } catch (syncErr) {
         console.warn("Account key save error:", syncErr);
         toast({
@@ -386,8 +441,6 @@ export default function AgentsPage() {
     [apiKeys, toast],
   );
 
-  const generalProviderHint = apiKeys.find((item) => item.provider === "general")?.providerHint;
-
   useEffect(() => {
     const hydrate = async () => {
       setAgents(loadPersistedAgents());
@@ -395,34 +448,34 @@ export default function AgentsPage() {
       let keys = INITIAL_KEYS;
       try {
         const providers = await migrateLegacyLocalKeyToAccount();
-        const match = pickAccountProvider(providers);
         keys = INITIAL_KEYS.map((entry) => {
-          if (entry.provider !== "general" || !match?.apiKey) return entry;
+          const match = matchAccountProviderForSlot(providers, entry.provider);
+          if (!match?.apiKey) return entry;
           return {
             ...entry,
             key: match.apiKey,
             status: "checking" as ConnectionStatus,
-            providerHint: match.providerId,
+            providerHint: entry.provider === "general" ? match.providerId : undefined,
             detectedProvider: match.providerId,
           };
         });
       } catch {
         toast({
-          title: "Could not load the API key saved on your account.",
+          title: "Could not load the API keys saved on your account.",
           variant: "error",
         });
       }
       setApiKeys(keys);
 
-      // Only models from the user's saved API key — never free-tier / server templates
-      const generalKey = keys.find((k) => k.provider === "general" && k.key.length > 0);
-      const providerKey = keys.find(
-        (k) => k.provider !== "general" && k.key.length > 0,
-      );
-      const keyToDetect = generalKey || providerKey;
+      const keyToDetect =
+        keys.find((item) => item.provider === "general" && item.key.length > 0) ||
+        keys.find((item) => item.key.length > 0);
 
       if (keyToDetect) {
-        const result = await fetchDynamicModels(keyToDetect.key, keyToDetect.providerHint || (keyToDetect.provider === "general" ? undefined : keyToDetect.provider));
+        const result = await fetchDynamicModels(
+          keyToDetect.key,
+          keyToDetect.providerHint || (keyToDetect.provider === "general" ? undefined : keyToDetect.provider),
+        );
         setApiKeys((prev) => prev.map((item) => item.provider === keyToDetect.provider
           ? {
               ...item,
@@ -444,25 +497,37 @@ export default function AgentsPage() {
     void hydrate();
   }, [fetchDynamicModels, toast]);
 
-  // Give immediate, honest feedback after a General Key is pasted. Detection is
-  // debounced so typing never flashes an "Invalid" state between keystrokes.
   useEffect(() => {
     if (!hydrated) return;
-    const draft = editingKey.general?.trim();
-    if (!draft) return;
-    setApiKeys((prev) => prev.map((item) => item.provider === "general"
-      ? { ...item, status: "checking" }
-      : item));
+    const drafts = KEY_SLOTS
+      .map((slot) => ({ slot, draft: editingKey[slot]?.trim() }))
+      .filter((item): item is { slot: KeyProvider; draft: string } => Boolean(item.draft));
+    if (drafts.length === 0) return;
+
+    setApiKeys((prev) => prev.map((item) =>
+      drafts.some((draft) => draft.slot === item.provider)
+        ? { ...item, status: "checking" }
+        : item,
+    ));
+
     const timeout = window.setTimeout(() => {
       void (async () => {
-        const result = await fetchDynamicModels(draft, generalProviderHint);
-        setApiKeys((prev) => prev.map((item) => item.provider === "general"
-          ? { ...item, status: result.validation === "valid" ? "verified" : result.validation, detectedProvider: result.provider }
-          : item));
+        for (const { slot, draft } of drafts) {
+          const hint = apiKeysRef.current.find((item) => item.provider === slot)?.providerHint
+            || (slot === "general" ? undefined : slot);
+          const result = await fetchDynamicModels(draft, hint);
+          setApiKeys((prev) => prev.map((item) => item.provider === slot
+            ? {
+                ...item,
+                status: result.validation === "valid" ? "verified" : result.validation,
+                detectedProvider: result.provider || item.detectedProvider,
+              }
+            : item));
+        }
       })();
     }, 650);
     return () => window.clearTimeout(timeout);
-  }, [editingKey.general, hydrated, fetchDynamicModels, generalProviderHint]);
+  }, [editingKey, hydrated, fetchDynamicModels]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -571,7 +636,7 @@ export default function AgentsPage() {
     const existingEntry = apiKeys.find((k) => k.provider === provider);
 
     try {
-      await deleteAccountApiKeys();
+      await deleteAccountApiKey(provider);
     } catch {
       toast({
         title: "Could not remove the key from your account. Check your connection and try again.",
@@ -601,8 +666,11 @@ export default function AgentsPage() {
       ),
     );
 
-    setDynamicModels([]);
-    persistAvailableModels([]);
+    const stillHasKey = apiKeys.some((item) => item.provider !== provider && item.key.length > 0);
+    if (!stillHasKey) {
+      setDynamicModels([]);
+      persistAvailableModels([]);
+    }
 
     toast({ title: `${existingEntry?.name || "API"} key removed from your account`, variant: "success" });
   };
@@ -663,31 +731,46 @@ export default function AgentsPage() {
       return;
     }
 
-    const synced = await saveKeyToAccount(provider, newKey, providerId);
+    const savedSlot = await saveKeyToAccount(provider, newKey, providerId);
 
-    if (synced) {
-      setApiKeys((prev) => prev.map((item) => item.provider === provider
-        ? {
+    if (savedSlot) {
+      setApiKeys((prev) => prev.map((item) => {
+        if (item.provider === savedSlot) {
+          return {
             ...item,
             key: newKey,
             status: result.validation === "valid" ? "connected" : result.validation,
             lastTested: new Date().toLocaleTimeString(),
             detectedProvider: providerId,
-            providerHint: providerId,
-          }
-        : item));
+            providerHint: item.provider === "general" ? providerId : item.providerHint,
+          };
+        }
+        if (provider === "general" && savedSlot !== "general" && item.provider === "general") {
+          return {
+            ...item,
+            key: "",
+            status: "unset" as ConnectionStatus,
+            detectedProvider: undefined,
+            providerHint: undefined,
+          };
+        }
+        return item;
+      }));
       setEditingKey((prev) => ({ ...prev, [provider]: newKey }));
-      setSavedKeys((prev) => new Set([...prev, provider]));
+      setSavedKeys((prev) => new Set([...prev, savedSlot]));
+      const slotName = INITIAL_KEYS.find((item) => item.provider === savedSlot)?.name || "API";
       toast({
-        title: result.validation === "valid"
-          ? "API key verified and saved to your account"
-          : "API key saved to your account",
+        title: savedSlot !== provider
+          ? `This key was saved under ${slotName}`
+          : result.validation === "valid"
+            ? "API key verified and saved to your account"
+            : "API key saved to your account",
         variant: "success",
       });
       setTimeout(() => {
         setSavedKeys((prev) => {
           const s = new Set(prev);
-          s.delete(provider);
+          s.delete(savedSlot);
           return s;
         });
       }, 2000);
@@ -1251,7 +1334,11 @@ export default function AgentsPage() {
                             ? { ...item, providerHint: event.target.value || undefined, status: item.key ? "unverified" : "unset" }
                             : item))}
                         >
-                          <option value="evomap">EvoMap (DeepSeek V4 Flash)</option>
+                          {ANY_PROVIDER_OPTIONS.map((option) => (
+                            <option key={option.id || "auto"} value={option.id}>
+                              {option.label}
+                            </option>
+                          ))}
                         </select>
                       )}
 
@@ -1263,8 +1350,12 @@ export default function AgentsPage() {
                             className={styles.keyInput}
                             placeholder={
                               keyEntry.provider === "general"
-                                ? "Paste a key from the selected provider"
-                                : `sk-... (${keyEntry.name} API key)`
+                                ? "Paste any supported API key"
+                                : keyEntry.provider === "anthropic"
+                                  ? "sk-ant-..."
+                                  : keyEntry.provider === "google"
+                                    ? "AIza..."
+                                    : "Paste your EvoMap API key"
                             }
                             value={draft}
                             onChange={(e) =>
@@ -1321,7 +1412,11 @@ export default function AgentsPage() {
                           </button>
                         )}
                         <a
-                          href={providerKeyUrl(keyEntry.providerHint || keyEntry.detectedProvider)}
+                          href={providerKeyUrl(
+                            keyEntry.provider === "general"
+                              ? keyEntry.providerHint || keyEntry.detectedProvider
+                              : keyEntry.provider,
+                          )}
                           className={styles.keySecAction}
                           target="_blank"
                           rel="noopener noreferrer"
@@ -1332,12 +1427,12 @@ export default function AgentsPage() {
                       </div>
 
                       {/* Models detected feedback — only for general key */}
-                      {keyEntry.provider === "general" && dynamicModels.length > 0 && (
+                      {keyEntry.status === "connected" && dynamicModels.length > 0 && (
                         <p style={{ margin: "8px 0 0", fontSize: 12, color: "#10b981" }}>
                           ✓ {dynamicModels.length} models detected — available in all agent dropdowns
                         </p>
                       )}
-                      {keyEntry.provider === "general" && keyEntry.status === "connected" && dynamicModels.length === 0 && (
+                      {keyEntry.status === "connected" && dynamicModels.length === 0 && (
                         <p style={{ margin: "8px 0 0", fontSize: 12, color: "#f59e0b" }}>
                           ⚠ Key verified, but this provider returned no compatible text models.
                         </p>
