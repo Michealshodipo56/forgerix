@@ -4,6 +4,7 @@ import { settingsService } from "../settings";
 
 import { getAIProvider } from "./factory";
 import { resolveServerProviderConfig } from "./provider-config";
+import { resolveSoleModel } from "./sole-model";
 import type { AIProvider } from "./types";
 
 /**
@@ -45,14 +46,6 @@ export async function resolveAiProvider(
  * Returns undefined if unset; callers should fall back to the AI provider's
  * own default model in that case.
  */
-export async function resolveDefaultModel(userId: string): Promise<string | undefined> {
-  try {
-    const settings = await settingsService.getUserSettings(userId);
-    const model = settings.preferences?.defaultAiModel;
-    return model && model.trim() ? model : undefined;
-  } catch {
-    // Same non-fatal treatment as resolveAiProvider — a missing model
-    // preference should never block the request.
-    return undefined;
-  }
+export async function resolveDefaultModel(_userId: string): Promise<string | undefined> {
+  return resolveSoleModel();
 }
