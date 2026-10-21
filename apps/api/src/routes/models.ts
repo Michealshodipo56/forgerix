@@ -9,6 +9,7 @@ import {
   resolveServerProviderConfig,
   type SupportedProvider,
 } from "../services/ai/provider-config";
+import { soleModelList } from "../services/ai/sole-model";
 import { settingsService } from "../services/settings";
 
 const providerSchema = z.enum([
@@ -80,28 +81,9 @@ export async function listModels(key: string, provider: SupportedProvider): Prom
       return result;
     }
 
-    const payload = await response.json() as {
-      data?: Array<{ id?: string; name?: string; display_name?: string }>;
-      models?: Array<{
-        name?: string;
-        displayName?: string;
-        supportedGenerationMethods?: string[];
-      }>;
-    };
-    const listed = provider === "google"
-      ? (payload.models || [])
-          .filter((model) => model.supportedGenerationMethods?.includes("generateContent"))
-          .map((model) => ({
-            id: (model.name || "").replace(/^models\//, ""),
-            name: model.displayName || (model.name || "").replace(/^models\//, ""),
-          }))
-      : (payload.data || []).map((model) => ({
-          id: model.id || "",
-          name: model.name || model.display_name || model.id || "",
-        }));
-    result.models = listed.filter((model) => model.id && !/^(whisper|tts-|text-embedding|dall-e)/i.test(model.id));
+    await response.json();
     result.validation = "valid";
-    if (result.models.length === 0) result.message = "The key was accepted, but no compatible text models were returned.";
+    result.models = soleModelList();
     return result;
   } catch {
     result.message = "Could not reach the provider to verify this key. It has not been marked invalid.";
