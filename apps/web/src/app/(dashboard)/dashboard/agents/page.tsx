@@ -40,10 +40,16 @@ import { useProjects } from "@/context/ProjectsContext";
 import { useUsage } from "@/context/UsageContext";
 import {
   providerForModel,
+  SOLE_MODEL_ID,
   type ModelProvider,
 } from "@/lib/agentModels";
+import {
+  deleteAccountApiKeys,
+  migrateLegacyLocalKeyToAccount,
+  pickAccountProvider,
+  upsertAccountApiKey,
+} from "@/lib/accountAiKey";
 import { modelsApi } from "@/lib/api/models";
-import { settingsApi } from "@/lib/api/settings";
 import {
   activityPercent,
   buildActivitySlices,
@@ -59,8 +65,8 @@ import {
 import styles from "./page.module.css";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
-type KeyProvider = Exclude<ModelProvider, "evomap"> | "general";
-type ConnectionStatus = "checking" | "verified" | "connected" | "save_failed" | "invalid" | "unverified" | "unset";
+type KeyProvider = "general";
+type ConnectionStatus = "checking" | "verified" | "connected" | "save_failed" | "invalid" | "unverified" | "unreachable" | "unset";
 
 interface AgentConfig {
   id: string;
@@ -86,7 +92,6 @@ interface ApiKey {
 }
 
 const AGENTS_STORAGE_KEY = "promptforge_agent_configs";
-const KEYS_STORAGE_KEY = "promptforge_api_keys";
 const AVAILABLE_MODELS_STORAGE_KEY = "promptforge_available_models";
 
 // ── Static Data ───────────────────────────────────────────────────────────────
@@ -206,35 +211,12 @@ const INITIAL_AGENTS: AgentConfig[] = [
 const INITIAL_KEYS: ApiKey[] = [
   {
     provider: "general",
-    name: "General Key",
+    name: "EvoMap Key",
     logoColor: "#f43f5e",
-    description: "Use a supported provider's API key. Choose its provider below if the key format cannot be detected safely.",
+    description: "Saved to your account (encrypted), not this browser. Sign in on any device to use it.",
     key: "",
     status: "unset",
-  },
-  {
-    provider: "openai",
-    name: "OpenAI",
-    logoColor: "#10a37f",
-    description: "Unlocks GPT models in agent selects when connected.",
-    key: "",
-    status: "unset",
-  },
-  {
-    provider: "anthropic",
-    name: "Anthropic",
-    logoColor: "#d97706",
-    description: "Unlocks Claude models in agent selects when connected.",
-    key: "",
-    status: "unset",
-  },
-  {
-    provider: "google",
-    name: "Google AI",
-    logoColor: "#4285f4",
-    description: "Unlocks Gemini models in agent selects when connected.",
-    key: "",
-    status: "unset",
+    providerHint: "evomap",
   },
 ];
 
@@ -274,37 +256,6 @@ function persistAgents(agents: AgentConfig[]) {
   }
 }
 
-function loadPersistedKeys(): ApiKey[] {
-  try {
-    const raw = localStorage.getItem(KEYS_STORAGE_KEY);
-    if (!raw) return INITIAL_KEYS;
-    const saved = JSON.parse(raw) as Partial<ApiKey>[];
-    return INITIAL_KEYS.map((key) => {
-      const match = saved.find((s) => s.provider === key.provider);
-      if (!match) return key;
-      const value = match.key ?? "";
-      return {
-        ...key,
-        key: value,
-        status: value.length > 0 ? match.status || "connected" : "unset",
-        lastTested: match.lastTested,
-        providerHint: match.providerHint,
-        detectedProvider: match.detectedProvider,
-      };
-    });
-  } catch {
-    return INITIAL_KEYS;
-  }
-}
-
-function persistKeys(keys: ApiKey[]) {
-  try {
-    localStorage.setItem(KEYS_STORAGE_KEY, JSON.stringify(keys));
-  } catch {
-    /* ignore */
-  }
-}
-
 function persistAvailableModels(models: string[]) {
   try {
     localStorage.setItem(AVAILABLE_MODELS_STORAGE_KEY, JSON.stringify(models));
@@ -330,6 +281,7 @@ function StatusPill({ status }: { status: ConnectionStatus }) {
     save_failed: { label: "Not saved", className: styles.statusInvalid, Icon: XCircle },
     invalid: { label: "Invalid key", className: styles.statusInvalid, Icon: XCircle },
     unverified: { label: "Not verified", className: styles.statusUnset, Icon: AlertCircle },
+    unreachable: { label: "API unreachable", className: styles.statusInvalid, Icon: AlertCircle },
     unset: { label: "Not configured", className: styles.statusUnset, Icon: AlertCircle },
   };
   const { label, className, Icon } = map[status];
@@ -373,7 +325,7 @@ export default function AgentsPage() {
   const fetchDynamicModels = useCallback(async (
     key: string,
     provider?: string,
-  ): Promise<{ validation: "valid" | "invalid" | "unverified"; provider?: string; message?: string }> => {
+  ): Promise<{ validation: "valid" | "invalid" | "unverified" | "unreachable"; provider?: string; message?: string }> => {
     try {
       const data = await modelsApi.detect(key, provider);
       if (data.validation === "valid") {
@@ -384,114 +336,66 @@ export default function AgentsPage() {
       return { validation: data.validation || "unverified", provider: data.provider, message: data.message };
     } catch (err) {
       const msg = err instanceof Error && err.message ? err.message : "Could not verify this key right now. Check your connection or API server.";
-      return { validation: "unverified", message: msg };
+      return { validation: "unreachable", message: msg };
     }
   }, []);
 
-  /**
-   * Push a saved Agents-page key into the backend user_ai_providers table,
-   * which is what resolveAiProvider() (naming/prompts routes) actually
-   * reads — the Agents page previously only wrote to localStorage, so a
-   * key saved here never powered those AI features. Non-fatal: the local
-   * key still works for model detection here even if this sync fails.
-   */
-  const syncKeyToBackend = useCallback(
+  const saveKeyToAccount = useCallback(
     async (provider: KeyProvider, apiKey: string, detectedProvider?: string) => {
       const providerId = provider === "general" ? detectedProvider : provider;
       if (!providerId || providerId === "unknown") {
-        if (apiKey.length > 0) {
-          toast({
-            title: "Could not detect provider for this key — not saved for use elsewhere",
-            variant: "error",
-          });
-        }
+        toast({
+          title: "Choose the provider that issued this key, then save again.",
+          variant: "error",
+        });
         return false;
       }
 
       try {
-        const { data: existing } = await settingsApi.getAIProviders();
-        const match = existing.filter((p) => p.providerId === providerId);
-
-        if (apiKey.length === 0) {
-          for (const m of match) {
-            await settingsApi.deleteAIProvider(m.id);
-          }
-          return;
-        }
-
-        const providerName =
-          apiKeys.find((k) => k.provider === provider)?.name || providerId;
-
-        if (match.length > 0) {
-          for (const m of match) {
-            await settingsApi.updateAIProvider(m.id, {
-              apiKey,
-              isEnabled: true,
-              isDefault: true,
-              configuration: {
-                ...m.configuration,
-                source: provider,
-                detectedProvider: providerId,
-              },
-            });
-          }
-        } else {
-          await settingsApi.createAIProvider({
-            providerId,
-            providerName,
-            apiKey,
-            isEnabled: true,
-            isDefault: true,
-            configuration: { source: provider, detectedProvider: providerId },
-          });
-        }
+        await upsertAccountApiKey({
+          apiKey,
+          providerId,
+          providerName:
+            apiKeys.find((item) => item.provider === provider)?.name || providerId,
+        });
         return true;
       } catch (syncErr) {
-        console.warn("Backend provider sync error:", syncErr);
+        console.warn("Account key save error:", syncErr);
         toast({
-          title: "Failed to sync key to your account. Check connection to server.",
+          title: "Could not save this key to your account. Check your connection and try again.",
           variant: "error",
         });
         return false;
       }
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [apiKeys],
+    [apiKeys, toast],
   );
 
   const generalProviderHint = apiKeys.find((item) => item.provider === "general")?.providerHint;
 
   useEffect(() => {
     const hydrate = async () => {
-      let keys = loadPersistedKeys();
       setAgents(loadPersistedAgents());
 
-      // The encrypted backend record is the account-wide source of truth. Local
-      // storage is retained only as a fast same-browser fallback while offline.
+      let keys = INITIAL_KEYS;
       try {
-        const { data: providers } = await settingsApi.getAIProviders();
-        const enabled = providers.filter((item) => item.isEnabled && item.apiKey);
+        const providers = await migrateLegacyLocalKeyToAccount();
+        const match = pickAccountProvider(providers);
         keys = INITIAL_KEYS.map((entry) => {
-            const match = enabled.find((item) =>
-              entry.provider === "general"
-                ? item.configuration?.source === "general" ||
-                  (!enabled.some((candidate) => candidate.configuration?.source === "general") && item.isDefault)
-                : item.providerId === entry.provider && item.configuration?.source !== "general",
-            );
-            if (!match?.apiKey) return entry;
-            return {
-              ...entry,
-              key: match.apiKey,
-              status: "checking" as ConnectionStatus,
-              providerHint: entry.provider === "general" ? match.providerId : undefined,
-              detectedProvider: match.providerId,
-            };
-          });
-        // This also clears a stale browser copy when the user removed the key
-        // from their account on another device.
-        persistKeys(keys);
+          if (entry.provider !== "general" || !match?.apiKey) return entry;
+          return {
+            ...entry,
+            key: match.apiKey,
+            status: "checking" as ConnectionStatus,
+            providerHint: match.providerId,
+            detectedProvider: match.providerId,
+          };
+        });
       } catch {
-        // Offline startup can still use the last locally cached account state.
+        toast({
+          title: "Could not load the API key saved on your account.",
+          variant: "error",
+        });
       }
       setApiKeys(keys);
 
@@ -505,9 +409,13 @@ export default function AgentsPage() {
       if (keyToDetect) {
         const result = await fetchDynamicModels(keyToDetect.key, keyToDetect.providerHint || (keyToDetect.provider === "general" ? undefined : keyToDetect.provider));
         setApiKeys((prev) => prev.map((item) => item.provider === keyToDetect.provider
-          ? { ...item, status: result.validation === "valid" ? "connected" : result.validation, detectedProvider: result.provider }
+          ? {
+              ...item,
+              status: result.validation === "valid" ? "connected" : result.validation,
+              detectedProvider: result.provider || item.detectedProvider,
+            }
           : item));
-        if (result.validation !== "valid") {
+        if (result.validation !== "valid" && result.validation !== "unreachable") {
           setDynamicModels([]);
           persistAvailableModels([]);
         }
@@ -519,7 +427,7 @@ export default function AgentsPage() {
       setHydrated(true);
     };
     void hydrate();
-  }, [fetchDynamicModels]);
+  }, [fetchDynamicModels, toast]);
 
   // Give immediate, honest feedback after a General Key is pasted. Detection is
   // debounced so typing never flashes an "Invalid" state between keystrokes.
@@ -547,11 +455,6 @@ export default function AgentsPage() {
   }, [agents, hydrated]);
 
   useEffect(() => {
-    if (!hydrated) return;
-    persistKeys(apiKeys);
-  }, [apiKeys, hydrated]);
-
-  useEffect(() => {
     const onDocClick = (e: MouseEvent) => {
       if (!periodRef.current?.contains(e.target as Node)) setPeriodOpen(false);
     };
@@ -559,7 +462,7 @@ export default function AgentsPage() {
     return () => document.removeEventListener("mousedown", onDocClick);
   }, []);
 
-  const availableModels = useMemo(() => dynamicModels, [dynamicModels]);
+  const availableModels = useMemo(() => [SOLE_MODEL_ID], []);
 
   // Clamp agent models to detected key models only
   useEffect(() => {
@@ -651,7 +554,16 @@ export default function AgentsPage() {
 
   const handleKeyRemove = async (provider: KeyProvider) => {
     const existingEntry = apiKeys.find((k) => k.provider === provider);
-    const providerId = provider === "general" ? existingEntry?.detectedProvider : provider;
+
+    try {
+      await deleteAccountApiKeys();
+    } catch {
+      toast({
+        title: "Could not remove the key from your account. Check your connection and try again.",
+        variant: "error",
+      });
+      return;
+    }
 
     setEditingKey((prev) => {
       const copy = { ...prev };
@@ -659,52 +571,25 @@ export default function AgentsPage() {
       return copy;
     });
 
-    const updatedKeys = apiKeys.map((k) =>
-      k.provider === provider
-        ? {
-            ...k,
-            key: "",
-            status: "unset" as ConnectionStatus,
-            lastTested: undefined,
-            detectedProvider: undefined,
-            providerHint: undefined,
-          }
-        : k,
+    setApiKeys((prev) =>
+      prev.map((k) =>
+        k.provider === provider
+          ? {
+              ...k,
+              key: "",
+              status: "unset" as ConnectionStatus,
+              lastTested: undefined,
+              detectedProvider: undefined,
+              providerHint: undefined,
+            }
+          : k,
+      ),
     );
-    setApiKeys(updatedKeys);
-    persistKeys(updatedKeys);
 
-    const remainingKey = updatedKeys.find((k) => k.key.length > 0);
-    if (remainingKey) {
-      const result = await fetchDynamicModels(
-        remainingKey.key,
-        remainingKey.providerHint || (remainingKey.provider === "general" ? undefined : remainingKey.provider)
-      );
-      setApiKeys((prev) =>
-        prev.map((item) =>
-          item.provider === remainingKey.provider
-            ? { ...item, status: result.validation === "valid" ? "connected" : result.validation, detectedProvider: result.provider }
-            : item
-        )
-      );
-    } else {
-      setDynamicModels([]);
-      persistAvailableModels([]);
-    }
+    setDynamicModels([]);
+    persistAvailableModels([]);
 
-    if (providerId && providerId !== "unknown") {
-      try {
-        const { data: existing } = await settingsApi.getAIProviders();
-        const matches = existing.filter((p) => p.providerId === providerId);
-        for (const match of matches) {
-          await settingsApi.deleteAIProvider(match.id);
-        }
-      } catch {
-        /* ignore non-fatal backend sync errors */
-      }
-    }
-
-    toast({ title: `${existingEntry?.name || "API"} key removed`, variant: "success" });
+    toast({ title: `${existingEntry?.name || "API"} key removed from your account`, variant: "success" });
   };
 
   const handleKeySave = async (provider: KeyProvider) => {
@@ -743,27 +628,47 @@ export default function AgentsPage() {
     );
 
     const selected = apiKeys.find((item) => item.provider === provider);
-    const result = await fetchDynamicModels(newKey, selected?.providerHint || (provider === "general" ? undefined : provider));
+    const hint = selected?.providerHint || (provider === "general" ? undefined : provider);
+    const result = await fetchDynamicModels(newKey, hint);
+    const providerId =
+      (result.provider && result.provider !== "unknown" ? result.provider : hint) ||
+      selected?.detectedProvider;
     setApiKeys((prev) => prev.map((item) => item.provider === provider
-      ? { ...item, status: result.validation === "valid" ? "checking" : result.validation, detectedProvider: result.provider }
+      ? { ...item, status: result.validation === "valid" ? "checking" : result.validation, detectedProvider: providerId }
       : item));
-    if (result.validation !== "valid") {
+    if (result.validation === "invalid") {
       setDynamicModels([]);
       persistAvailableModels([]);
-      toast({ title: result.message || "Could not verify this key", variant: result.validation === "invalid" ? "error" : "default" });
+      toast({ title: result.message || "This key was rejected by the provider", variant: "error" });
+      setSavingKeys((prev) => {
+        const next = new Set(prev);
+        next.delete(provider);
+        return next;
+      });
+      return;
     }
-    let synced = false;
-    if (result.validation === "valid" && result.provider && result.provider !== "unknown") {
-      synced = await syncKeyToBackend(provider, newKey, result.provider);
-    }
+
+    const synced = await saveKeyToAccount(provider, newKey, providerId);
 
     if (synced) {
       setApiKeys((prev) => prev.map((item) => item.provider === provider
-        ? { ...item, key: newKey, status: "connected", lastTested: new Date().toLocaleTimeString() }
+        ? {
+            ...item,
+            key: newKey,
+            status: result.validation === "valid" ? "connected" : result.validation,
+            lastTested: new Date().toLocaleTimeString(),
+            detectedProvider: providerId,
+            providerHint: providerId,
+          }
         : item));
       setEditingKey((prev) => ({ ...prev, [provider]: newKey }));
       setSavedKeys((prev) => new Set([...prev, provider]));
-      toast({ title: "API key verified and saved to your account", variant: "success" });
+      toast({
+        title: result.validation === "valid"
+          ? "API key verified and saved to your account"
+          : "API key saved to your account",
+        variant: "success",
+      });
       setTimeout(() => {
         setSavedKeys((prev) => {
           const s = new Set(prev);
@@ -771,9 +676,13 @@ export default function AgentsPage() {
           return s;
         });
       }, 2000);
-    } else if (result.validation === "valid") {
+    } else {
       setApiKeys((prev) => prev.map((item) => item.provider === provider
-        ? { ...item, status: "save_failed" }
+        ? {
+            ...item,
+            key: existingKey,
+            status: existingKey ? "save_failed" : "unset",
+          }
         : item));
     }
     setSavingKeys((prev) => {
@@ -1262,9 +1171,9 @@ export default function AgentsPage() {
         <div className={styles.byokNotice}>
           <AlertCircle size={14} className={styles.byokIcon} />
           <p className={styles.byokText}>
-            Add an API key below to detect available models. Agent dropdowns only show
-            models returned for that key — no built-in templates. Saved keys are encrypted
-            on your account, restored on your other devices, and never logged.
+            Add an API key below to detect available models. Saving stores it on your
+            account (encrypted), not in this browser, so you can use it on any device
+            after signing in. Agent dropdowns only show models returned for that key.
           </p>
         </div>
 
@@ -1327,15 +1236,7 @@ export default function AgentsPage() {
                             ? { ...item, providerHint: event.target.value || undefined, status: item.key ? "unverified" : "unset" }
                             : item))}
                         >
-                          <option value="">Auto-detect provider</option>
-                          <option value="openrouter">OpenRouter</option>
-                          <option value="openai">OpenAI</option>
-                          <option value="anthropic">Anthropic</option>
-                          <option value="google">Google Gemini</option>
-                          <option value="groq">Groq</option>
-                          <option value="deepseek">DeepSeek</option>
-                          <option value="agentrouter">AgentRouter (.org)</option>
-                          <option value="evomap">EvoMap</option>
+                          <option value="evomap">EvoMap (DeepSeek V4 Flash)</option>
                         </select>
                       )}
 
