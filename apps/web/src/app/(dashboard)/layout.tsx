@@ -2,7 +2,9 @@
 
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+
+import { migrateLegacyLocalKeyToAccount } from "@/lib/accountAiKey";
 
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { Navbar } from "@/components/layout/Navbar";
@@ -23,6 +25,10 @@ export default function DashboardLayout({
 }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const router = useRouter();
+
+  useEffect(() => {
+    void migrateLegacyLocalKeyToAccount();
+  }, []);
 
   return (
     <ProtectedRoute>
