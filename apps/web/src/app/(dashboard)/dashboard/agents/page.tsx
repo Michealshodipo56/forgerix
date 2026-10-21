@@ -253,6 +253,11 @@ const ANY_PROVIDER_OPTIONS: { id: string; label: string }[] = [
   { id: "agentrouter", label: "AgentRouter" },
 ];
 
+function providerLabel(providerId?: string): string {
+  if (!providerId) return "Auto-detect provider";
+  return ANY_PROVIDER_OPTIONS.find((option) => option.id === providerId)?.label || providerId;
+}
+
 const CATEGORIES = ["Planning", "Architecture", "Implementation", "Quality", "Infrastructure"];
 const PERIODS: ChartPeriod[] = ["week", "month", "year"];
 
