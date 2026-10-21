@@ -73,9 +73,6 @@ export interface ProjectDocument {
 import { getApiBaseUrl } from "./api/base-url";
 import { getBearerToken } from "./api/client";
 
-// API base URL
-const API_BASE_URL = getApiBaseUrl();
-
 // Simple in-memory cache with TTL
 interface CacheEntry<T> {
   data: T;
@@ -145,7 +142,7 @@ class ProjectsAPI {
 
     let response: Response;
     try {
-      response = await fetch(`${API_BASE_URL}${endpoint}`, {
+      response = await fetch(`${getApiBaseUrl()}${endpoint}`, {
         ...options,
         credentials: "include",
         headers: {
@@ -159,7 +156,7 @@ class ProjectsAPI {
     } catch {
       throw new Error(
         process.env.NODE_ENV === "production"
-          ? "Could not reach the API. Check that NEXT_PUBLIC_API_URL points to your Render backend (e.g. https://forgerix.onrender.com/api/v1)."
+          ? "Could not reach the API. Check that NEXT_PUBLIC_API_URL points to the live backend (e.g. https://forgerix-api.145-241-223-113.nip.io/api/v1)."
           : "Could not reach the API server. Start the backend with `npm run dev:api` (port 3001) and ensure the web app is running.",
       );
     }
@@ -181,7 +178,7 @@ class ProjectsAPI {
       if (proxyFailure) {
         throw new Error(
           process.env.NODE_ENV === "production"
-            ? "The frontend cannot reach the API. On Vercel set NEXT_PUBLIC_API_URL=https://forgerix.onrender.com/api/v1 and NEXT_PUBLIC_USE_API_PROXY=false, then redeploy."
+            ? "The frontend cannot reach the API. On Vercel set NEXT_PUBLIC_API_URL to the live API origin and NEXT_PUBLIC_USE_API_PROXY=false, then redeploy."
             : "The API server is not running. Start it with `npm run dev:api` (port 3001), then try again.",
         );
       }
@@ -223,7 +220,7 @@ class ProjectsAPI {
             const { getBearerToken: freshToken } = await import("./api/client");
             const freshJwt = await freshToken();
             if (freshJwt) {
-              const retryResponse = await fetch(`${API_BASE_URL}${endpoint}`, {
+              const retryResponse = await fetch(`${getApiBaseUrl()}${endpoint}`, {
                 ...options,
                 credentials: "include",
                 headers: {
