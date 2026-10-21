@@ -9,7 +9,11 @@ import {
   resolveServerProviderConfig,
   type SupportedProvider,
 } from "../services/ai/provider-config";
-import { soleModelList } from "../services/ai/sole-model";
+import {
+  fallbackModelList,
+  parseProviderModels,
+  sanitizeApiKey,
+} from "../services/ai/model-catalog";
 import { settingsService } from "../services/settings";
 
 const providerSchema = z.enum([
@@ -81,9 +85,10 @@ export async function listModels(key: string, provider: SupportedProvider): Prom
       return result;
     }
 
-    await response.json();
+    const payload = await response.json();
     result.validation = "valid";
-    result.models = soleModelList();
+    const parsed = parseProviderModels(provider, payload);
+    result.models = parsed.length > 0 ? parsed : fallbackModelList();
     return result;
   } catch {
     result.message = "Could not reach the provider to verify this key. It has not been marked invalid.";
@@ -121,7 +126,7 @@ export default async function modelsRoutes(server: FastifyInstance) {
         message: "Select the provider that issued this key. Key prefixes are not reliable enough to guess safely.",
       } satisfies DetectionResult;
     }
-    return listModels(parsed.data.apiKey, provider);
+    return listModels(apiKey, provider);
   });
 
   server.get("/models/general", async (request, reply) => {
