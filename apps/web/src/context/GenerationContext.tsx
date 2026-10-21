@@ -12,10 +12,12 @@ import React, {
 
 import { useNotifications } from "@/context/NotificationsContext";
 import { useProjects } from "@/context/ProjectsContext";
+import { domainsApi } from "@/lib/api/domains";
 import { namingApi } from "@/lib/api/naming";
 import { getApiOrigin } from "@/lib/api/base-url";
 import { getBearerToken } from "@/lib/api/client";
-import { decorateDomains, type Domain } from "@/lib/domainDecoration";
+import { matchedDomainsFromCandidates } from "@/lib/brandDomains";
+import type { Domain } from "@/lib/domainDecoration";
 import { buildGenerationDocs, CONTENT_AGENT_DOCS, type GenerationDoc } from "@/lib/generationDocs";
 import {
   projectsAPI,
@@ -101,14 +103,33 @@ function persistSessions(sessions: Record<string, GenerationSession>) {
   }
 }
 
-function fallbackDomains(idea: string): string[] {
-  const words = idea
-    .toLowerCase()
-    .split(" ")
-    .filter((w) => w.length > 3)
-    .slice(0, 2);
-  const base = words.join("") || "myproject";
-  return [`${base}.io`, `${base}.ai`, `get${base}.com`, `${base}app.com`, `try${base}.io`, `${base}.dev`];
+async function resolveMatchedDomains(idea: string): Promise<{ title?: string; domains: Domain[] }> {
+  const { data } = await namingApi.suggest({
+    idea,
+    candidateCount: 8,
+    randomness: "Medium",
+  });
+  const domains = matchedDomainsFromCandidates(data.candidates, idea);
+  if (domains.length === 0) return { title: data.candidates[0]?.name, domains };
+
+  try {
+    const { data: checks } = await domainsApi.check(domains.map((domain) => domain.name));
+    const byName = new Map(checks.map((check) => [check.domain, check]));
+    return {
+      title: data.candidates[0]?.name,
+      domains: domains.map((domain) => {
+        const check = byName.get(domain.name);
+        if (!check) return domain;
+        return {
+          ...domain,
+          available: check.available !== false,
+          price: check.price || domain.price,
+        };
+      }),
+    };
+  } catch {
+    return { title: data.candidates[0]?.name, domains };
+  }
 }
 
 export function GenerationProvider({ children }: { children: React.ReactNode }) {
@@ -333,21 +354,28 @@ export function GenerationProvider({ children }: { children: React.ReactNode }) 
 
       void (async () => {
         try {
-          const { data } = await namingApi.suggest({ idea: input.idea });
-          const top = data.candidates[0];
-          const domainStrings = data.candidates.slice(0, 3).flatMap((c) => c.domains);
-          if (top?.name) {
-            await projectsAPI.updateProject(input.projectId, { name: top.name });
-            patchProjectLocal(input.projectId, { title: top.name, name: top.name });
-            updateSession(input.projectId, { title: top.name });
+          const { title, domains } = await resolveMatchedDomains(input.idea);
+          if (title) {
+            await projectsAPI.updateProject(input.projectId, { name: title });
+            patchProjectLocal(input.projectId, { title, name: title });
+            updateSession(input.projectId, { title });
           }
-          if (domainStrings.length > 0) {
-            updateSession(input.projectId, { domains: decorateDomains(domainStrings) });
+          if (domains.length > 0) {
+            updateSession(input.projectId, { domains });
+            try {
+              const current = await projectsAPI.getProject(input.projectId);
+              await projectsAPI.updateProject(input.projectId, {
+                techPreferences: {
+                  ...(current.techPreferences || {}),
+                  suggestedDomains: domains,
+                },
+              });
+            } catch (err) {
+              console.error("Failed to save suggested domains:", err);
+            }
           }
-        } catch {
-          updateSession(input.projectId, {
-            domains: decorateDomains(fallbackDomains(input.idea)),
-          });
+        } catch (err) {
+          console.error("Naming agent failed:", err);
         }
       })();
     },
