@@ -39,10 +39,12 @@ import { useToast } from "@/components/feedback/Toast";
 import { useProjects } from "@/context/ProjectsContext";
 import { useUsage } from "@/context/UsageContext";
 import {
+  pickDefaultModel,
   providerForModel,
-  SOLE_MODEL_ID,
   type ModelProvider,
 } from "@/lib/agentModels";
+import type { AvailableModel } from "@/lib/api/models";
+import { sanitizeApiKey } from "@/lib/sanitizeApiKey";
 import {
   deleteAccountApiKey,
   KEY_SLOTS,
@@ -367,7 +369,7 @@ export default function AgentsPage() {
   const periodRef = useRef<HTMLDivElement>(null);
   const [savedKeys, setSavedKeys] = useState<Set<KeyProvider>>(new Set());
   const [activeSlice, setActiveSlice] = useState<string | null>(null);
-  const [dynamicModels, setDynamicModels] = useState<string[]>([]);
+  const [dynamicModels, setDynamicModels] = useState<AvailableModel[]>([]);
   const [savingKeys, setSavingKeys] = useState<Set<KeyProvider>>(new Set());
   const apiKeysRef = useRef(apiKeys);
   apiKeysRef.current = apiKeys;
@@ -377,11 +379,10 @@ export default function AgentsPage() {
     provider?: string,
   ): Promise<{ validation: "valid" | "invalid" | "unverified" | "unreachable"; provider?: string; message?: string }> => {
     try {
-      const data = await modelsApi.detect(key, provider);
-      if (data.validation === "valid") {
-        const fetchedModels = data.models.map((m) => m.id);
-        setDynamicModels(fetchedModels);
-        persistAvailableModels(fetchedModels);
+      const data = await modelsApi.detect(sanitizeApiKey(key), provider);
+      if (data.validation === "valid" && data.models.length > 0) {
+        setDynamicModels(data.models);
+        persistAvailableModels(data.models.map((model) => model.id));
       }
       return { validation: data.validation || "unverified", provider: data.provider, message: data.message };
     } catch (err) {
@@ -470,6 +471,9 @@ export default function AgentsPage() {
               ...item,
               status: result.validation === "valid" ? "connected" : result.validation,
               detectedProvider: result.provider || item.detectedProvider,
+              providerHint: item.provider === "general"
+                ? (result.provider || item.providerHint)
+                : item.providerHint,
             }
           : item));
         if (result.validation !== "valid" && result.validation !== "unreachable") {
@@ -502,14 +506,18 @@ export default function AgentsPage() {
     const timeout = window.setTimeout(() => {
       void (async () => {
         for (const { slot, draft } of drafts) {
+          const cleaned = sanitizeApiKey(draft);
           const hint = apiKeysRef.current.find((item) => item.provider === slot)?.providerHint
             || (slot === "general" ? undefined : slot);
-          const result = await fetchDynamicModels(draft, hint);
+          const result = await fetchDynamicModels(cleaned, hint);
           setApiKeys((prev) => prev.map((item) => item.provider === slot
             ? {
                 ...item,
                 status: result.validation === "valid" ? "verified" : result.validation,
                 detectedProvider: result.provider || item.detectedProvider,
+                providerHint: item.provider === "general"
+                  ? (result.provider || item.providerHint)
+                  : item.providerHint,
               }
             : item));
         }
@@ -531,20 +539,26 @@ export default function AgentsPage() {
     return () => document.removeEventListener("mousedown", onDocClick);
   }, []);
 
-  const availableModels = useMemo(() => [SOLE_MODEL_ID], []);
+  const availableModels = useMemo(
+    () => dynamicModels.map((model) => model.id),
+    [dynamicModels],
+  );
 
-  // Clamp agent models to detected key models only
+  // Clamp agent models to detected key models; default to the weakest DeepSeek option.
   useEffect(() => {
     if (!hydrated) return;
     setAgents((prev) => {
       let changed = false;
-      const fallback = availableModels[0] ?? "";
+      const fallback = pickDefaultModel(availableModels);
       const next = prev.map((a) => {
-        if (!a.model && !fallback) return a;
         if (availableModels.length === 0) {
           if (!a.model) return a;
           changed = true;
           return { ...a, model: "", provider: "evomap" as ModelProvider };
+        }
+        if (!a.model) {
+          changed = true;
+          return { ...a, model: fallback, provider: providerForModel(fallback) };
         }
         if (availableModels.includes(a.model)) return a;
         changed = true;
@@ -679,7 +693,7 @@ export default function AgentsPage() {
       }
     }
 
-    const newKey = (draftKey ?? existingKey).trim();
+    const newKey = sanitizeApiKey((draftKey ?? existingKey).trim());
     if (!newKey) {
       toast({ title: "Enter an API key before saving", variant: "error" });
       return;
@@ -706,7 +720,12 @@ export default function AgentsPage() {
       (result.provider && result.provider !== "unknown" ? result.provider : hint) ||
       selected?.detectedProvider;
     setApiKeys((prev) => prev.map((item) => item.provider === provider
-      ? { ...item, status: result.validation === "valid" ? "checking" : result.validation, detectedProvider: providerId }
+      ? {
+          ...item,
+          status: result.validation === "valid" ? "checking" : result.validation,
+          detectedProvider: providerId,
+          providerHint: item.provider === "general" ? providerId : item.providerHint,
+        }
       : item));
     if (result.validation === "invalid") {
       setDynamicModels([]);
@@ -1226,8 +1245,10 @@ export default function AgentsPage() {
                         {models.length === 0 ? (
                           <option value="">Add an API key to load models</option>
                         ) : (
-                          models.map((m) => (
-                            <option key={m} value={m}>{m}</option>
+                          dynamicModels.map((model) => (
+                            <option key={model.id} value={model.id}>
+                              {model.name || model.id}
+                            </option>
                           ))
                         )}
                       </select>
@@ -1315,20 +1336,28 @@ export default function AgentsPage() {
                       <p className={styles.keyDescription}>{keyEntry.description}</p>
 
                       {keyEntry.provider === "general" && (
-                        <select
-                          className={styles.keyInput}
-                          aria-label="API key provider"
-                          value={keyEntry.providerHint || ""}
-                          onChange={(event) => setApiKeys((prev) => prev.map((item) => item.provider === "general"
-                            ? { ...item, providerHint: event.target.value || undefined, status: item.key ? "unverified" : "unset" }
-                            : item))}
-                        >
-                          {ANY_PROVIDER_OPTIONS.map((option) => (
-                            <option key={option.id || "auto"} value={option.id}>
-                              {option.label}
-                            </option>
-                          ))}
-                        </select>
+                        keyEntry.status === "connected" || keyEntry.status === "verified"
+                          ? (
+                            <div className={styles.keyInput} aria-label="Detected API key provider">
+                              {providerLabel(keyEntry.detectedProvider || keyEntry.providerHint)}
+                            </div>
+                          )
+                          : (
+                            <select
+                              className={styles.keyInput}
+                              aria-label="API key provider"
+                              value={keyEntry.providerHint || keyEntry.detectedProvider || ""}
+                              onChange={(event) => setApiKeys((prev) => prev.map((item) => item.provider === "general"
+                                ? { ...item, providerHint: event.target.value || undefined, status: item.key ? "unverified" : "unset" }
+                                : item))}
+                            >
+                              {ANY_PROVIDER_OPTIONS.map((option) => (
+                                <option key={option.id || "auto"} value={option.id}>
+                                  {option.label}
+                                </option>
+                              ))}
+                            </select>
+                          )
                       )}
 
                       <div className={styles.keyInputRow}>
