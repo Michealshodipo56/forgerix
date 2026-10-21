@@ -237,15 +237,12 @@ export class SettingsService {
       throw new Error("AI provider not found or access denied");
     }
 
-    // If this is set as default, remove default from others
+    // If this is set as default, clear the flag on every other row first.
     if (updates.isDefault) {
       await db
         .update(userAIProviders)
         .set({ isDefault: false })
-        .where(and(
-          eq(userAIProviders.userId, userId),
-          eq(userAIProviders.id, providerId)
-        ));
+        .where(eq(userAIProviders.userId, userId));
     }
 
     const updateData: any = {
