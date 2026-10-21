@@ -1,8 +1,6 @@
 import { getApiBaseUrl, getApiOrigin, shouldUseDevApiProxy } from "./base-url";
 
-export const API_BASE = getApiBaseUrl();
-
-export { getApiOrigin };
+export { getApiOrigin, getApiBaseUrl };
 
 export function clearLegacyAuthTokens(): void {
   if (typeof window === "undefined") return;
@@ -58,7 +56,7 @@ export async function apiCall<T>(
 
   let response: Response;
   try {
-    response = await fetch(`${API_BASE}${endpoint}`, {
+    response = await fetch(`${getApiBaseUrl()}${endpoint}`, {
       ...options,
       credentials: "include",
       headers: {
@@ -72,7 +70,7 @@ export async function apiCall<T>(
   } catch (err) {
     const hint = shouldUseDevApiProxy()
       ? " Make sure the API server is running (npm run dev in apps/api on port 3001)."
-      : " Make sure the backend is running and NEXT_PUBLIC_API_URL is set correctly.";
+      : " Make sure the backend is running and NEXT_PUBLIC_API_URL points at a live API host.";
     throw new Error(
       `Could not reach the API server.${hint}${
         err instanceof Error && err.message ? ` (${err.message})` : ""
@@ -94,6 +92,6 @@ export async function apiCall<T>(
 export function resolveAssetUrl(path: string | null | undefined): string | null {
   if (!path) return null;
   if (path.startsWith("http")) return path;
-  const origin = API_BASE.replace(/\/api\/v1$/, "");
+  const origin = getApiOrigin();
   return `${origin}${path}`;
 }
