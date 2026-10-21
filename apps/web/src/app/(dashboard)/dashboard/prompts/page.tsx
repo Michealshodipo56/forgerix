@@ -23,6 +23,7 @@ import React, { useEffect, useRef, useState } from "react";
 
 import { useToast } from "@/components/feedback/Toast";
 import { useUsage } from "@/context/UsageContext";
+import { migrateLegacyLocalKeyToAccount } from "@/lib/accountAiKey";
 import { modelsApi } from "@/lib/api/models";
 import { promptsApi } from "@/lib/api/prompts";
 import { estimateTokensFromText } from "@/lib/usageStats";
@@ -31,7 +32,6 @@ import styles from "./page.module.css";
 
 // Persisted store of saved (bookmarked) enhanced prompts
 const SAVED_PROMPTS_KEY = "promptforge_saved_prompts";
-const KEYS_STORAGE_KEY = "promptforge_api_keys";
 const AVAILABLE_MODELS_STORAGE_KEY = "promptforge_available_models";
 
 interface SavedPrompt {
@@ -64,24 +64,6 @@ function persistSavedPrompts(prompts: SavedPrompt[]) {
     localStorage.setItem(SAVED_PROMPTS_KEY, JSON.stringify(prompts));
   } catch {
     /* storage unavailable — skip */
-  }
-}
-
-/** Read the user's pasted API key from Agents page storage. */
-function loadUserApiKey(): { key: string; provider?: string } | null {
-  try {
-    const raw = localStorage.getItem(KEYS_STORAGE_KEY);
-    if (!raw) return null;
-    const keys = JSON.parse(raw) as Array<{ provider: string; key?: string; providerHint?: string; detectedProvider?: string }>;
-    if (!Array.isArray(keys)) return null;
-    const general = keys.find((k) => k.provider === "general" && (k.key?.length ?? 0) > 0);
-    const other = keys.find((k) => k.provider !== "general" && (k.key?.length ?? 0) > 0);
-    const selected = general || other;
-    return selected?.key
-      ? { key: selected.key, provider: selected.provider === "general" ? selected.providerHint || selected.detectedProvider : selected.provider }
-      : null;
-  } catch {
-    return null;
   }
 }
 
@@ -168,7 +150,7 @@ export default function PromptsPage() {
     return () => document.removeEventListener("mousedown", onDocClick);
   }, []);
 
-  // Load models from the user's pasted API key (same source as Agents page)
+  // Models come from the API key saved on the signed-in account.
   useEffect(() => {
     let cancelled = false;
 
@@ -181,24 +163,21 @@ export default function PromptsPage() {
         setSelectedModel((prev) => (prev && cached.includes(prev) ? prev : cached[0]));
       }
 
-      const apiKey = loadUserApiKey();
-      if (!apiKey) {
-        if (!cancelled) {
+      try {
+        await migrateLegacyLocalKeyToAccount();
+        const result = await modelsApi.getGeneral();
+        if (cancelled) return;
+
+        if (result.source !== "account") {
           setAvailableModels([]);
           setSelectedModel("");
           persistAvailableModels([]);
-          setModelsLoading(false);
+          return;
         }
-        return;
-      }
 
-      try {
-        const result = await modelsApi.detect(apiKey.key, apiKey.provider);
         const models = (result.models ?? [])
           .map((m) => m.name || m.id)
           .filter((name): name is string => Boolean(name));
-
-        if (cancelled) return;
 
         setAvailableModels(models);
         persistAvailableModels(models);
