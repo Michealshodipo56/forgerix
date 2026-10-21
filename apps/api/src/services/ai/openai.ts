@@ -1,3 +1,4 @@
+import { resolveSoleModel } from "./sole-model";
 import type { AIMessage, AIGenerateOptions, AIGenerateResponse, AIProvider } from "./types";
 
 interface OpenAIResponse {
@@ -30,7 +31,7 @@ interface OpenAIRequestBody {
 export class OpenAIProvider implements AIProvider {
   readonly name = "openai";
   private apiKey: string;
-  private defaultModel = "gpt-4o";
+  private defaultModel = resolveSoleModel();
 
   constructor(apiKey?: string) {
     const key = apiKey || process.env.OPENAI_API_KEY;
@@ -41,7 +42,7 @@ export class OpenAIProvider implements AIProvider {
   }
 
   async generate(messages: AIMessage[], options?: AIGenerateOptions): Promise<AIGenerateResponse> {
-    const model = options?.model || this.defaultModel;
+    const model = resolveSoleModel(options?.model);
     const body: OpenAIRequestBody = {
       model,
       messages,
