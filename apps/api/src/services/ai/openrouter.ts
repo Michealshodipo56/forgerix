@@ -1,5 +1,6 @@
 import type { AIMessage, AIGenerateOptions, AIGenerateResponse, AIProvider } from "./types";
 import { PROVIDER_BASE_URLS, type SupportedProvider } from "./provider-config";
+import { resolveSoleModel } from "./sole-model";
 
 interface OpenRouterResponse {
   choices?: Array<{
@@ -44,20 +45,11 @@ export class OpenRouterProvider implements AIProvider {
     this.baseUrl = provider === "openrouter"
       ? process.env.OPENROUTER_BASE_URL || PROVIDER_BASE_URLS.openrouter
       : PROVIDER_BASE_URLS[provider];
-    this.defaultModel = {
-      evomap: "Gemini 3.1 Pro",
-      openrouter: "openrouter/auto",
-      openai: "gpt-4o-mini",
-      anthropic: "claude-3-5-sonnet-20241022",
-      google: "gemini-flash-latest",
-      groq: "llama-3.3-70b-versatile",
-      deepseek: "deepseek-flash",
-      agentrouter: "gpt-5.5",
-    }[provider];
+    this.defaultModel = resolveSoleModel();
   }
 
   async generate(messages: AIMessage[], options?: AIGenerateOptions): Promise<AIGenerateResponse> {
-    const model = options?.model || this.defaultModel;
+    const model = resolveSoleModel(options?.model);
     const body: OpenRouterRequestBody = {
       model,
       messages,
