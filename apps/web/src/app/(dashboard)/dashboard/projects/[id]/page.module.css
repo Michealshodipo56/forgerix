@@ -3,6 +3,9 @@
   flex-direction: column;
   gap: 24px;
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: hidden;
   animation: fadeIn 0.4s ease-out;
 }
 
@@ -266,17 +269,19 @@
 /* ── Tabs ──────────────────────────────────────────────────────────────── */
 
 .tabs {
+  position: sticky;
+  top: 0;
+  z-index: 20;
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 4px;
+  margin: 0 -4px;
+  padding: 0 4px;
   border-bottom: 1px solid rgba(10, 10, 10, 0.08);
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: none;
-}
-
-.tabs::-webkit-scrollbar {
-  display: none;
+  background: rgba(221, 214, 242, 0.92);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
 }
 
 .tab {
