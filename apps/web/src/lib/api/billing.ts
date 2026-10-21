@@ -93,12 +93,11 @@ import { cached, cache } from "../cache";
 import { getApiBaseUrl } from "./base-url";
 import { getBearerToken } from "./client";
 
-const API_BASE = getApiBaseUrl();
 
 async function apiCall(endpoint: string, options: RequestInit = {}) {
   const token = await getBearerToken();
   
-  const response = await fetch(`${API_BASE}${endpoint}`, {
+  const response = await fetch(`${getApiBaseUrl()}${endpoint}`, {
     ...options,
     headers: {
       "Content-Type": "application/json",
