@@ -41,7 +41,8 @@ import { useGeneration } from "@/context/GenerationContext";
 import { useProjects, ProjectLimitError } from "@/context/ProjectsContext";
 import { readAgentGenerationOptions } from "@/lib/agentPipeline";
 import { namingApi } from "@/lib/api/naming";
-import { decorateDomains, type Domain } from "@/lib/domainDecoration";
+import { matchedDomainsFromCandidates } from "@/lib/brandDomains";
+import type { Domain } from "@/lib/domainDecoration";
 import { colorForDocumentType, type GenerationDoc } from "@/lib/generationDocs";
 import { formatGenerationError } from "@/lib/generationError";
 import { projectsAPI } from "@/lib/projects";
@@ -102,24 +103,6 @@ function fallbackProjectTitle(idea: string): string {
     .join(" ")
     .replace(/[^a-zA-Z0-9\s]/g, "");
   return raw ? raw.charAt(0).toUpperCase() + raw.slice(1) : "New AI Blueprint";
-}
-
-/** Plain domain-string fallback used only if the naming agent call fails. */
-function fallbackDomainStrings(idea: string): string[] {
-  const words = idea
-    .toLowerCase()
-    .split(" ")
-    .filter((w) => w.length > 3)
-    .slice(0, 2);
-  const base = words.join("") || "myproject";
-  return [
-    `${base}.io`,
-    `${base}.ai`,
-    `get${base}.com`,
-    `${base}app.com`,
-    `try${base}.io`,
-    `${base}.dev`,
-  ];
 }
 
 /** Matches the dashboard's mini "Templates" quick-start cards (?template=<title>). */
@@ -526,12 +509,11 @@ function NewProjectPageInner() {
     if (isRefreshingDomains) return;
     setIsRefreshingDomains(true);
     try {
-      const { data } = await namingApi.suggest({ idea });
-      const domainStrings = data.candidates.slice(0, 3).flatMap((c) => c.domains);
-      setDomainOverride(decorateDomains(domainStrings));
+      const { data } = await namingApi.suggest({ idea, candidateCount: 8 });
+      const next = matchedDomainsFromCandidates(data.candidates, idea);
+      if (next.length > 0) setDomainOverride(next);
     } catch (err) {
       console.error("Failed to refresh domain suggestions:", err);
-      setDomainOverride(decorateDomains(fallbackDomainStrings(idea + Math.random().toString().slice(2, 6))));
     } finally {
       setIsRefreshingDomains(false);
     }
