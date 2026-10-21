@@ -9,7 +9,6 @@ import {
   Download,
   DownloadCloud,
   FileText,
-  Globe,
   Loader2,
   Sparkles,
   XCircle,
@@ -17,7 +16,9 @@ import {
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
+import { MatchedDomains } from "@/components/domains/MatchedDomains";
 import { useGeneration } from "@/context/GenerationContext";
+import { withoutIdeaMashes } from "@/lib/brandDomains";
 import { getApiBaseUrl } from "@/lib/api/base-url";
 import { getBearerToken } from "@/lib/api/client";
 import { buildGenerationDocs, type GenerationDoc } from "@/lib/generationDocs";
@@ -216,7 +217,7 @@ export default function GenerationProgress({
   const progress = session?.progress ?? 0;
   const status = session?.status ?? "running";
   const completed = status === "completed";
-  const domains = session?.domains || [];
+  const domains = withoutIdeaMashes(session?.domains || [], session?.idea || "");
   const readyCount = documents.filter((doc) => doc.status === "ready").length;
 
   const handleDownloadAll = () => {
@@ -268,62 +269,7 @@ export default function GenerationProgress({
         </div>
       </div>
 
-      {completed && domains.length > 0 && (
-        <div className={styles.sectionBlock}>
-          <div className={styles.sectionBlockHeader}>
-            <div className={styles.sectionBlockTitle}>
-              <Globe size={15} className={styles.sectionIcon} />
-              <h2>Matched Domains</h2>
-              <span className={styles.docCount}>
-                {domains.filter((d) => d.available).length} available
-              </span>
-            </div>
-          </div>
-          <div className={styles.domainsSection}>
-            <div className={styles.domainsList}>
-              {domains.map((domain) => (
-                <div
-                  key={domain.name}
-                  className={`${styles.domainRow} ${!domain.available ? styles.domainUnavailable : ""}`}
-                >
-                  <div className={styles.domainNameGroup}>
-                    <span className={styles.domainName}>{domain.name}</span>
-                    {!domain.available && <span className={styles.domainTakenBadge}>Taken</span>}
-                  </div>
-                  <div className={styles.domainRight}>
-                    <span className={styles.domainPrice}>{domain.price}</span>
-                    {domain.available && (
-                      <a
-                        href={`https://www.namecheap.com/domains/registration/results/?domain=${domain.name}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className={styles.domainRegisterBtn}
-                      >
-                        <span>Register</span>
-                        <ArrowUpRight size={11} />
-                      </a>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-            <div className={styles.domainSideCard}>
-              <div className={styles.domainSideIcon}>
-                <Globe size={20} />
-              </div>
-              <p className={styles.domainSideTitle}>Need a perfect domain?</p>
-              <p className={styles.domainSideText}>
-                Paste your idea into the Domain Search page to get AI-powered, brand-ready domain
-                suggestions tailored to your vision.
-              </p>
-              <Link href="/dashboard/domains" className={styles.domainSideBtn}>
-                <span>Open Domain Search</span>
-                <ArrowUpRight size={14} />
-              </Link>
-            </div>
-          </div>
-        </div>
-      )}
+      <MatchedDomains domains={domains} />
 
       {!completed && (
         <p className={styles.liveHint}>{Math.round(progress)}% complete</p>
