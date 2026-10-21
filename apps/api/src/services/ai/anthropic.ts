@@ -1,3 +1,4 @@
+import { resolveSoleModel } from "./sole-model";
 import type { AIMessage, AIGenerateOptions, AIGenerateResponse, AIProvider } from "./types";
 
 interface AnthropicResponse {
@@ -27,7 +28,7 @@ interface AnthropicRequestBody {
 export class AnthropicProvider implements AIProvider {
   readonly name = "anthropic";
   private apiKey: string;
-  private defaultModel = "claude-3-5-sonnet-20240620";
+  private defaultModel = resolveSoleModel();
 
   constructor(apiKey?: string) {
     const key = apiKey || process.env.ANTHROPIC_API_KEY;
@@ -38,7 +39,7 @@ export class AnthropicProvider implements AIProvider {
   }
 
   async generate(messages: AIMessage[], options?: AIGenerateOptions): Promise<AIGenerateResponse> {
-    const model = options?.model || this.defaultModel;
+    const model = resolveSoleModel(options?.model);
 
     // Anthropic separates system prompts from the core messages thread
     const systemMessages = messages.filter((m) => m.role === "system");
