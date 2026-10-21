@@ -2,10 +2,10 @@ import { settingsApi, type AIProviderConfig } from "@/lib/api/settings";
 
 const LOCAL_KEYS_STORAGE_KEY = "promptforge_api_keys";
 
-export const KEY_SLOTS = ["evomap", "anthropic", "google", "general"] as const;
+export const KEY_SLOTS = ["anthropic", "google", "general"] as const;
 export type KeySlot = (typeof KEY_SLOTS)[number];
 
-const DEDICATED_SLOTS: KeySlot[] = ["evomap", "anthropic", "google"];
+const DEDICATED_SLOTS: KeySlot[] = ["anthropic", "google"];
 
 type LegacyStoredKey = {
   provider?: string;

@@ -215,14 +215,6 @@ const ACCOUNT_KEY_BLURB =
 
 const INITIAL_KEYS: ApiKey[] = [
   {
-    provider: "evomap",
-    name: "EvoMap Key",
-    logoColor: "#f43f5e",
-    description: ACCOUNT_KEY_BLURB,
-    key: "",
-    status: "unset",
-  },
-  {
     provider: "anthropic",
     name: "Claude Key",
     logoColor: "#d97757",
@@ -232,7 +224,7 @@ const INITIAL_KEYS: ApiKey[] = [
   },
   {
     provider: "google",
-    name: "Gemini Key",
+    name: "Google API Key",
     logoColor: "#4285f4",
     description: ACCOUNT_KEY_BLURB,
     key: "",
@@ -253,8 +245,7 @@ const ANY_PROVIDER_OPTIONS: { id: string; label: string }[] = [
   { id: "openrouter", label: "OpenRouter" },
   { id: "openai", label: "OpenAI" },
   { id: "anthropic", label: "Anthropic (Claude)" },
-  { id: "google", label: "Google Gemini" },
-  { id: "evomap", label: "EvoMap" },
+  { id: "google", label: "Google" },
   { id: "groq", label: "Groq" },
   { id: "deepseek", label: "DeepSeek" },
   { id: "agentrouter", label: "AgentRouter" },
@@ -321,8 +312,6 @@ function providerKeyUrl(provider?: string): string {
       return "https://console.anthropic.com/keys";
     case "google":
       return "https://aistudio.google.com/app/apikey";
-    case "evomap":
-      return "https://evomap.ai";
     case "groq":
       return "https://console.groq.com/keys";
     case "deepseek":
@@ -1353,9 +1342,7 @@ export default function AgentsPage() {
                                 ? "Paste any supported API key"
                                 : keyEntry.provider === "anthropic"
                                   ? "sk-ant-..."
-                                  : keyEntry.provider === "google"
-                                    ? "AIza..."
-                                    : "Paste your EvoMap API key"
+                                  : "AIza..."
                             }
                             value={draft}
                             onChange={(e) =>
