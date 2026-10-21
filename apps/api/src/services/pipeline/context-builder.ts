@@ -1,3 +1,4 @@
+import { resolveSoleModel } from "../ai/sole-model";
 import {
   enrichDescriptionWithMemory,
   normalizeProjectMemory,
@@ -53,11 +54,18 @@ export class ContextBuilder {
       techPreferences: input.techPreferences || {},
       memory: hasMemory ? memory : undefined,
       scaleTarget: input.scaleTarget || "medium",
-      aiProvider: input.aiProvider,
-      aiModel: input.aiModel,
+      aiProvider: "evomap",
+      aiModel: resolveSoleModel(input.aiModel),
       generationOptions: input.generationOptions || {},
       enabledAgents: input.enabledAgents,
-      agentModels: input.agentModels,
+      agentModels: input.agentModels
+        ? (Object.fromEntries(
+            Object.entries(input.agentModels).map(([agent, model]) => [
+              agent,
+              resolveSoleModel(model),
+            ]),
+          ) as Partial<Record<AgentType, string>>)
+        : undefined,
       documents: {} as Record<AgentType, any>,
       metadata: {
         createdAt: new Date().toISOString(),
