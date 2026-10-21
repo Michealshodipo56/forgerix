@@ -56,12 +56,11 @@ export interface ShareAccessInfo {
 import { getApiBaseUrl } from "./base-url";
 import { getBearerToken } from "./client";
 
-const API_BASE = getApiBaseUrl();
 
 async function apiCall(endpoint: string, options: RequestInit = {}) {
   const token = await getBearerToken();
   
-  const response = await fetch(`${API_BASE}${endpoint}`, {
+  const response = await fetch(`${getApiBaseUrl()}${endpoint}`, {
     ...options,
     headers: {
       "Content-Type": "application/json",
@@ -79,7 +78,7 @@ async function apiCall(endpoint: string, options: RequestInit = {}) {
 }
 
 async function publicApiCall(endpoint: string, options: RequestInit = {}) {
-  const response = await fetch(`${API_BASE}${endpoint}`, {
+  const response = await fetch(`${getApiBaseUrl()}${endpoint}`, {
     ...options,
     headers: {
       "Content-Type": "application/json",
