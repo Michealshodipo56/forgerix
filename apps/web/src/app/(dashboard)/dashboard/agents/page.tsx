@@ -273,6 +273,21 @@ const itemVariants: Variants = {
 };
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
+function providerKeyUrl(provider?: string): string {
+  switch (provider) {
+    case "openai":
+      return "https://platform.openai.com/api-keys";
+    case "anthropic":
+      return "https://console.anthropic.com/keys";
+    case "google":
+      return "https://aistudio.google.com/app/apikey";
+    case "evomap":
+      return "https://evomap.ai";
+    default:
+      return "https://openrouter.ai/keys";
+  }
+}
+
 function StatusPill({ status }: { status: ConnectionStatus }) {
   const map = {
     checking: { label: "Checking key…", className: styles.statusChecking, Icon: RefreshCcw },
@@ -1306,21 +1321,13 @@ export default function AgentsPage() {
                           </button>
                         )}
                         <a
-                          href={
-                            keyEntry.provider === "openai"
-                              ? "https://platform.openai.com/api-keys"
-                              : keyEntry.provider === "anthropic"
-                              ? "https://console.anthropic.com/keys"
-                              : keyEntry.provider === "google"
-                              ? "https://aistudio.google.com/app/apikey"
-                              : "https://openrouter.ai/keys"
-                          }
+                          href={providerKeyUrl(keyEntry.providerHint || keyEntry.detectedProvider)}
                           className={styles.keySecAction}
                           target="_blank"
                           rel="noopener noreferrer"
                         >
                           <ExternalLink size={12} />
-                          {keyEntry.provider === "general" ? "Get a key" : "Get key"}
+                          Get a key
                         </a>
                       </div>
 
