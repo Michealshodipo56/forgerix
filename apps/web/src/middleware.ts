@@ -6,6 +6,6 @@ export default auth.middleware({
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|landing/|auth/|api/auth|api/v1|health|login|register|forgot-password|reset-password|shared/).+)",
+    "/((?!_next/static|_next/image|favicon.ico|landing/|auth/|api/auth|api/models|api/v1|health|login|register|forgot-password|reset-password|shared/).+)",
   ],
 };
