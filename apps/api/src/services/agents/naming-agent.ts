@@ -1,6 +1,7 @@
 import type { AIProvider } from "../ai/types";
 
 import { loadAgentPrompt } from "./load-agent-prompt";
+import { polishCandidates } from "./name-quality";
 
 export type NameStyle =
   | "Auto"
@@ -94,12 +95,14 @@ Respond with STRICT JSON only — no markdown code fences, no preamble, no text 
       "name": "Example",
       "style": "Invented | Compound | Metaphorical | Descriptive | Abstract",
       "rationale": "One short sentence tied specifically to this project.",
-      "domains": ["example.com", "example.io", "getexample.com"]
+      "domains": ["example.com", "example.co", "example.io", "example.app"]
     }
   ]
 }
 
-Return exactly ${candidateCount} candidates, ordered strongest to weakest. Each candidate needs 3-5 domain strings, prioritizing .com, .co, .io, .app per your domain discovery rules.`;
+Return exactly ${candidateCount} candidates, ordered strongest to weakest. Each candidate needs 3-4 domains for THAT name only (.com, .co, .io, .app).
+
+The domain label must be the brand itself. Never concatenate the user's idea into a domain. Never return names or domains like "voice-firstassistant", "get[idea]", "try[idea]", or "[idea]app". If you cannot check live availability, still return the domain strings and omit status and price.`;
 }
 
 function clampCandidateCount(count: number | undefined): number {
@@ -133,26 +136,53 @@ export class NamingAgent {
     input: NamingInput,
     aiModel?: string,
   ): Promise<NamingOutput> {
+    const first = await this.generateOnce(aiProvider, input, aiModel);
+    if (first.candidates.length >= 3) return first;
+
+    try {
+      const retry = await this.generateOnce(
+        aiProvider,
+        input,
+        aiModel,
+        "The previous names were rejected. They concatenated the idea or used get/try/app formulas. Return short coined or compound brand names only, each with its own .com .co .io .app domains.",
+      );
+      if (retry.candidates.length > 0) return retry;
+    } catch (error) {
+      if (first.candidates.length > 0) return first;
+      throw error;
+    }
+
+    if (first.candidates.length > 0) return first;
+    throw new Error("Naming Agent output validation failed: no brandable name candidates returned");
+  }
+
+  private async generateOnce(
+    aiProvider: AIProvider,
+    input: NamingInput,
+    aiModel?: string,
+    correction?: string,
+  ): Promise<NamingOutput> {
     const candidateCount = clampCandidateCount(input.candidateCount);
     const response = await aiProvider.generate(
       [
         { role: "system", content: loadSystemPromptRule() },
-        { role: "user", content: buildUserPrompt(input) },
+        {
+          role: "user",
+          content: correction ? `${buildUserPrompt(input)}\n\nCORRECTION:\n${correction}` : buildUserPrompt(input),
+        },
       ],
       {
         model: aiModel,
         temperature: RANDOMNESS_TEMPERATURE[input.randomness || "Medium"],
-        maxTokens: 900 + candidateCount * 150,
+        maxTokens: 1400 + candidateCount * 180,
         responseFormat: "json",
       },
     );
 
-    const output = this.parseOutput(response.content);
-    this.validateOutput(output);
-    return output;
+    return this.parseOutput(response.content, input.idea);
   }
 
-  private parseOutput(content: string): NamingOutput {
+  private parseOutput(content: string, idea: string): NamingOutput {
     let jsonText = content.trim();
     const codeBlockMatch = jsonText.match(/```(?:json)?\s*([\s\S]*?)\s*```/);
     if (codeBlockMatch?.[1]) jsonText = codeBlockMatch[1];
@@ -168,30 +198,7 @@ export class NamingAgent {
       );
     }
 
-    const rawCandidates = Array.isArray(parsed?.candidates) ? parsed.candidates : [];
-
-    const candidates: NameCandidate[] = rawCandidates
-      .filter((c: unknown): c is Record<string, unknown> => !!c && typeof c === "object")
-      .map((c: Record<string, unknown>) => ({
-        name: typeof c.name === "string" ? c.name.trim() : "",
-        style: typeof c.style === "string" ? c.style.trim() : "Descriptive",
-        rationale: typeof c.rationale === "string" ? c.rationale.trim() : "",
-        domains: Array.isArray(c.domains)
-          ? c.domains.filter((d: unknown): d is string => typeof d === "string" && d.trim().length > 0)
-          : [],
-      }))
-      .filter((c) => c.name.length > 0);
-
-    return { candidates };
-  }
-
-  private validateOutput(output: NamingOutput): void {
-    if (!output.candidates.length) {
-      throw new Error("Naming Agent output validation failed: no name candidates returned");
-    }
-    if (!output.candidates.some((c) => c.domains.length > 0)) {
-      throw new Error("Naming Agent output validation failed: no domain candidates returned");
-    }
+    return { candidates: polishCandidates(parsed?.candidates, idea) };
   }
 
   getTokenEstimate(input: NamingInput): { input: number; output: number } {
