@@ -18,5 +18,29 @@ export function getAvailableModels(_connectedProviders: ModelProvider[] = []): s
 }
 
 export function isModelAllowed(model: string, availableModels: string[]): boolean {
-  return model === SOLE_MODEL_ID || availableModels.includes(SOLE_MODEL_ID);
+  return availableModels.includes(model);
+}
+
+const DEFAULT_MODEL_PATTERNS = [
+  /deepseek.*v4.*flash/i,
+  /deepseek-v4-flash/i,
+  /deepseek\/deepseek-v4/i,
+  /evomap-deepseek-v4-flash/i,
+  /deepseek.*flash/i,
+  /deepseek-chat/i,
+];
+
+/** Prefer the weakest DeepSeek model available on the user's key. */
+export function pickDefaultModel(models: string[]): string {
+  if (models.length === 0) return SOLE_MODEL_ID;
+
+  for (const pattern of DEFAULT_MODEL_PATTERNS) {
+    const match = models.find((id) => pattern.test(id));
+    if (match) return match;
+  }
+
+  const deepseek = models.find((id) => /deepseek/i.test(id));
+  if (deepseek) return deepseek;
+
+  return models[0];
 }
