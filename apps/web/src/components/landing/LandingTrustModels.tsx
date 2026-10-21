@@ -74,12 +74,7 @@ function DeepSeekLogo() {
 
 
 const models = [
-  { name: "Claude", logo: <ClaudeLogo /> },
-  { name: "GPT-4o", logo: <GptLogo /> },
-  { name: "Gemini", logo: <GeminiLogo />, customClass: styles.geminiText },
-  { name: "OpenRouter", logo: <OpenRouterLogo /> },
-  { name: "DeepSeek", logo: <DeepSeekLogo />, customClass: styles.deepseekText },
-  { name: "More", logo: <Plus size={14} color="#6366f1" strokeWidth={3} />, customClass: styles.moreText },
+  { name: "DeepSeek V4 Flash", logo: <DeepSeekLogo />, customClass: styles.deepseekText },
 ];
 
 export function LandingTrustModels() {
@@ -116,7 +111,7 @@ export function LandingTrustModels() {
 
         <Reveal className={styles.trustMiddle}>
           <div className={styles.modelsCard}>
-            <span className={styles.modelsCardTag}>WORKS WITH THE BEST MODELS</span>
+            <span className={styles.modelsCardTag}>POWERED BY DEEPSEEK V4 FLASH</span>
             <div className={styles.modelsGrid}>
               {models.map((m) => (
                 <div key={m.name} className={styles.modelChip}>
