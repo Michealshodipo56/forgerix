@@ -56,7 +56,7 @@ export interface AgentGenerationOptions {
   aiModel?: string;
   enabledAgents: BackendAgentType[];
   agentModels: Partial<Record<BackendAgentType, string>>;
-  /** User BYOK from Agents page (general / provider key). */
+  /** Resolved on the API from the key saved on the signed-in account. */
   apiKey?: string;
   configurationError?: string;
 }
@@ -109,55 +109,17 @@ export function readAgentGenerationOptions(): AgentGenerationOptions {
   }
 
   const primary = activeConfigs[0];
-  let aiProvider = primary?.provider || "evomap";
+  const aiProvider = primary?.provider || "evomap";
   const aiModel = primary?.model;
-
-  let apiKey: string | undefined;
-  let configurationError: string | undefined = noAgentsSelected
+  const configurationError = noAgentsSelected
     ? "Select at least one document on Agents / API before generating."
     : undefined;
-  try {
-    const rawKeys =
-      typeof window !== "undefined"
-        ? localStorage.getItem("promptforge_api_keys")
-        : null;
-    if (rawKeys) {
-      const keys = JSON.parse(rawKeys) as {
-        provider?: string;
-        key?: string;
-        status?: string;
-        providerHint?: string;
-        detectedProvider?: string;
-      }[];
-      const general = keys.find(
-        (k) => k.provider === "general" && k.key && k.key.length > 0 && k.status !== "invalid",
-      );
-      const anyConnected = keys.find(
-        (k) => k.key && k.key.length > 0 && k.status !== "invalid",
-      );
-      const selectedKey = general || anyConnected;
-      apiKey = selectedKey?.key || undefined;
-      if (selectedKey) {
-        const selectedProvider = selectedKey.provider === "general"
-          ? selectedKey.providerHint || selectedKey.detectedProvider
-          : selectedKey.provider;
-        if (!selectedProvider || selectedProvider === "unknown") {
-          configurationError = "Choose the provider for your General Key on Agents / API, then save it again.";
-        } else {
-          aiProvider = selectedProvider;
-        }
-      }
-    }
-  } catch {
-    apiKey = undefined;
-  }
 
   return {
     aiProvider,
     aiModel,
     enabledAgents,
     agentModels,
-    apiKey,
     configurationError,
   };
 }
