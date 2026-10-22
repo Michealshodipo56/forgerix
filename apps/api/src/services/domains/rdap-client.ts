@@ -31,6 +31,8 @@ const STATIC_RDAP_SERVERS: Record<string, string> = {
   dev: "https://pubapi.registry.google/rdap/",
   app: "https://pubapi.registry.google/rdap/",
   ai: "https://rdap.identitydigital.services/rdap/",
+  io: "https://rdap.identitydigital.services/rdap/",
+  co: "https://rdap.identitydigital.services/rdap/",
   xyz: "https://rdap.centralnic.com/xyz/",
   tech: "https://rdap.radix.host/rdap/",
 };

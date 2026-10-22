@@ -16,6 +16,7 @@ import { domainsApi } from "@/lib/api/domains";
 import { namingApi } from "@/lib/api/naming";
 import { getApiOrigin } from "@/lib/api/base-url";
 import { getBearerToken } from "@/lib/api/client";
+import { applyDomainChecks } from "@/lib/applyDomainChecks";
 import { matchedDomainsFromCandidates } from "@/lib/brandDomains";
 import type { Domain } from "@/lib/domainDecoration";
 import { buildGenerationDocs, CONTENT_AGENT_DOCS, type GenerationDoc } from "@/lib/generationDocs";
@@ -114,18 +115,9 @@ async function resolveMatchedDomains(idea: string): Promise<{ title?: string; do
 
   try {
     const { data: checks } = await domainsApi.check(domains.map((domain) => domain.name));
-    const byName = new Map(checks.map((check) => [check.domain, check]));
     return {
       title: data.candidates[0]?.name,
-      domains: domains.map((domain) => {
-        const check = byName.get(domain.name);
-        if (!check) return domain;
-        return {
-          ...domain,
-          available: check.available !== false,
-          price: check.price || domain.price,
-        };
-      }),
+      domains: applyDomainChecks(domains, checks),
     };
   } catch {
     return { title: data.candidates[0]?.name, domains };
@@ -237,11 +229,13 @@ export function GenerationProvider({ children }: { children: React.ReactNode }) 
           link: `/dashboard/projects/${projectId}`,
           type: "project",
         });
-        const availableDomain = session.domains.find((d) => d.available);
+        const availableDomain = session.domains.find((d) => d.available === true);
         if (availableDomain) {
           addNotification({
             title: "Domain Name Available!",
-            sub: `${availableDomain.name} is available for purchase at ${availableDomain.price}`,
+            sub: availableDomain.price
+              ? `${availableDomain.name} is available (~${availableDomain.price} typical)`
+              : `${availableDomain.name} is available — check registrar for pricing`,
             link: `/dashboard/projects/${projectId}`,
             type: "domain",
           });

@@ -148,11 +148,22 @@ function timeAgo(dateString: string) {
 
 function readSavedDomains(value: unknown): Domain[] {
   if (!Array.isArray(value)) return [];
-  return value.filter((item): item is Domain => {
-    if (!item || typeof item !== "object") return false;
-    const domain = item as Partial<Domain>;
-    return typeof domain.name === "string" && domain.name.includes(".");
-  });
+  return value
+    .map((item) => {
+      if (!item || typeof item !== "object") return null;
+      const domain = item as Partial<Domain>;
+      if (typeof domain.name !== "string" || !domain.name.includes(".")) return null;
+      return {
+        name: domain.name.toLowerCase(),
+        tld: domain.tld || domain.name.slice(domain.name.lastIndexOf(".")),
+        brand: domain.brand,
+        available:
+          domain.available === true ? true : domain.available === false ? false : null,
+        verified: domain.verified ?? false,
+        price: domain.price ?? null,
+      } satisfies Domain;
+    })
+    .filter((domain): domain is Domain => domain !== null);
 }
 
 export default function ProjectDetailPage() {

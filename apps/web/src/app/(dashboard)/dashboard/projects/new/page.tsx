@@ -315,17 +315,24 @@ function DocCard({
 
 // ── Domain Row ────────────────────────────────────────────────────────────────
 function DomainRow({ domain }: { domain: Domain }) {
+  const isAvailable = domain.available === true;
+  const isTaken = domain.available === false;
   return (
-    <div className={`${styles.domainRow} ${!domain.available ? styles.domainUnavailable : ""}`}>
+    <div className={`${styles.domainRow} ${isTaken ? styles.domainUnavailable : ""}`}>
       <div className={styles.domainNameGroup}>
         <span className={styles.domainName}>{domain.name}</span>
-        {!domain.available && (
+        {isTaken && (
           <span className={styles.domainTakenBadge}>Taken</span>
+        )}
+        {domain.available === null && (
+          <span className={styles.domainTakenBadge}>Unverified</span>
         )}
       </div>
       <div className={styles.domainRight}>
-        <span className={styles.domainPrice}>{domain.price}</span>
-        {domain.available && (
+        <span className={styles.domainPrice}>
+          {isAvailable && domain.price ? `~${domain.price}` : "—"}
+        </span>
+        {(isAvailable || domain.available === null) && (
           <a
             href={`https://www.namecheap.com/domains/registration/results/?domain=${domain.name}`}
             target="_blank"

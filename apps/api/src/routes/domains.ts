@@ -17,6 +17,7 @@ const checkSchema = z.object({
  * no registrar account or live pricing feed, same as how Namelix/Domainr
  * show a reference price and send you to checkout for the definitive one.
  */
+/** Reference retail — not a live registrar quote. Shown only when RDAP confirms availability. */
 const TLD_REFERENCE_PRICES: Record<string, string> = {
   com: "$12/yr",
   net: "$14/yr",
@@ -24,7 +25,7 @@ const TLD_REFERENCE_PRICES: Record<string, string> = {
   io: "$50/yr",
   ai: "$70/yr",
   dev: "$15/yr",
-  app: "$18/yr",
+  app: "$14/yr",
   co: "$28/yr",
   xyz: "$12/yr",
   tech: "$50/yr",
