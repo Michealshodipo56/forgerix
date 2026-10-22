@@ -40,6 +40,7 @@ import GenerationLogs from "@/components/GenerationLogs";
 import GenerationProgress from "@/components/GenerationProgress";
 import { useGeneration } from "@/context/GenerationContext";
 import { readAgentGenerationOptions } from "@/lib/agentPipeline";
+import { normalizeDomain } from "@/lib/applyDomainChecks";
 import { withoutIdeaMashes } from "@/lib/brandDomains";
 import type { Domain } from "@/lib/domainDecoration";
 import { projectsAPI, type Project, type ProjectDocument } from "@/lib/projects";
@@ -148,22 +149,10 @@ function timeAgo(dateString: string) {
 
 function readSavedDomains(value: unknown): Domain[] {
   if (!Array.isArray(value)) return [];
-  return value
-    .map((item) => {
-      if (!item || typeof item !== "object") return null;
-      const domain = item as Partial<Domain>;
-      if (typeof domain.name !== "string" || !domain.name.includes(".")) return null;
-      return {
-        name: domain.name.toLowerCase(),
-        tld: domain.tld || domain.name.slice(domain.name.lastIndexOf(".")),
-        brand: domain.brand,
-        available:
-          domain.available === true ? true : domain.available === false ? false : null,
-        verified: domain.verified ?? false,
-        price: domain.price ?? null,
-      } satisfies Domain;
-    })
-    .filter((domain): domain is Domain => domain !== null);
+  return value.flatMap((item) => {
+    const domain = normalizeDomain(item);
+    return domain ? [domain] : [];
+  });
 }
 
 export default function ProjectDetailPage() {
