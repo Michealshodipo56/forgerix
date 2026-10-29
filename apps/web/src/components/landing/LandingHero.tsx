@@ -110,6 +110,8 @@ export function LandingHero() {
             Sign In <span className={styles.btnSecondaryArrow}>↗</span>
           </Link>
         </div>
+
+        <div className={styles.heroPortrait} aria-hidden="true" />
       </div>
 
       <div className={styles.heroRight}>

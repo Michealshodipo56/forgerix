@@ -23,8 +23,7 @@ import React, { useEffect, useRef, useState } from "react";
 
 import { useToast } from "@/components/feedback/Toast";
 import { useUsage } from "@/context/UsageContext";
-import { migrateLegacyLocalKeyToAccount } from "@/lib/accountAiKey";
-import { modelsApi } from "@/lib/api/models";
+import { useAvailableModels } from "@/hooks/useAvailableModels";
 import { promptsApi } from "@/lib/api/prompts";
 import { estimateTokensFromText } from "@/lib/usageStats";
 
@@ -32,7 +31,6 @@ import styles from "./page.module.css";
 
 // Persisted store of saved (bookmarked) enhanced prompts
 const SAVED_PROMPTS_KEY = "promptforge_saved_prompts";
-const AVAILABLE_MODELS_STORAGE_KEY = "promptforge_available_models";
 
 interface SavedPrompt {
   id: string;
@@ -64,25 +62,6 @@ function persistSavedPrompts(prompts: SavedPrompt[]) {
     localStorage.setItem(SAVED_PROMPTS_KEY, JSON.stringify(prompts));
   } catch {
     /* storage unavailable — skip */
-  }
-}
-
-function loadCachedModels(): string[] {
-  try {
-    const raw = localStorage.getItem(AVAILABLE_MODELS_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.filter((m): m is string => typeof m === "string") : [];
-  } catch {
-    return [];
-  }
-}
-
-function persistAvailableModels(models: string[]) {
-  try {
-    localStorage.setItem(AVAILABLE_MODELS_STORAGE_KEY, JSON.stringify(models));
-  } catch {
-    /* ignore */
   }
 }
 
@@ -119,9 +98,8 @@ export default function PromptsPage() {
 
   const [promptInput, setPromptInput] = useState("");
   const [currentBatchIdx, setCurrentBatchIdx] = useState(0);
-  const [availableModels, setAvailableModels] = useState<string[]>([]);
   const [selectedModel, setSelectedModel] = useState("");
-  const [modelsLoading, setModelsLoading] = useState(true);
+  const { models: availableModels, loading: modelsLoading } = useAvailableModels();
   const [modelDropdownOpen, setModelDropdownOpen] = useState(false);
   const [enhancementLevel, setEnhancementLevel] = useState<"Standard" | "Detailed" | "Advanced">("Standard");
   const [creativity, setCreativity] = useState(40);
@@ -150,53 +128,14 @@ export default function PromptsPage() {
     return () => document.removeEventListener("mousedown", onDocClick);
   }, []);
 
-  // Models come from the API key saved on the signed-in account.
+  // Keep the selection valid as the shared account model catalog refreshes.
   useEffect(() => {
-    let cancelled = false;
-
-    const hydrateModels = async () => {
-      setModelsLoading(true);
-
-      const cached = loadCachedModels();
-      if (cached.length > 0 && !cancelled) {
-        setAvailableModels(cached);
-        setSelectedModel((prev) => (prev && cached.includes(prev) ? prev : cached[0]));
-      }
-
-      try {
-        await migrateLegacyLocalKeyToAccount();
-        const result = await modelsApi.getGeneral();
-        if (cancelled) return;
-
-        if (result.source !== "account") {
-          setAvailableModels([]);
-          setSelectedModel("");
-          persistAvailableModels([]);
-          return;
-        }
-
-        const models = (result.models ?? [])
-          .map((m) => m.name || m.id)
-          .filter((name): name is string => Boolean(name));
-
-        setAvailableModels(models);
-        persistAvailableModels(models);
-        setSelectedModel((prev) => (prev && models.includes(prev) ? prev : models[0] || ""));
-      } catch {
-        if (!cancelled && cached.length === 0) {
-          setAvailableModels([]);
-          setSelectedModel("");
-        }
-      } finally {
-        if (!cancelled) setModelsLoading(false);
-      }
-    };
-
-    void hydrateModels();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+    setSelectedModel((current) =>
+      current && availableModels.some((model) => model.id === current)
+        ? current
+        : availableModels[0]?.id || "",
+    );
+  }, [availableModels]);
 
   // Cycle inspiration examples
   const handleRefreshExamples = () => {
@@ -612,16 +551,16 @@ export default function PromptsPage() {
               <div className={styles.dropdownMenu} role="listbox">
                 {availableModels.map((model) => (
                   <button
-                    key={model}
+                    key={model.id}
                     type="button"
-                    className={`${styles.dropdownOption} ${selectedModel === model ? styles.dropdownOptionActive : ""}`}
+                    className={`${styles.dropdownOption} ${selectedModel === model.id ? styles.dropdownOptionActive : ""}`}
                     onClick={() => {
-                      setSelectedModel(model);
+                      setSelectedModel(model.id);
                       setModelDropdownOpen(false);
                     }}
                   >
-                    <span>{model}</span>
-                    {selectedModel === model && <Check size={13} />}
+                    <span>{model.name || model.id}</span>
+                    {selectedModel === model.id && <Check size={13} />}
                   </button>
                 ))}
               </div>

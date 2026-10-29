@@ -20,7 +20,7 @@ import { PromptModal } from "@/components/feedback/PromptModal";
 import { useToast } from "@/components/feedback/Toast";
 import { ChangePasswordModal } from "@/components/settings/ChangePasswordModal";
 import { useUsage } from "@/context/UsageContext";
-import { type AvailableModel, modelsApi } from "@/lib/api/models";
+import { useAvailableModels } from "@/hooks/useAvailableModels";
 import { profileApi, resolveAssetUrl, type UserProfile, type UserSession } from "@/lib/api/profile";
 import { settingsApi, type UserSettings } from "@/lib/api/settings";
 import { teamsApi, type TeamView, type TeamMemberView } from "@/lib/api/teams";
@@ -94,10 +94,12 @@ export default function SettingsPage() {
 
   // ── AI model + export format + notifications (all live in /settings) ──
   const [defaultAiModel, setDefaultAiModel] = useState("");
-  const [availableModels, setAvailableModels] = useState<AvailableModel[]>([]);
-  const [modelsProvider, setModelsProvider] = useState<string>("none");
-  const [modelsSource, setModelsSource] = useState<"account" | "server" | undefined>();
-  const [modelsLoading, setModelsLoading] = useState(true);
+  const {
+    models: availableModels,
+    provider: modelsProvider,
+    source: modelsSource,
+    loading: modelsLoading,
+  } = useAvailableModels(!authLoading && Boolean(user?.id));
 
   const [exportFormat, setExportFormat] = useState<UserSettings["preferences"]["defaultExportFormat"]>("markdown");
 
@@ -116,24 +118,11 @@ export default function SettingsPage() {
 
     void (async () => {
       try {
-        const [modelsResult, settingsResult] = await Promise.all([
-          modelsApi.getGeneral(),
-          settingsApi.getUserSettings(),
-        ]);
+        const settingsResult = await settingsApi.getUserSettings();
         if (cancelled) return;
 
-        setAvailableModels(modelsResult.models);
-        setModelsProvider(modelsResult.provider);
-        setModelsSource(modelsResult.source);
-
         const savedModel = settingsResult.data.preferences?.defaultAiModel;
-        if (savedModel && modelsResult.models.some((model) => model.id === savedModel)) {
-          setDefaultAiModel(savedModel);
-        } else if (modelsResult.models[0]) {
-          setDefaultAiModel(modelsResult.models[0].id);
-        } else {
-          setDefaultAiModel("");
-        }
+        setDefaultAiModel(savedModel || "");
 
         setExportFormat(settingsResult.data.preferences?.defaultExportFormat || "markdown");
         if (settingsResult.data.notifications) {
@@ -141,8 +130,6 @@ export default function SettingsPage() {
         }
       } catch {
         // Quiet background catch
-      } finally {
-        if (!cancelled) setModelsLoading(false);
       }
     })();
 
@@ -151,6 +138,15 @@ export default function SettingsPage() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authLoading, user?.id]);
+
+  useEffect(() => {
+    if (modelsLoading) return;
+    setDefaultAiModel((current) =>
+      current && availableModels.some((model) => model.id === current)
+        ? current
+        : availableModels[0]?.id || "",
+    );
+  }, [availableModels, modelsLoading]);
 
   const handleDefaultModelChange = (modelId: string) => {
     setDefaultAiModel(modelId);
