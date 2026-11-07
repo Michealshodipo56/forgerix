@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, LazyMotion, domAnimation, m } from "framer-motion";
+import { FileText, Layers, Check, Sparkles } from "lucide-react";
 import { usePathname } from "next/navigation";
 import React from "react";
 
@@ -28,39 +28,24 @@ export default function AuthLayout({
       <div className={styles.card}>
         <div className={styles.left}>{children}</div>
 
-        <aside className={styles.right} aria-hidden="true">
+        <aside className={styles.right} aria-label="Product blueprint preview">
           <div className={styles.illustration}>
-            <span className={styles.illustrationBadge}>✦ AI-powered planning</span>
-
-            <div className={styles.illustrationCaption}>
-              <LazyMotion features={domAnimation}>
-                <AnimatePresence mode="wait">
-                  <m.p
-                    key={pathname}
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -8 }}
-                    transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-                  >
-                    {caption}
-                  </m.p>
-                </AnimatePresence>
-              </LazyMotion>
-              <div className={styles.illustrationControls}>
-                <div className={styles.dots}>
-                  <span className={styles.dot} />
-                  <span className={`${styles.dot} ${styles.dotActive}`} />
-                  <span className={styles.dot} />
-                </div>
-                <div className={styles.arrows}>
-                  <span className={styles.arrowBtn}>←</span>
-                  <span className={styles.arrowBtn}>→</span>
-                </div>
-              </div>
+            <span className={styles.illustrationBadge}><Sparkles size={14} /> AI-POWERED PLANNING</span>
+            <div className={styles.intro}>
+              <h2>A clear plan.<br />A stronger start.</h2>
+              <p>Turn your ideas into structured product blueprints, ready for what comes next.</p>
             </div>
+            <div className={styles.preview}>
+              <div className={styles.previewHeader}><Layers size={22} /><div><strong>Your product blueprint</strong><span>One idea. A connected plan.</span></div></div>
+              <div className={styles.prompt}><span>THE IDEA</span><p>A workspace that brings your team’s projects, tasks, and decisions together.</p></div>
+              {[["Product requirements", "Define what matters and why."], ["Architecture & design", "Give your idea a solid foundation."], ["Implementation plan", "Break the work into clear next steps."]].map(([title, detail]) => <div className={styles.deliverable} key={title}><FileText size={18} /><div><strong>{title}</strong><span>{detail}</span></div><Check size={15} /></div>)}
+              <div className={styles.previewFooter}>FROM FIRST THOUGHT TO NEXT STEP</div>
+            </div>
+            <div className={styles.panelFooter}>{caption}</div>
           </div>
         </aside>
       </div>
     </div>
   );
 }
+
