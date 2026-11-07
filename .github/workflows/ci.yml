@@ -6,11 +6,9 @@ name: CI/CD Pipeline
 # - security-scan: Run Trivy vulnerability scanner
 # - build-and-push needs: Removed dependency on test and security-scan
 
+# Temporarily manual-only during UI iteration to save Actions minutes.
 on:
-  push:
-    branches: [ main, develop ]
-  pull_request:
-    branches: [ main ]
+  workflow_dispatch:
 
 env:
   NODE_VERSION: '24'
