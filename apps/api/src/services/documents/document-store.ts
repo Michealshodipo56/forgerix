@@ -83,6 +83,9 @@ export class DocumentStore {
       frontend: "frontend_spec",
       api: "api_spec",
       security: "security_spec",
+      scalability: "scalability_analysis",
+      testing: "testing_strategy",
+      devops: "devops_pipeline",
       roadmap: "roadmap",
       prompt_generator: "cursor_prompt",
       validation: "business_analysis", // Store validation results in business analysis
@@ -105,7 +108,10 @@ export class DocumentStore {
       backend: "Backend Architecture",
       frontend: "Frontend Architecture",
       api: "API Specification",
-      security: "Security Architecture",
+      security: "Security Review",
+      scalability: "Scalability Analysis",
+      testing: "Testing Strategy",
+      devops: "DevOps Pipeline",
       roadmap: "Implementation Roadmap",
       prompt_generator: "AI Coding Prompts",
       validation: "Validation Report",
@@ -119,6 +125,7 @@ export class DocumentStore {
    */
   private formatContentForAgent(agentType: AgentType, output: any): string {
     if (typeof output === "string") return output;
+    if (typeof output?.rawMarkdown === "string" && output.rawMarkdown.trim()) return output.rawMarkdown;
     if (agentType === "analyzer") {
       return this.formatAnalyzerOutput(output);
     }

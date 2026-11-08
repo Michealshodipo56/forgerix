@@ -51,6 +51,9 @@ export const agentTypeEnum = pgEnum("agent_type", [
   "roadmap",
   "prompt_generator",
   "validation",
+  "scalability",
+  "testing",
+  "devops",
 ]);
 
 /**
@@ -461,6 +464,9 @@ export const documentTypeEnum = pgEnum("document_type", [
   "cursor_prompt",
   "claude_prompt",
   "copilot_prompt",
+  "scalability_analysis",
+  "testing_strategy",
+  "devops_pipeline",
 ]);
 
 export const documents = pgTable("documents", {

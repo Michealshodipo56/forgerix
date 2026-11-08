@@ -15,6 +15,9 @@ export interface ValidationInput {
   apiOutput: any;
   securityOutput: any;
   roadmapOutput: any;
+  scalabilityOutput?: any;
+  testingOutput?: any;
+  devopsOutput?: any;
 }
 
 export interface ValidationIssue {
@@ -68,6 +71,13 @@ DOCUMENTS TO VALIDATE:
 - API: ${input.apiOutput?.endpoints?.length || 0} endpoints
 - Security: Threat model and controls
 - Roadmap: Implementation plan
+
+ACTUAL DOCUMENT CONTENTS (missing inputs are unavailable, not evidence of a product defect):
+${JSON.stringify(input, null, 2)}
+
+Check the Security Review, Scalability Analysis, Testing Strategy, and DevOps Pipeline when supplied.
+Verify that their findings, test cases, release gates, and operational decisions agree with the PRD and architecture.
+Do not claim tests or deployments were executed merely because a strategy describes them.
 
 Return ONLY this JSON:
 {

@@ -3,6 +3,12 @@
  * wording, stack-oriented prefixes, or billing URLs. */
 export function toUserFacingAIError(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error || "");
+  if (/Required prompt rules unavailable/i.test(message)) {
+    return "The document rules are missing from this deployment. Restore the AgentPrompt files on the API server, then try again.";
+  }
+  if (/document must contain|document missing or empty section/i.test(message)) {
+    return "The AI returned an incomplete document that did not follow the required structure. Try generating it again.";
+  }
   const provider = /anthropic/i.test(message)
     ? "Anthropic"
     : /openrouter/i.test(message)

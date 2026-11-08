@@ -1,4 +1,5 @@
 export { analyzerAgent, AnalyzerAgent, type AnalyzerInput, type AnalyzerOutput } from "./analyzer-agent";
+export { scalabilityAgent, testingAgent, devopsAgent, ReviewDocumentAgent, type ReviewDocumentOutput } from "./review-document-agent";
 export {
   businessAnalysisAgent,
   BusinessAnalysisAgent,

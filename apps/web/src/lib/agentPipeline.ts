@@ -9,6 +9,9 @@ export type BackendAgentType =
   | "frontend"
   | "api"
   | "security"
+  | "scalability"
+  | "testing"
+  | "devops"
   | "roadmap"
   | "prompt_generator"
   | "validation";
@@ -24,6 +27,9 @@ const AGENT_EXECUTION_ORDER: BackendAgentType[] = [
   "frontend",
   "api",
   "security",
+  "scalability",
+  "testing",
+  "devops",
   "roadmap",
   "prompt_generator",
   "validation",
@@ -39,9 +45,9 @@ export const FRONTEND_TO_BACKEND_AGENT: Record<string, BackendAgentType> = {
   "backend-bp": "backend",
   "api-spec": "api",
   security: "security",
-  devops: "roadmap",
-  scalability: "validation",
-  testing: "user_stories",
+  devops: "devops",
+  scalability: "scalability",
+  testing: "testing",
 };
 
 interface StoredAgentConfig {

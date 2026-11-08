@@ -36,6 +36,9 @@ export type AgentType =
   | "frontend"
   | "api"
   | "security"
+  | "scalability"
+  | "testing"
+  | "devops"
   | "roadmap"
   | "prompt_generator"
   | "validation";

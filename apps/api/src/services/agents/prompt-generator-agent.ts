@@ -18,6 +18,9 @@ export interface PromptGeneratorInput {
   apiOutput: any;
   prdOutput?: any;
   securityOutput?: any;
+  scalabilityOutput?: any;
+  testingOutput?: any;
+  devopsOutput?: any;
 }
 
 export interface CodingPrompt {
@@ -83,6 +86,13 @@ ${goals.length ? goals.map((g: string, i: number) => `${i + 1}. ${g}`).join("\n"
 
 NON-GOALS:
 ${outOfScope.length ? outOfScope.map((g: string, i: number) => `${i + 1}. ${g}`).join("\n") : "(none)"}
+
+COMPLETE SECURITY REVIEW (if available):
+${security.rawMarkdown || "No Markdown review supplied; use structured findings below."}
+
+SCALABILITY, TESTING, AND DELIVERY PLANS:
+${JSON.stringify({ scalability: input.scalabilityOutput, testing: input.testingOutput, devops: input.devopsOutput }, null, 2)}
+Preserve their constraints, release gates, and deferred or paused automation. Describe verification as work to perform, not as completed evidence.
 
 TOP SECURITY CONCERNS:
 ${

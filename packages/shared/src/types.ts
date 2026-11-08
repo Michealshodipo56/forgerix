@@ -5,6 +5,9 @@ export type DocumentType =
   | "api"
   | "stories"
   | "security"
+  | "scalability"
+  | "testing"
+  | "devops"
   | "design"
   | "roadmap"
   | "prompts";

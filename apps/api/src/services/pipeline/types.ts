@@ -11,6 +11,9 @@ export type AgentType =
   | "frontend"
   | "api"
   | "security"
+  | "scalability"
+  | "testing"
+  | "devops"
   | "roadmap"
   | "prompt_generator"
   | "validation";
@@ -108,6 +111,9 @@ export const AGENT_EXECUTION_ORDER: AgentType[] = [
   "frontend",
   "api",
   "security",
+  "scalability",
+  "testing",
+  "devops",
   "roadmap",
   "prompt_generator",
   "validation",
@@ -124,7 +130,10 @@ export const AGENT_DEPENDENCIES: Record<AgentType, AgentType[]> = {
   frontend: ["architecture", "backend"],
   api: ["backend", "frontend"],
   security: ["api"],
-  roadmap: ["security"],
+  scalability: ["security"],
+  testing: ["scalability"],
+  devops: ["testing"],
+  roadmap: ["devops"],
   prompt_generator: ["roadmap"],
   validation: ["prompt_generator"],
 };

@@ -95,7 +95,10 @@ const CONTENT_AGENT_DOCS: { agentType: string; title: string }[] = [
   { agentType: "backend", title: "Backend Architecture" },
   { agentType: "frontend", title: "Frontend Architecture" },
   { agentType: "api", title: "API Specification" },
-  { agentType: "security", title: "Security Architecture" },
+  { agentType: "security", title: "Security Review" },
+  { agentType: "scalability", title: "Scalability Analysis" },
+  { agentType: "testing", title: "Testing Strategy" },
+  { agentType: "devops", title: "DevOps Pipeline" },
   { agentType: "roadmap", title: "Implementation Roadmap" },
   { agentType: "prompt_generator", title: "AI Coding Prompts" },
 ];
@@ -103,6 +106,7 @@ const CONTENT_AGENT_DOCS: { agentType: string; title: string }[] = [
 const TITLE_TO_AGENT: Record<string, string> = {
   "Project Analysis": "analyzer",
   "Validation Report": "validation",
+  "Security Architecture": "security",
   ...Object.fromEntries(CONTENT_AGENT_DOCS.map((d) => [d.title, d.agentType])),
 };
 

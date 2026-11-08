@@ -12,11 +12,12 @@ import {
   backendAgent,
   frontendAgent,
   apiAgent,
-  securityAgent,
   roadmapAgent,
   promptGeneratorAgent,
   validationAgent,
 } from "../agents";
+import { ReviewDocumentAgent } from "../agents/review-document-agent";
+import { DOCUMENT_RULE_FILES, isReviewDocumentAgent, requireDocumentRules } from "../agents/document-rules";
 import { getAIProvider } from "../ai/factory";
 import { resolveServerProviderConfig } from "../ai/provider-config";
 import { toUserFacingAIError } from "../ai/user-facing-error";
@@ -414,13 +415,27 @@ export class PipelineOrchestrator {
 
         const prerequisitesReady = agentScheduler.getTransitiveDependencies(agentType)
           .every((dependency) => Boolean(context.documents[dependency]));
-        if (agentType !== "analyzer" && !prerequisitesReady) {
+        const reviewer = isReviewDocumentAgent(agentType) ? new ReviewDocumentAgent(agentType) : null;
+        if (reviewer) {
+          // These specialists must use their rules even for a single-document run.
+          await agentExecutionTracker.updateExecution(execution.id, { status: "generating" });
+          const reviewInput = {
+            projectName: context.projectName,
+            projectDescription: context.projectDescription,
+            documents: context.documents,
+            techPreferences: context.techPreferences,
+            scaleTarget: context.scaleTarget,
+          };
+          output = await reviewer.execute(aiProvider, reviewInput, agentContext);
+          const estimate = reviewer.getTokenEstimate(reviewInput);
+          tokensUsed = output.usage?.totalTokens ?? estimate.input + estimate.output;
+        } else if (agentType !== "analyzer" && !prerequisitesReady) {
           // Write an enabled document directly from the idea and available
           // analysis when its usual prerequisites were toggled off.
           await agentExecutionTracker.updateExecution(execution.id, { status: "generating" });
           const response = await aiProvider.generate([
-            { role: "system", content: `You are an expert product and software architect. Write only the requested ${agentScheduler.getAgentDisplayName(agentType)} document in comprehensive Markdown. Do not generate other documents.` },
-            { role: "user", content: `Project: ${context.projectName}\nIdea: ${context.projectDescription}\nProject Analysis: ${JSON.stringify(context.documents.analyzer || {})}\nTechnology preferences: ${JSON.stringify(context.techPreferences || {})}\nWrite the ${agentScheduler.getAgentDisplayName(agentType)} with concrete, project-specific details.` },
+            { role: "system", content: DOCUMENT_RULE_FILES[agentType] ? requireDocumentRules(agentType) : `You are an expert product and software architect. Write only the requested ${agentScheduler.getAgentDisplayName(agentType)} document in comprehensive Markdown. Do not generate other documents.` },
+            { role: "user", content: `Project: ${context.projectName}\nIdea: ${context.projectDescription}\nAvailable upstream documents: ${JSON.stringify(context.documents)}\nTechnology preferences: ${JSON.stringify(context.techPreferences || {})}\nWrite the ${agentScheduler.getAgentDisplayName(agentType)} with concrete, project-specific details.` },
           ], { model: agentModel, temperature: 0.5, maxTokens: 4000 });
           output = response.content;
           tokensUsed = response.usage?.totalTokens || 0;
@@ -758,60 +773,6 @@ export class PipelineOrchestrator {
             backendOutput,
           });
           tokensUsed = estimate.input + estimate.output;
-        } else if (agentType === "security") {
-          // Use real Security Agent
-          const analyzerOutput = context.documents.analyzer;
-          const prdOutput = context.documents.prd;
-          const architectureOutput = context.documents.architecture;
-          const databaseOutput = context.documents.database;
-          const backendOutput = context.documents.backend;
-          const apiOutput = context.documents.api;
-
-          if (!analyzerOutput) {
-            throw new Error("Analyzer output not found in context");
-          }
-          if (!prdOutput) {
-            throw new Error("PRD output not found in context");
-          }
-          if (!architectureOutput) {
-            throw new Error("Architecture output not found in context");
-          }
-          if (!databaseOutput) {
-            throw new Error("Database output not found in context");
-          }
-          if (!backendOutput) {
-            throw new Error("Backend output not found in context");
-          }
-          if (!apiOutput) {
-            throw new Error("API output not found in context");
-          }
-
-          output = await securityAgent.execute(
-            aiProvider,
-            {
-              projectName: context.projectName,
-              projectDescription: context.projectDescription,
-              analyzerOutput,
-              prdOutput,
-              architectureOutput,
-              databaseOutput,
-              backendOutput,
-              apiOutput,
-            },
-            agentContext
-          );
-
-          const estimate = securityAgent.getTokenEstimate({
-            projectName: context.projectName,
-            projectDescription: context.projectDescription,
-            analyzerOutput,
-            prdOutput,
-            architectureOutput,
-            databaseOutput,
-            backendOutput,
-            apiOutput,
-          });
-          tokensUsed = estimate.input + estimate.output;
         } else if (agentType === "roadmap") {
           // Use real Roadmap Agent
           const analyzerOutput = context.documents.analyzer;
@@ -856,6 +817,10 @@ export class PipelineOrchestrator {
               databaseOutput,
               backendOutput,
               frontendOutput,
+              securityOutput: context.documents.security,
+              scalabilityOutput: context.documents.scalability,
+              testingOutput: context.documents.testing,
+              devopsOutput: context.documents.devops,
             },
             agentContext
           );
@@ -870,6 +835,10 @@ export class PipelineOrchestrator {
             databaseOutput,
             backendOutput,
             frontendOutput,
+            securityOutput: context.documents.security,
+            scalabilityOutput: context.documents.scalability,
+            testingOutput: context.documents.testing,
+            devopsOutput: context.documents.devops,
           });
           tokensUsed = estimate.input + estimate.output;
         } else if (agentType === "prompt_generator") {
@@ -913,6 +882,9 @@ export class PipelineOrchestrator {
               apiOutput,
               prdOutput: context.documents.prd,
               securityOutput: context.documents.security,
+              scalabilityOutput: context.documents.scalability,
+              testingOutput: context.documents.testing,
+              devopsOutput: context.documents.devops,
             },
             agentContext
           );
@@ -928,6 +900,9 @@ export class PipelineOrchestrator {
             apiOutput,
             prdOutput: context.documents.prd,
             securityOutput: context.documents.security,
+            scalabilityOutput: context.documents.scalability,
+            testingOutput: context.documents.testing,
+            devopsOutput: context.documents.devops,
           });
           tokensUsed = estimate.input + estimate.output;
         } else if (agentType === "validation") {
@@ -994,6 +969,9 @@ export class PipelineOrchestrator {
               apiOutput,
               securityOutput,
               roadmapOutput,
+              scalabilityOutput: context.documents.scalability,
+              testingOutput: context.documents.testing,
+              devopsOutput: context.documents.devops,
             },
             agentContext
           );
@@ -1012,6 +990,9 @@ export class PipelineOrchestrator {
             apiOutput,
             securityOutput,
             roadmapOutput,
+            scalabilityOutput: context.documents.scalability,
+            testingOutput: context.documents.testing,
+            devopsOutput: context.documents.devops,
           });
           tokensUsed = estimate.input + estimate.output;
         } else {
@@ -1086,7 +1067,7 @@ export class PipelineOrchestrator {
         // Bad credentials, denied model access, and unsupported providers will
         // not improve with another identical call. Fail promptly with the
         // provider's actionable message instead of leaving a 0% card running.
-        const permanentFailure = /HTTP (401|403|404)\b|Invalid Key|Unsupported AI provider|No AI API key|no credits|credits remaining|insufficient[_ ]quota|billing/i.test(rawMessage);
+        const permanentFailure = /HTTP (401|403|404)\b|Invalid Key|Unsupported AI provider|No AI API key|no credits|credits remaining|insufficient[_ ]quota|billing|Required prompt rules unavailable/i.test(rawMessage);
         if (permanentFailure || retryCount >= MAX_RETRY_COUNT) {
           if (executionId) {
             try {
@@ -1128,7 +1109,7 @@ Tech Preferences: ${JSON.stringify(context.techPreferences, null, 2)}
 Scale Target: ${context.scaleTarget}
 `;
 
-    const agentPrompts: Record<AgentType, string> = {
+    const agentPrompts: Partial<Record<AgentType, string>> = {
       analyzer: `${basePrompt}
 
 Analyze this project and provide:
