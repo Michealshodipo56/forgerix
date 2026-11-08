@@ -291,14 +291,20 @@
 }
 
 .navbar {
+  container: landing-nav / inline-size;
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: clamp(16px, 2vw, 32px);
+  width: 100%;
+  min-width: 0;
   position: relative;
   z-index: 80;
 }
 
 .logo {
+  flex-shrink: 0;
+  white-space: nowrap;
   font-family: var(--font-heading);
   font-weight: 900;
   font-size: 1.05rem;
@@ -315,7 +321,12 @@
 
 .navLinks {
   display: flex;
-  gap: 3.5rem;
+  justify-content: center;
+  flex: 1;
+  gap: clamp(1rem, 3vw, 3.5rem);
+  margin: 0;
+  padding: 0;
+  white-space: nowrap;
   list-style: none;
   font-size: 0.72rem;
   font-weight: 700;
@@ -354,9 +365,15 @@
 }
 
 .navRight {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: 12px;
+}
+
+.navRight .btnPill {
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .btnPill {
@@ -394,6 +411,7 @@
 }
 
 .hamburgerCircle {
+  flex-shrink: 0;
   width: 44px;
   height: 44px;
   border-radius: 50%;
@@ -438,7 +456,11 @@
   position: absolute;
   top: calc(100% + 12px);
   right: 0;
-  width: min(320px, calc(100vw - 8vw));
+  width: min(320px, 100%);
+  max-height: calc(100vh - 100px);
+  max-height: calc(100dvh - 100px - env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
   z-index: 95;
   display: flex;
   flex-direction: column;
@@ -450,21 +472,27 @@
   -webkit-backdrop-filter: blur(24px);
   border: 1px solid var(--glass-border);
   box-shadow: 0 24px 60px rgba(16, 16, 24, 0.16);
+  visibility: hidden;
   opacity: 0;
   transform: translateY(-8px) scale(0.98);
   transform-origin: top right;
   pointer-events: none;
   transition: opacity 0.22s cubic-bezier(0.22, 1, 0.36, 1),
-    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s linear 0.22s;
 }
 
 .mobileMenuOpen {
+  visibility: visible;
+  transition-delay: 0s;
   opacity: 1;
   transform: translateY(0) scale(1);
   pointer-events: auto;
 }
 
 .mobileMenuLinks {
+  margin: 0;
+  padding: 0;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -1076,6 +1104,21 @@
   flex-shrink: 0;
 }
 
+/* Collapse the link row when the header itself runs out of room. */
+@container landing-nav (max-width: 960px) {
+  .navLinks {
+    display: none;
+  }
+}
+
+@supports not (container-type: inline-size) {
+  @media (max-width: 1200px) {
+    .navLinks {
+      display: none;
+    }
+  }
+}
+
 @media (max-width: 1100px) {
   .heroRight {
     left: 45%;
@@ -1088,13 +1131,6 @@
 
 @media (max-width: 900px) {
   .glassRail {
-    display: none;
-  }
-
-  /* The full link row needs the width the sidebar's reserved padding was
-     giving it — once that's gone, switch to the hamburger menu right away
-     instead of leaving a gap where the links no longer fit. */
-  .navLinks {
     display: none;
   }
 
@@ -1119,12 +1155,6 @@
     padding: 0.55rem 0.95rem;
     font-size: 0.62rem;
     letter-spacing: 0.02em;
-  }
-
-  .hamburgerCircle {
-    width: 40px;
-    height: 40px;
-    flex-shrink: 0;
   }
 
   .hero {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { AppEntryLink as Link } from "./AppEntryLink";
 import styles from "./landing.module.css";
@@ -24,21 +24,39 @@ function scrollToSection(e: React.MouseEvent<HTMLAnchorElement>, href: string) {
 
 export function LandingNavbar() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const navRef = useRef<HTMLElement>(null);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    document.body.style.overflow = menuOpen ? "hidden" : "";
+    if (!menuOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     return () => {
-      document.body.style.overflow = "";
+      document.body.style.overflow = previousOverflow;
     };
   }, [menuOpen]);
 
   useEffect(() => {
     if (!menuOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setMenuOpen(false);
+      if (e.key === "Escape") {
+        setMenuOpen(false);
+        menuButtonRef.current?.focus();
+      }
+    };
+    const closeOutside = (event: Event) => {
+      if (event.target instanceof Node && !navRef.current?.contains(event.target)) {
+        setMenuOpen(false);
+      }
     };
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("focusin", closeOutside);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("pointerdown", closeOutside);
+      document.removeEventListener("focusin", closeOutside);
+    };
   }, [menuOpen]);
 
   function handleNavClick(e: React.MouseEvent<HTMLAnchorElement>, href: string) {
@@ -47,7 +65,7 @@ export function LandingNavbar() {
   }
 
   return (
-    <nav className={styles.navbar}>
+    <nav ref={navRef} className={styles.navbar} aria-label="Main navigation">
       <Link href="/" className={styles.logo}>
         PROMPTFORGE<span className={styles.logoMark}>®</span>
       </Link>
@@ -70,6 +88,7 @@ export function LandingNavbar() {
           GET STARTED <span className={styles.arrowSymbol}>↗</span>
         </Link>
         <button
+          ref={menuButtonRef}
           className={`${styles.hamburgerCircle} ${menuOpen ? styles.hamburgerActive : ""}`}
           type="button"
           aria-label={menuOpen ? "Close menu" : "Open menu"}
