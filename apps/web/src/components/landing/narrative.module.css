@@ -4,12 +4,10 @@
   --line: rgba(70, 49, 111, 0.17);
   --accent: #5b42f3;
   color: var(--ink);
-  background: linear-gradient(
-    #d4ccf0 0%,
-    #eee9fa 16%,
-    #e6def7 64%,
-    #ded4f5 100%
-  );
+  background:
+    radial-gradient(ellipse at 0% 20%, #baa2ee55, transparent 35%),
+    radial-gradient(ellipse at 100% 60%, #c0a7ec55, transparent 32%),
+    linear-gradient(#d4ccf0 0%, #eee9fa 16%, #e6def7 64%, #ded4f5 100%);
   position: relative;
   z-index: 2;
   font-family: var(--font-body);
@@ -17,6 +15,18 @@
 .narrative * {
   box-sizing: border-box;
   min-width: 0;
+}
+.narrative::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  background-image:
+    linear-gradient(#62488d07 1px, transparent 1px),
+    linear-gradient(90deg, #62488d07 1px, transparent 1px);
+  background-size: 80px 80px;
+  mask-image: linear-gradient(transparent, #000 15%, #000 85%, transparent);
 }
 .narrative :is(button, a, select, summary):focus-visible {
   outline: 3px solid #7358ff;
@@ -870,6 +880,8 @@
   grid-template-columns: 0.85fr 1.15fr;
   gap: 70px;
   padding-top: 30px;
+  position: relative;
+  align-items: start;
 }
 .faq .sectionLabel {
   margin-bottom: 30px;
@@ -882,6 +894,276 @@
 }
 .question:last-child {
   border-bottom: 1px solid var(--line);
+}
+.faqAside {
+  display: grid;
+  gap: 30px;
+}
+.faqField {
+  position: relative;
+  overflow: hidden;
+  border-radius: 14px;
+  padding: 22px;
+  background:
+    radial-gradient(ellipse at 65% 35%, #7854ab50, transparent 65%), #2a203c;
+  color: #e6d9ff;
+  box-shadow: 0 16px 40px #4c296b18;
+  border: 1px solid #b099d650;
+}
+.faqField::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(#ceb3ff09 1px, transparent 1px),
+    linear-gradient(90deg, #ceb3ff09 1px, transparent 1px);
+  background-size: 25px 25px;
+}
+.faqFieldMeta {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font: 7px var(--font-mono);
+  letter-spacing: 0.08em;
+  color: #c0a9da;
+}
+.faqSculpture {
+  width: 100%;
+  height: 190px;
+  display: block;
+  position: relative;
+  margin: 12px 0;
+}
+.faqFieldCaption {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+}
+.faqFieldCaption span {
+  font: 8px var(--font-mono);
+  letter-spacing: 0.1em;
+  color: #ba9ce0;
+}
+.faqFieldCaption h3 {
+  font: 500 17px/1.5 var(--font-heading);
+  letter-spacing: -0.04em;
+  color: #f1e8ff;
+  margin: 7px 0 0;
+}
+.faqFieldCaption > button {
+  min-width: 44px;
+  height: 44px;
+  border: 1px solid #bd9ce347;
+  background: #c6a0ff12;
+  color: #e3ceff;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  transition:
+    background 0.2s,
+    transform 0.2s;
+}
+.faqFieldCaption > button:hover {
+  background: #c6a0ff30;
+  transform: translateX(2px);
+}
+.faqFieldIndex {
+  position: relative;
+  display: flex;
+  margin-top: 12px;
+  gap: 3px;
+}
+.faqFieldIndex button {
+  background: none;
+  border: 0;
+  padding: 0 3px;
+  flex: 1;
+  min-height: 30px;
+}
+.faqFieldIndex button > span {
+  display: block;
+  height: 2px;
+  background: #bc9dd83d;
+  transition: background 0.2s;
+}
+.faqFieldIndex button[aria-pressed="true"] > span {
+  background: #d5b8ff;
+}
+.faqAnswers {
+  border-top: 1px solid var(--line);
+}
+.faqAnswers .question {
+  border-top: 0;
+  border-bottom: 1px solid var(--line);
+  transition:
+    background 0.2s,
+    box-shadow 0.2s;
+}
+.faqAnswers .question:hover {
+  background: #ffffff28;
+}
+.faqAnswers .questionOpen {
+  background: #f8f3ff85;
+  border-radius: 8px;
+  border-color: transparent;
+  box-shadow:
+    0 8px 28px #5e36780a,
+    inset 3px 0 #8b67dc;
+}
+.questionButton {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: #251735;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-height: 76px;
+  padding: 18px 18px;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  line-height: 1.6;
+}
+.questionButton > span:nth-child(2) {
+  flex: 1;
+}
+.questionButton .plus {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  background: #e4d8f5;
+  border-radius: 50%;
+  font-size: 19px;
+  flex-shrink: 0;
+}
+.questionOpen .questionButton .plus {
+  background: #6945ce;
+  color: #fff;
+}
+.answerReveal {
+  overflow: hidden;
+}
+.answerReveal p {
+  font-size: 13px;
+  line-height: 1.85;
+  margin: 0;
+  padding: 0 30px 24px 52px;
+}
+.prices {
+  background: #f7f0ff35;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 16px 40px #69409908;
+}
+.prices > div:nth-child(2) {
+  background: linear-gradient(145deg, #f9f4ffad, #d4c1ed70);
+}
+.price {
+  position: relative;
+}
+.price::after {
+  content: "↗";
+  position: absolute;
+  top: 30px;
+  right: 24px;
+  color: #9c80c3;
+  font-size: 24px;
+}
+.narrative .closing {
+  background-image:
+    linear-gradient(90deg, #d8cbeecc, #d8cbee60),
+    url("/landing/background.webp");
+  background-size: cover;
+  background-position: center 42%;
+}
+.chapterNav > div {
+  gap: 22px;
+}
+@media (max-width: 900px) {
+  .faq {
+    grid-template-columns: 1fr;
+    gap: 30px;
+  }
+  .faqAside {
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+    gap: 28px;
+  }
+  .faqField {
+    padding: 18px;
+  }
+  .faqSculpture {
+    height: 145px;
+  }
+  .chapterBrand {
+    display: none;
+  }
+  .chapterNav > div {
+    width: 100%;
+    overflow-x: auto;
+    justify-content: flex-start;
+    gap: 22px;
+    scrollbar-width: thin;
+  }
+  .chapterNav a {
+    flex-shrink: 0;
+  }
+}
+@media (max-width: 600px) {
+  .faqAside {
+    grid-template-columns: 1fr;
+    gap: 22px;
+  }
+  .faqField {
+    display: grid;
+    grid-template-columns: 45% 55%;
+    padding: 16px;
+    align-items: center;
+  }
+  .faqFieldMeta {
+    grid-column: 1/-1;
+    font-size: 6px;
+  }
+  .faqSculpture {
+    height: 140px;
+    margin: 10px 0 0;
+  }
+  .faqFieldCaption {
+    padding-left: 8px;
+    gap: 8px;
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .faqFieldCaption h3 {
+    font-size: 14px;
+  }
+  .faqFieldCaption span {
+    font-size: 7px;
+  }
+  .faqFieldCaption > button {
+    min-width: 36px;
+    height: 36px;
+  }
+  .faqFieldIndex {
+    grid-column: 1/-1;
+    margin-top: 0;
+  }
+  .questionButton {
+    gap: 10px;
+    min-height: 72px;
+    padding: 16px 12px;
+    font-size: 12px !important;
+  }
+  .answerReveal p {
+    padding: 0 22px 22px 37px;
+    font-size: 12px;
+  }
 }
 .question summary {
   list-style: none;

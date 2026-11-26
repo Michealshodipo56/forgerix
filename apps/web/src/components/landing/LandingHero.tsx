@@ -56,7 +56,7 @@ export function LandingHero() {
 
   useEffect(() => {
     if (shouldReduceMotion) return;
-    const desktop = window.matchMedia("(min-width: 601px)");
+    const desktop = window.matchMedia("(min-width: 901px)");
     let interval: ReturnType<typeof setInterval> | undefined;
     const sync = () => {
       clearInterval(interval);

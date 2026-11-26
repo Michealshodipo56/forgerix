@@ -613,6 +613,167 @@ function Pricing() {
   );
 }
 
+function LandingQuestions() {
+  const [active, setActive] = useState<number | null>(0);
+  const reduced = useReducedMotion();
+  const topics = [
+    "THE OUTPUT",
+    "THE PIPELINE",
+    "YOUR MODELS",
+    "BACKGROUND JOBS",
+    "PROJECT MEMORY",
+    "THE HANDOFF",
+  ];
+  const selected = active ?? 0;
+  return (
+    <section id="faq" className={`${s.section} ${s.faq}`}>
+      <Reveal className={s.faqAside}>
+        <div>
+          <SectionLabel number="06">A LITTLE MORE CLARITY</SectionLabel>
+          <h2>
+            Good questions.
+            <br />
+            <em>Clear answers.</em>
+          </h2>
+        </div>
+        <div className={s.faqField}>
+          <div className={s.faqFieldMeta}>
+            <span>PROMPTFORGE / FIELD NOTES</span>
+            <span>0{selected + 1} — 06</span>
+          </div>
+          <svg
+            className={s.faqSculpture}
+            viewBox="0 0 360 220"
+            fill="none"
+            aria-hidden="true"
+          >
+            <defs>
+              <linearGradient
+                id="faq-sheet"
+                x1="40"
+                y1="0"
+                x2="300"
+                y2="210"
+                gradientUnits="userSpaceOnUse"
+              >
+                <stop stopColor="#ddd0ff" stopOpacity=".6" />
+                <stop offset="1" stopColor="#8b6fe8" stopOpacity=".03" />
+              </linearGradient>
+            </defs>
+            <path
+              d="M180 10V211M22 112H338"
+              stroke="#cbb8ff"
+              strokeOpacity=".13"
+              strokeDasharray="3 5"
+            />
+            {[2, 1, 0].map((layer) => (
+              <m.g
+                key={layer}
+                animate={{ y: reduced ? 0 : selected % 3 === layer ? -8 : 0 }}
+                transition={{ duration: 0.4 }}
+              >
+                <path
+                  d={`M58 ${90 + layer * 31}L180 ${32 + layer * 31}L302 ${90 + layer * 31}L180 ${148 + layer * 31}Z`}
+                  fill="url(#faq-sheet)"
+                  stroke={selected % 3 === layer ? "#cfbbff" : "#9b80db"}
+                  strokeWidth={selected % 3 === layer ? 1.4 : 0.7}
+                />
+                <path
+                  d={`M94 ${90 + layer * 31}L180 ${49 + layer * 31}L266 ${90 + layer * 31}L180 ${131 + layer * 31}Z`}
+                  stroke="#d2bfff"
+                  strokeOpacity=".25"
+                  strokeDasharray="3 4"
+                />
+                <circle
+                  cx="180"
+                  cy={90 + layer * 31}
+                  r={selected % 3 === layer ? 7 : 4}
+                  fill={selected % 3 === layer ? "#d7c5ff" : "#9274cb"}
+                />
+                <path
+                  d={`M180 ${90 + layer * 31}L222 ${70 + layer * 31}M180 ${90 + layer * 31}L138 ${110 + layer * 31}`}
+                  stroke="#e3d5ff"
+                  strokeOpacity=".45"
+                />
+              </m.g>
+            ))}
+            <circle cx="58" cy="90" r="3" fill="#cab4ff" />
+            <circle cx="302" cy="152" r="3" fill="#cab4ff" />
+          </svg>
+          <div className={s.faqFieldCaption}>
+            <div>
+              <span>{topics[selected]}</span>
+              <h3>Clarity at every layer.</h3>
+            </div>
+            <button
+              aria-label="Explore the next question"
+              onClick={() => setActive((selected + 1) % questions.length)}
+            >
+              <ArrowRight size={19} />
+            </button>
+          </div>
+          <div className={s.faqFieldIndex}>
+            {topics.map((topic, index) => (
+              <button
+                key={topic}
+                aria-label={`Read ${topic.toLowerCase()} question`}
+                aria-pressed={active === index}
+                onClick={() => setActive(index)}
+              >
+                <span />
+              </button>
+            ))}
+          </div>
+        </div>
+      </Reveal>
+      <div className={s.faqAnswers}>
+        {questions.map(([q, a], i) => {
+          const open = active === i;
+          return (
+            <div
+              key={q}
+              className={`${s.question} ${open ? s.questionOpen : ""}`}
+            >
+              <button
+                className={s.questionButton}
+                id={`question-${i}`}
+                aria-expanded={open}
+                aria-controls={`answer-${i}`}
+                onClick={() => setActive(open ? null : i)}
+              >
+                <span className={s.questionNumber}>0{i + 1}</span>
+                <span>{q}</span>
+                <span className={s.plus} aria-hidden="true">
+                  {open ? "−" : "+"}
+                </span>
+              </button>
+              <AnimatePresence initial={false}>
+                {open && (
+                  <m.div
+                    id={`answer-${i}`}
+                    role="region"
+                    aria-labelledby={`question-${i}`}
+                    initial={{
+                      height: reduced ? "auto" : 0,
+                      opacity: reduced ? 1 : 0,
+                    }}
+                    animate={{ height: "auto", opacity: 1 }}
+                    exit={{ height: reduced ? "auto" : 0, opacity: 0 }}
+                    transition={{ duration: reduced ? 0 : 0.25 }}
+                    className={s.answerReveal}
+                  >
+                    <p>{a}</p>
+                  </m.div>
+                )}
+              </AnimatePresence>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
 export function LandingNarrative() {
   const [idea, setIdea] = useState(0);
   const reduced = useReducedMotion();
@@ -869,32 +1030,7 @@ export function LandingNarrative() {
         </div>
       </section>
       <Pricing />
-      <section id="faq" className={`${s.section} ${s.faq}`}>
-        <Reveal>
-          <SectionLabel number="06">A LITTLE MORE CLARITY</SectionLabel>
-          <h2>
-            Good questions.
-            <br />
-            <em>Clear answers.</em>
-          </h2>
-        </Reveal>
-        <div>
-          {questions.map(([q, a], i) => (
-            <details key={q} className={s.question}>
-              <summary>
-                <span className={s.questionNumber}>
-                  {String(i + 1).padStart(2, "0")}
-                </span>
-                {q}
-                <span className={s.plus} aria-hidden="true">
-                  +
-                </span>
-              </summary>
-              <p>{a}</p>
-            </details>
-          ))}
-        </div>
-      </section>
+      <LandingQuestions />
       <section className={s.closing}>
         <Reveal>
           <span className={s.mono}>WHERE IDEAS MEET ENGINEERING</span>

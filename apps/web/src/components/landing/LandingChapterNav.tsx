@@ -9,6 +9,9 @@ const chapters = [
   { id: "platform", label: "The idea" },
   { id: "agents", label: "The pipeline" },
   { id: "product", label: "The blueprint" },
+  { id: "features", label: "Your workflow" },
+  { id: "pricing", label: "Plans" },
+  { id: "faq", label: "Answers" },
 ];
 
 export function LandingChapterNav() {
@@ -45,12 +48,10 @@ export function LandingChapterNav() {
             aria-current={active === chapter.id ? "step" : undefined}
             onClick={(event) => {
               event.preventDefault();
-              document
-                .getElementById(chapter.id)
-                ?.scrollIntoView({
-                  behavior: reduced ? "auto" : "smooth",
-                  block: "start",
-                });
+              document.getElementById(chapter.id)?.scrollIntoView({
+                behavior: reduced ? "auto" : "smooth",
+                block: "start",
+              });
               setActive(chapter.id);
             }}
           >

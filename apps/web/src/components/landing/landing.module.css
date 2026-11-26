@@ -1299,7 +1299,7 @@
 }
 
 /* Mobile has its own editorial composition, while desktop retains the hero. */
-@media (max-width: 600px) {
+@media (max-width: 900px) {
   .frame {
     min-height: auto;
     padding: 18px 20px 22px;

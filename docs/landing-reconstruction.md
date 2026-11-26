@@ -79,3 +79,15 @@ The next phase remains visual approval of this landing page; no other applicatio
 - Browser checks verified idea switching, pinned chapter navigation (top = 0 while scrolled), active chapter feedback, automatic preview playback, and mobile menu/Escape behavior. No horizontal overflow appeared at measured CSS widths 389, 429, 768, 1023, 1280, and 1440.
 - Updated screenshots: `artifacts/landing/refinement/phone-hero.png` (389px phone viewport, clipped to exclude the scrollbar) and `artifacts/landing/refinement/desktop-final.png`.
 - Independent TypeScript, targeted ESLint, and the production build passed. The refined landing route is 15.4 kB with 387 kB first-load JavaScript. Exact 320px and Lighthouse measurements remain outside the completed checks.
+
+## 900px breakpoint and visual-depth follow-up
+
+- The alternate hero composition now applies at widths up to and including 900px. Desktop headline rotation starts at 901px.
+- The FAQ includes a custom layered blueprint drawing that responds to the selected topic, an accessible accordion with animated answers, topic index controls, and a next-question action.
+- Faint drafting-grid texture and directional lavender lighting connect the lower sections. Pricing has differentiated surface depth, and the closing CTA uses the existing hero artwork.
+- Chapter navigation now tracks all six sections, so Answers is highlighted at the FAQ rather than leaving The blueprint selected.
+- Browser measurements verified alternate hero visibility at exactly 900px, desktop visibility at 901px, and no horizontal overflow at 389, 768, 900, 901, and 1440 CSS pixels.
+- The next-question interaction opened question two and updated the visual caption to THE PIPELINE. Targeted ESLint passed.
+- A development chunk-load overlay appeared after the development server was stopped for the production build; final visual evidence is captured after reloading the production server, rather than treating that stale browser state as an application defect.
+- Final production build passed, including TypeScript validation and static page generation. The landing route is 16.5 kB with 388 kB first-load JavaScript. Production returned HTTP 200, and the refreshed browser preview displayed without the stale development overlay.
+- Final visual evidence: `artifacts/landing/field-notes/faq-desktop.jpg`. It shows the linked blueprint visual, expanded answer, chapter navigation, and artwork-backed closing section.
