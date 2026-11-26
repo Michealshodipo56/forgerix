@@ -1,6 +1,13 @@
 "use client";
 
-import { ArrowUp, Box, FileText, HelpCircle, Home, LayoutGrid } from "lucide-react";
+import {
+  ArrowUp,
+  Box,
+  FileText,
+  HelpCircle,
+  Home,
+  LayoutGrid,
+} from "lucide-react";
 import Link from "next/link";
 
 import styles from "./landing.module.css";
@@ -14,13 +21,22 @@ const RAIL_LINKS = [
 
 export function GlassRail() {
   const scrollToTop = () => {
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({
+      top: 0,
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "auto"
+        : "smooth",
+    });
   };
 
   return (
     <aside className={styles.glassRail} aria-label="Site sidebar">
       <div className={styles.railTop}>
-        <Link href="/" aria-label="PromptForge Home" className={styles.railLogoLink}>
+        <Link
+          href="/"
+          aria-label="PromptForge Home"
+          className={styles.railLogoLink}
+        >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src="/landing/logo.webp"
@@ -41,7 +57,12 @@ export function GlassRail() {
           <Home size={16} />
         </Link>
         {RAIL_LINKS.map(({ href, label, icon: Icon }) => (
-          <a key={href} href={href} aria-label={label} className={styles.railIconBox}>
+          <a
+            key={href}
+            href={href}
+            aria-label={label}
+            className={styles.railIconBox}
+          >
             <Icon size={16} />
           </a>
         ))}

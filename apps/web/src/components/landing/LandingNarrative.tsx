@@ -1,0 +1,844 @@
+"use client";
+
+import { AnimatePresence, m, useReducedMotion } from "framer-motion";
+import {
+  ArrowDown,
+  ArrowRight,
+  ArrowUpRight,
+  Check,
+  CheckCheck,
+  ChevronRight,
+  Code2,
+  Copy,
+  Database,
+  Download,
+  FileText,
+  GitBranch,
+  Github,
+  Layers,
+  Play,
+  RotateCcw,
+  ShieldCheck,
+  Sparkles,
+  Workflow,
+} from "lucide-react";
+import { useEffect, useState } from "react";
+
+import { AppEntryLink } from "./AppEntryLink";
+import s from "./narrative.module.css";
+import { Reveal } from "./Reveal";
+
+const agents = [
+  {
+    name: "Project analysis",
+    role: "Make the idea precise.",
+    detail:
+      "Identify the problem, audience, scope, and assumptions before the other agents begin.",
+    output: "project-analysis.md",
+    icon: Sparkles,
+  },
+  {
+    name: "Product requirements",
+    role: "Define what needs to exist.",
+    detail:
+      "Translate the project context into requirements, user journeys, and acceptance criteria.",
+    output: "product-requirements.md",
+    icon: FileText,
+  },
+  {
+    name: "System architecture",
+    role: "Connect the moving parts.",
+    detail:
+      "Describe service boundaries, technical decisions, and the flow of information through the system.",
+    output: "system-architecture.md",
+    icon: Layers,
+  },
+  {
+    name: "Database design",
+    role: "Give the data a structure.",
+    detail:
+      "Model entities, relationships, and constraints using the same requirements as the rest of the blueprint.",
+    output: "database-schema.md",
+    icon: Database,
+  },
+  {
+    name: "Security architecture",
+    role: "Design for the edge cases.",
+    detail:
+      "Map authentication, authorization, and data protection decisions to the proposed architecture.",
+    output: "security-architecture.md",
+    icon: ShieldCheck,
+  },
+  {
+    name: "Implementation prompts",
+    role: "Make the plan actionable.",
+    detail:
+      "Turn the engineering documents into structured instructions you can take into your coding workflow.",
+    output: "coding-prompts.md",
+    icon: Code2,
+  },
+];
+
+const documents = [
+  {
+    label: "Requirements",
+    file: "product-requirements.md",
+    heading: "A focused workspace for teams.",
+    caption: "01 / PRODUCT REQUIREMENTS",
+    body: "Orbit gives small teams one place to plan projects, assign work, and keep delivery visible.",
+    sections: [
+      "Create a workspace and invite collaborators",
+      "Organize tasks by project and delivery stage",
+      "Assign ownership and track activity",
+    ],
+    code: "Acceptance criteria\n✓ Workspace access is restricted to members\n✓ Each task has an owner and a status\n✓ Changes appear in the project activity log",
+  },
+  {
+    label: "Architecture",
+    file: "system-architecture.md",
+    heading: "A system with clear boundaries.",
+    caption: "02 / SYSTEM ARCHITECTURE",
+    body: "A React client communicates with the application API. The API verifies the session before reading or changing workspace data.",
+    sections: [
+      "Client → authenticated API → PostgreSQL",
+      "Background jobs handle long-running operations",
+      "Workspace membership controls data access",
+    ],
+    code: "web-client\n    ↓ HTTPS\napplication-api ──→ background-worker\n    ↓                   ↓\nPostgreSQL ←────── job-results",
+  },
+  {
+    label: "Database",
+    file: "database-schema.md",
+    heading: "Structure before the first query.",
+    caption: "03 / DATABASE DESIGN",
+    body: "Workspace ownership is explicit. Projects and tasks share a consistent membership boundary.",
+    sections: [
+      "Users belong to workspaces through memberships",
+      "Projects contain tasks with assigned owners",
+      "Activity records provide a change timeline",
+    ],
+    code: "CREATE TABLE tasks (\n  id UUID PRIMARY KEY,\n  project_id UUID REFERENCES projects(id),\n  owner_id UUID REFERENCES users(id),\n  title TEXT NOT NULL,\n  status TEXT DEFAULT 'todo'\n);",
+  },
+  {
+    label: "API specification",
+    file: "api-specification.md",
+    heading: "Every endpoint has a purpose.",
+    caption: "04 / API SPECIFICATION",
+    body: "The API follows the project structure. Each operation checks workspace membership and validates its input.",
+    sections: [
+      "GET /projects — list accessible projects",
+      "POST /projects/:id/tasks — create a task",
+      "PATCH /tasks/:id — update status or ownership",
+    ],
+    code: 'POST /projects/:id/tasks\nAuthorization: Bearer <session>\n\n{\n  "title": "Design onboarding",\n  "status": "todo"\n}\n\n201 Created',
+  },
+];
+
+const questions = [
+  [
+    "What does PromptForge actually generate?",
+    "Engineering planning documents: project analysis, product requirements, architecture, database design, frontend and backend specifications, API specifications, security architecture, roadmaps, and coding prompts. Select the agents you need in the application.",
+  ],
+  [
+    "Can I choose just one document?",
+    "Yes. Enable the document agents you want on the Agents / API page. An initial project analysis provides shared context for a new project; disabled document agents are not included.",
+  ],
+  [
+    "Can I use my own AI provider?",
+    "Yes. Add a supported provider API key on Agents / API. PromptForge detects the available models so you can configure your agents. Model access and provider charges depend on your key.",
+  ],
+  [
+    "Do I need to keep the generation page open?",
+    "You can navigate elsewhere in the app while generation continues. Return through the project card to see current progress and open completed documents.",
+  ],
+  [
+    "Can I edit my idea and regenerate?",
+    "Yes. Update project details, facts, or constraints and regenerate documents. Document history lets you revisit previous generated versions.",
+  ],
+  [
+    "Can I take the output into my development workflow?",
+    "Use the generated documents and coding prompts in your editor. Export options include document downloads and creating a GitHub or GitLab repository from your project.",
+  ],
+];
+
+function SectionLabel({
+  number,
+  children,
+}: {
+  number: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className={s.sectionLabel}>
+      <span>{number}</span>
+      {children}
+      <span className={s.labelLine} />
+    </div>
+  );
+}
+
+function Pipeline() {
+  const [active, setActive] = useState(0);
+  const [running, setRunning] = useState(false);
+  const [complete, setComplete] = useState(false);
+  const reduced = useReducedMotion();
+  useEffect(() => {
+    if (!running) return;
+    const timer = window.setTimeout(
+      () => {
+        if (active < agents.length - 1) setActive(active + 1);
+        else {
+          setRunning(false);
+          setComplete(true);
+        }
+      },
+      reduced ? 200 : 1250,
+    );
+    return () => window.clearTimeout(timer);
+  }, [active, running, reduced]);
+  const agent = agents[active];
+  const Icon = agent.icon;
+  return (
+    <div className={s.pipeline}>
+      <div className={s.pipelineTop}>
+        <span>
+          <span className={s.statusDot} /> ORBIT / ENGINEERING PIPELINE
+        </span>
+        <span>Interactive example</span>
+      </div>
+      <div className={s.pipelineBody}>
+        <div className={s.stages} aria-label="Explore pipeline agents">
+          {agents.map((item, i) => (
+            <button
+              key={item.name}
+              aria-pressed={active === i}
+              onClick={() => {
+                setActive(i);
+                setRunning(false);
+                setComplete(false);
+              }}
+              className={active === i ? s.stageActive : s.stage}
+            >
+              <span className={s.stageNumber}>
+                {(running || complete) &&
+                i < (complete ? agents.length : active) ? (
+                  <Check size={15} />
+                ) : (
+                  String(i + 1).padStart(2, "0")
+                )}
+              </span>
+              <span>{item.name}</span>
+              <ChevronRight size={15} />
+            </button>
+          ))}
+        </div>
+        <div className={s.agentDetail} aria-live="polite">
+          <AnimatePresence mode="wait">
+            <m.div
+              key={active}
+              initial={{ opacity: 0, y: reduced ? 0 : 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.18 }}
+            >
+              <div className={s.agentIcon}>
+                <Icon size={28} strokeWidth={1.4} />
+              </div>
+              <p className={s.mono}>
+                AGENT {String(active + 1).padStart(2, "0")} /{" "}
+                {complete ? "COMPLETE" : running ? "GENERATING" : "EXPLORE"}
+              </p>
+              <h3>{agent.role}</h3>
+              <p>{agent.detail}</p>
+              <div className={s.fileOutput}>
+                <FileText size={17} />
+                <span>{agent.output}</span>
+                <CheckCheck size={17} />
+              </div>
+            </m.div>
+          </AnimatePresence>
+        </div>
+      </div>
+      <div className={s.pipelineBottom}>
+        <span>
+          {complete
+            ? "Sample blueprint complete. Explore the documents below."
+            : "One shared project context. Specialized outputs."}
+        </span>
+        <button
+          className={s.smallButton}
+          onClick={() => {
+            if (running) {
+              setRunning(false);
+              return;
+            }
+            if (complete) setActive(0);
+            setComplete(false);
+            setRunning(true);
+          }}
+        >
+          {running ? (
+            <>Pause preview</>
+          ) : complete ? (
+            <>
+              <RotateCcw size={14} /> Replay
+            </>
+          ) : (
+            <>
+              <Play size={14} /> Run preview
+            </>
+          )}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function DocumentExplorer() {
+  const [active, setActive] = useState(0);
+  const [copied, setCopied] = useState(false);
+  const [copyError, setCopyError] = useState(false);
+  const doc = documents[active];
+  const text = `# ${doc.heading}\n\n${doc.body}\n\n${doc.sections.map((line) => `- ${line}`).join("\n")}\n\n${doc.code}`;
+  const download = () => {
+    const url = URL.createObjectURL(
+      new Blob([text], { type: "text/markdown" }),
+    );
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = doc.file;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+  return (
+    <div className={s.workspace}>
+      <div className={s.workspaceBar}>
+        <span>
+          <span className={s.orbitMark}>O</span> Orbit{" "}
+          <span className={s.slash}>/</span> Project workspace
+        </span>
+        <span className={s.exampleLabel}>SAMPLE PROJECT</span>
+      </div>
+      <div
+        className={s.documentTabs}
+        role="tablist"
+        aria-label="Sample project documents"
+      >
+        {documents.map((item, i) => (
+          <button
+            key={item.file}
+            role="tab"
+            id={`doc-tab-${i}`}
+            aria-controls="document-preview"
+            aria-selected={i === active}
+            tabIndex={i === active ? 0 : -1}
+            onClick={() => {
+              setActive(i);
+              setCopied(false);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+                event.preventDefault();
+                const next =
+                  (i +
+                    (event.key === "ArrowRight" ? 1 : -1) +
+                    documents.length) %
+                  documents.length;
+                setActive(next);
+                document.getElementById(`doc-tab-${next}`)?.focus();
+              }
+            }}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+      <div
+        className={s.documentContent}
+        role="tabpanel"
+        id="document-preview"
+        aria-labelledby={`doc-tab-${active}`}
+      >
+        <div className={s.documentHeading}>
+          <span className={s.mono}>{doc.caption}</span>
+          <div>
+            <button
+              aria-label="Copy sample document"
+              onClick={() => {
+                void navigator.clipboard
+                  .writeText(text)
+                  .then(() => {
+                    setCopied(true);
+                    setCopyError(false);
+                  })
+                  .catch(() => setCopyError(true));
+              }}
+            >
+              {copied ? <Check size={17} /> : <Copy size={17} />}
+            </button>
+            <button aria-label="Download sample document" onClick={download}>
+              <Download size={17} />
+            </button>
+          </div>
+        </div>
+        <div className={s.documentGrid}>
+          <div>
+            <h3>{doc.heading}</h3>
+            <p>{doc.body}</p>
+            <h4>Scope & decisions</h4>
+            <ul>
+              {doc.sections.map((line) => (
+                <li key={line}>
+                  <Check size={14} />
+                  {line}
+                </li>
+              ))}
+            </ul>
+          </div>
+          <pre>
+            <code>{doc.code}</code>
+          </pre>
+        </div>
+        <div className={s.documentFoot}>
+          <span>
+            Illustrative excerpt · review generated output before implementation
+          </span>
+          <span role="status">
+            {copyError
+              ? "Clipboard unavailable. Use download."
+              : copied
+                ? "Copied to clipboard"
+                : "Markdown / v1"}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Configuration() {
+  const providers = [
+    "OpenRouter",
+    "OpenAI",
+    "Anthropic",
+    "Google",
+    "Groq",
+    "DeepSeek",
+  ];
+  const [provider, setProvider] = useState("OpenRouter");
+  const [enabled, setEnabled] = useState([true, true, true]);
+  return (
+    <div className={s.configuration}>
+      <div className={s.configHeader}>
+        <Workflow size={18} /> Agent configuration <span>PREVIEW</span>
+      </div>
+      <label className={s.configLabel} htmlFor="preview-provider">
+        AI PROVIDER
+      </label>
+      <select
+        id="preview-provider"
+        value={provider}
+        onChange={(e) => setProvider(e.target.value)}
+      >
+        {providers.map((item) => (
+          <option key={item}>{item}</option>
+        ))}
+      </select>
+      {["Requirements", "Architecture", "API specification"].map((name, i) => (
+        <div className={s.configRow} key={name}>
+          <div>
+            <strong>{name}</strong>
+            <span>
+              {enabled[i]
+                ? `${provider} · model of your choice`
+                : "Excluded from generation"}
+            </span>
+          </div>
+          <button
+            role="switch"
+            aria-checked={enabled[i]}
+            aria-label={`Include ${name}`}
+            className={enabled[i] ? s.toggleOn : s.toggle}
+            onClick={() =>
+              setEnabled((current) =>
+                current.map((value, index) => (index === i ? !value : value)),
+              )
+            }
+          >
+            <span />
+          </button>
+        </div>
+      ))}
+      <div className={s.configSummary}>
+        <Check size={15} /> {enabled.filter(Boolean).length} document agents
+        selected
+      </div>
+      <p>
+        Illustrative controls. Available models are detected from your saved key
+        in the app.
+      </p>
+    </div>
+  );
+}
+
+function Pricing() {
+  const [yearly, setYearly] = useState(false);
+  // Public starting plans match src/scripts/seed-billing.ts. Checkout remains
+  // the source of truth for current account-specific pricing and availability.
+  const plans = [
+    {
+      name: "Free",
+      monthly: 0,
+      annual: 0,
+      description: "Explore your first ideas.",
+      features: ["3 projects", "5 monthly generations", "Markdown export"],
+    },
+    {
+      name: "Starter",
+      monthly: 19,
+      annual: 190,
+      description: "A steady place to start building.",
+      features: [
+        "15 projects",
+        "50 monthly generations",
+        "Markdown & PDF export",
+      ],
+    },
+    {
+      name: "Professional",
+      monthly: 49,
+      annual: 490,
+      description: "More room for complex projects.",
+      features: [
+        "50 projects",
+        "200 monthly generations",
+        "All document agents",
+      ],
+    },
+  ];
+  return (
+    <section id="pricing" className={s.section}>
+      <Reveal>
+        <SectionLabel number="05">ROOM TO BUILD</SectionLabel>
+        <div className={s.sectionHead}>
+          <h2>
+            Your next idea.
+            <br />
+            <em>Your starting point.</em>
+          </h2>
+          <p>
+            Start with a project. Choose the plan that fits your workflow when
+            you need more room.
+          </p>
+        </div>
+      </Reveal>
+      <div className={s.billingToggle} aria-label="Billing period">
+        <button aria-pressed={!yearly} onClick={() => setYearly(false)}>
+          Monthly
+        </button>
+        <button aria-pressed={yearly} onClick={() => setYearly(true)}>
+          Yearly
+        </button>
+      </div>
+      <div className={s.prices}>
+        {plans.map((plan, i) => (
+          <Reveal key={plan.name} delay={i * 60}>
+            <article className={s.price}>
+              <span className={s.mono}>{plan.name}</span>
+              <h3>
+                {plan.monthly === 0
+                  ? "Free"
+                  : `$${yearly ? plan.annual : plan.monthly}`}
+                <small>
+                  {plan.monthly > 0 ? (yearly ? "/ year" : "/ month") : ""}
+                </small>
+              </h3>
+              <p>{plan.description}</p>
+              <ul>
+                {plan.features.map((feature) => (
+                  <li key={feature}>
+                    <Check size={15} />
+                    {feature}
+                  </li>
+                ))}
+              </ul>
+              <AppEntryLink href="/register" className={s.button}>
+                Explore {plan.name}
+                <ArrowUpRight size={16} />
+              </AppEntryLink>
+            </article>
+          </Reveal>
+        ))}
+      </div>
+      <p className={s.priceNote}>
+        Starting plans. Confirm current pricing and limits in the app. Your AI
+        provider may charge separately for usage.
+      </p>
+    </section>
+  );
+}
+
+export function LandingNarrative() {
+  return (
+    <div className={s.narrative}>
+      <div className={s.bridge}>
+        <span>THE IDEA IS JUST THE BEGINNING.</span>
+        <a href="#platform">
+          See what happens next <ArrowDown size={15} />
+        </a>
+      </div>
+      <section id="platform" className={s.section}>
+        <Reveal>
+          <SectionLabel number="01">FROM POSSIBILITY TO A PLAN</SectionLabel>
+          <div className={s.intro}>
+            <h2>
+              Big ideas deserve
+              <br />
+              <em>an engineering plan.</em>
+            </h2>
+            <p>
+              The hard part is connecting the decisions. PromptForge turns your
+              brief into a coordinated set of documents, so the product,
+              architecture, and implementation start from the same place.
+            </p>
+          </div>
+        </Reveal>
+        <Reveal delay={100}>
+          <div className={s.transformation}>
+            <div className={s.idea}>
+              <span className={s.mono}>YOUR STARTING POINT</span>
+              <p>
+                “A project management app for small teams. Tasks, shared
+                workspaces, and a clear view of what’s next.”
+              </p>
+              <span className={s.ideaCursor} aria-hidden="true">
+                ↳
+              </span>
+            </div>
+            <div className={s.transformArrow}>
+              <ArrowRight size={28} />
+            </div>
+            <div className={s.deliverables}>
+              <span className={s.mono}>A STRUCTURED DIRECTION</span>
+              {[
+                "Requirements you can scope",
+                "Architecture you can discuss",
+                "Documents you can build from",
+              ].map((line) => (
+                <div key={line}>
+                  <Check size={16} />
+                  {line}
+                </div>
+              ))}
+            </div>
+          </div>
+        </Reveal>
+      </section>
+      <section id="agents" className={`${s.section} ${s.pipelineSection}`}>
+        <Reveal>
+          <SectionLabel number="02">
+            SPECIALISTS, WORKING IN CONTEXT
+          </SectionLabel>
+          <div className={s.sectionHead}>
+            <h2>
+              One idea.
+              <br />
+              <em>A coordinated pipeline.</em>
+            </h2>
+            <p>
+              Explore how specialized agents contribute to the blueprint. Select
+              a stage, or run the example to follow the handoff.
+            </p>
+          </div>
+          <Pipeline />
+        </Reveal>
+        <div className={s.pipelineNote}>
+          <GitBranch size={17} />
+          <span>
+            Analysis sets the context. Your selected agents build on it.
+          </span>
+          <a href="#product">
+            Inspect the output <ArrowRight size={15} />
+          </a>
+        </div>
+      </section>
+      <section id="product" className={s.productSection}>
+        <div className={s.section} id="docs">
+          <Reveal>
+            <SectionLabel number="03">THE OUTPUT IS THE PRODUCT</SectionLabel>
+            <div className={s.sectionHead}>
+              <h2>
+                Less guesswork.
+                <br />
+                <em>More blueprint.</em>
+              </h2>
+              <p>
+                Open a document. Follow the decisions. Take the plan into your
+                next build. This sample shows the kind of structure your idea
+                becomes.
+              </p>
+            </div>
+            <DocumentExplorer />
+          </Reveal>
+          <div className={s.outputStrip}>
+            <span>
+              <FileText size={17} /> Readable documents
+            </span>
+            <span>
+              <GitBranch size={17} /> Version history
+            </span>
+            <span>
+              <Github size={17} /> Repository export
+            </span>
+            <span>
+              <Code2 size={17} /> Coding prompts
+            </span>
+          </div>
+        </div>
+      </section>
+      <section id="features" className={s.section}>
+        <Reveal>
+          <SectionLabel number="04">YOUR WORKFLOW, WITH CONTEXT</SectionLabel>
+        </Reveal>
+        <div className={s.featureSplit}>
+          <Reveal className={s.featureCopy}>
+            <h2>
+              Your models.
+              <br />
+              Your agents.
+              <br />
+              <em>Your call.</em>
+            </h2>
+            <p>
+              Bring a supported API key, explore its available models, and
+              choose which document agents run. Generate the pieces your project
+              needs.
+            </p>
+            <AppEntryLink href="/dashboard/agents" className={s.textLink}>
+              Configure your pipeline <ArrowUpRight size={17} />
+            </AppEntryLink>
+          </Reveal>
+          <Reveal variant="right">
+            <Configuration />
+          </Reveal>
+        </div>
+        <Reveal>
+          <div className={s.memory}>
+            <div>
+              <span className={s.mono}>PROJECT MEMORY</span>
+              <h3>
+                The details shouldn’t
+                <br />
+                get lost between drafts.
+              </h3>
+              <p>
+                Save project facts and constraints. Keep decisions available as
+                you refine your idea and regenerate its documents.
+              </p>
+            </div>
+            <div className={s.memoryVisual}>
+              <div>
+                <span>FACT / 001</span> Built for small teams{" "}
+                <Check size={15} />
+              </div>
+              <div>
+                <span>CONSTRAINT / 002</span> PostgreSQL database{" "}
+                <Check size={15} />
+              </div>
+              <div>
+                <span>DECISION / 003</span> Membership-based access{" "}
+                <Check size={15} />
+              </div>
+              <p>
+                <GitBranch size={15} /> Shared context → consistent starting
+                point
+              </p>
+            </div>
+          </div>
+        </Reveal>
+        <div className={s.handoff}>
+          <div>
+            <span className={s.mono}>FROM PLAN TO YOUR TOOLCHAIN</span>
+            <h3>Ready for the next step.</h3>
+          </div>
+          <div>
+            <span>Markdown</span>
+            <span>PDF</span>
+            <span>JSON</span>
+            <span>GitHub</span>
+            <span>GitLab</span>
+          </div>
+        </div>
+      </section>
+      <Pricing />
+      <section id="faq" className={`${s.section} ${s.faq}`}>
+        <Reveal>
+          <SectionLabel number="06">A LITTLE MORE CLARITY</SectionLabel>
+          <h2>
+            Good questions.
+            <br />
+            <em>Clear answers.</em>
+          </h2>
+        </Reveal>
+        <div>
+          {questions.map(([q, a], i) => (
+            <details key={q} className={s.question}>
+              <summary>
+                <span className={s.questionNumber}>
+                  {String(i + 1).padStart(2, "0")}
+                </span>
+                {q}
+                <span className={s.plus} aria-hidden="true">
+                  +
+                </span>
+              </summary>
+              <p>{a}</p>
+            </details>
+          ))}
+        </div>
+      </section>
+      <section className={s.closing}>
+        <Reveal>
+          <span className={s.mono}>WHERE IDEAS MEET ENGINEERING</span>
+          <h2>
+            You have the idea.
+            <br />
+            <em>Let’s give it structure.</em>
+          </h2>
+          <AppEntryLink href="/register" className={s.button}>
+            Forge your first blueprint <ArrowUpRight size={19} />
+          </AppEntryLink>
+          <p>Start with your idea. Refine the details as you go.</p>
+        </Reveal>
+        <span className={s.closingStar} aria-hidden="true">
+          ✦
+        </span>
+      </section>
+      <footer className={s.footer}>
+        <div className={s.footerTop}>
+          <div>
+            <a href="#" className={s.wordmark}>
+              PROMPTFORGE®
+            </a>
+            <p>From raw ideas to engineering blueprints.</p>
+          </div>
+          <nav aria-label="Footer navigation">
+            <a href="#platform">Platform</a>
+            <a href="#product">Product preview</a>
+            <a href="#features">Features</a>
+            <a href="#pricing">Pricing</a>
+            <a href="#faq">FAQ</a>
+            <AppEntryLink href="/login">
+              Sign in <ArrowUpRight size={13} />
+            </AppEntryLink>
+          </nav>
+        </div>
+        <div className={s.footerBottom}>
+          <span>© {new Date().getFullYear()} PromptForge</span>
+          <span>Think it through. Then build.</span>
+          <a href="#">Back to top ↑</a>
+        </div>
+      </footer>
+    </div>
+  );
+}

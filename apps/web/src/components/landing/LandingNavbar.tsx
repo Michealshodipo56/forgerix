@@ -18,7 +18,12 @@ function scrollToSection(e: React.MouseEvent<HTMLAnchorElement>, href: string) {
   const id = href.replace("#", "");
   const target = document.getElementById(id);
   if (target) {
-    target.scrollIntoView({ behavior: "smooth", block: "start" });
+    target.scrollIntoView({
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "auto"
+        : "smooth",
+      block: "start",
+    });
   }
 }
 
@@ -45,7 +50,10 @@ export function LandingNavbar() {
       }
     };
     const closeOutside = (event: Event) => {
-      if (event.target instanceof Node && !navRef.current?.contains(event.target)) {
+      if (
+        event.target instanceof Node &&
+        !navRef.current?.contains(event.target)
+      ) {
         setMenuOpen(false);
       }
     };
@@ -59,7 +67,10 @@ export function LandingNavbar() {
     };
   }, [menuOpen]);
 
-  function handleNavClick(e: React.MouseEvent<HTMLAnchorElement>, href: string) {
+  function handleNavClick(
+    e: React.MouseEvent<HTMLAnchorElement>,
+    href: string,
+  ) {
     scrollToSection(e, href);
     setMenuOpen(false);
   }
@@ -73,10 +84,7 @@ export function LandingNavbar() {
       <ul className={styles.navLinks}>
         {navItems.map((item) => (
           <li key={item.label}>
-            <a
-              href={item.href}
-              onClick={(e) => scrollToSection(e, item.href)}
-            >
+            <a href={item.href} onClick={(e) => scrollToSection(e, item.href)}>
               {item.label}
             </a>
           </li>
