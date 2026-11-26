@@ -71,7 +71,7 @@ export function Sidebar({
           <Link href="/dashboard" className={styles.brandLogo}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src="/logo.webp"
+              src="/landing/logo.webp"
               alt="PromptForge logo"
               width={32}
               height={32}
