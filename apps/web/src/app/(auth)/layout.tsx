@@ -20,31 +20,7 @@ export default function AuthLayout({
               <span className={styles.wordmark}>THE FORGE / 01</span>
               <span className={styles.edition}>IDEA → BLUEPRINT</span>
             </div>
-            <div className={styles.artwork} aria-hidden="true">
-              <div className={styles.preview}>
-                <div className={styles.previewTop}>
-                  <span>✦</span>
-                  <span>PROJECT / ORBIT</span>
-                  <span>01 — 04</span>
-                </div>
-                <div className={styles.previewIdea}>
-                  <small>01 / THE INPUT</small>
-                  <strong>A place for teams to build together.</strong>
-                </div>
-                <div className={styles.previewRow}>
-                  <span>02</span> Product requirements <span>↗</span>
-                </div>
-                <div className={styles.previewRow}>
-                  <span>03</span> System architecture <span>↗</span>
-                </div>
-                <div className={styles.previewRow}>
-                  <span>04</span> Implementation roadmap <span>↗</span>
-                </div>
-                <div className={styles.previewEnd}>
-                  THE IDEA, MADE BUILDABLE <span>✦</span>
-                </div>
-              </div>
-            </div>
+            <div className={styles.artwork} aria-hidden="true" />
             <div className={styles.panelCopy}>
               <span className={styles.eyebrow}>
                 WHERE IDEAS MEET ENGINEERING

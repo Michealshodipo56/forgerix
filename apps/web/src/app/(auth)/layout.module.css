@@ -243,7 +243,7 @@
   min-height: 100dvh;
   padding: clamp(28px, 3.3vw, 58px);
   overflow: hidden;
-  background: #c8bbf4 url("/landing/background.webp") center 38% / cover
+  background: #c8bbf4 url("/landing/auth-blueprint-glass.webp") center 38% / cover
     no-repeat;
 }
 .right::before {
@@ -498,4 +498,8 @@
   .previewRow:nth-last-child(-n + 2) {
     display: none;
   }
+}
+
+@media (max-width: 900px) {
+  .right { display: none; }
 }
