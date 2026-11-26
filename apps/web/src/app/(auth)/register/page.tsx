@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import React, { useEffect, useState } from "react";
 
@@ -54,15 +55,30 @@ export default function RegisterPage() {
   return (
     <>
       <Link href="/" className={styles.logo}>
-        <img src="/landing/logo.webp" alt="" className={styles.logoMark} />
-        PromptForge
+        <Image
+          src="/landing/logo.webp"
+          alt=""
+          width={32}
+          height={32}
+          className={styles.logoMark}
+        />
+        PROMPTFORGE®
       </Link>
 
       <div className={styles.body}>
-        <h1 className={styles.heading}>Create an account</h1>
+        <span className={styles.eyebrow}>YOUR FIRST BLUEPRINT / 01</span>
+        <h1 className={styles.heading}>
+          Let&apos;s get
+          <br />
+          <em>building.</em>
+        </h1>
         <p className={styles.subheading}>
-          Get started with the AI project generator, free.
+          Create your workspace and turn your next idea into a plan.
         </p>
+        <nav className={styles.modeNav} aria-label="Account access">
+          <Link href="/login">Sign in ↗</Link>
+          <span aria-current="page">Create account</span>
+        </nav>
 
         <form className={styles.form} onSubmit={handleSubmit}>
           {error && <div className={styles.error}>{error}</div>}
@@ -71,7 +87,7 @@ export default function RegisterPage() {
             label="Full name"
             type="text"
             name="name"
-            placeholder="Full name"
+            placeholder="Your full name"
             value={formData.name}
             onChange={handleChange}
             required
@@ -80,7 +96,7 @@ export default function RegisterPage() {
             label="Email address"
             type="email"
             name="email"
-            placeholder="Email"
+            placeholder="you@example.com"
             value={formData.email}
             onChange={handleChange}
             required
@@ -88,7 +104,7 @@ export default function RegisterPage() {
           <AuthPasswordInput
             label="Password"
             name="password"
-            placeholder="Password"
+            placeholder="Create a password"
             value={formData.password}
             onChange={handleChange}
             minLength={8}
@@ -97,7 +113,11 @@ export default function RegisterPage() {
           />
 
           <div className={styles.submitRow}>
-            <Button type="submit" className={styles.primaryBtn} disabled={submitting}>
+            <Button
+              type="submit"
+              className={styles.primaryBtn}
+              disabled={submitting}
+            >
               {submitting ? "Creating account..." : "Create account"}
             </Button>
           </div>

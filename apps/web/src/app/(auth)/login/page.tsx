@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
 import React, { Suspense, useEffect, useState } from "react";
 
@@ -60,15 +61,30 @@ function LoginForm() {
   return (
     <>
       <Link href="/" className={styles.logo}>
-        <img src="landing/logo.webp" alt="" className={styles.logoMark} />
-        PromptForge
+        <Image
+          src="/landing/logo.webp"
+          alt=""
+          width={32}
+          height={32}
+          className={styles.logoMark}
+        />
+        PROMPTFORGE®
       </Link>
 
       <div className={styles.body}>
-        <h1 className={styles.heading}>Hello again!</h1>
+        <span className={styles.eyebrow}>YOUR WORKSPACE AWAITS / 01</span>
+        <h1 className={styles.heading}>
+          Welcome
+          <br />
+          <em>back.</em>
+        </h1>
         <p className={styles.subheading}>
           Sign in to pick up your blueprints where you left off.
         </p>
+        <nav className={styles.modeNav} aria-label="Account access">
+          <span aria-current="page">Sign in</span>
+          <Link href="/register">Create account ↗</Link>
+        </nav>
 
         <form className={styles.form} onSubmit={handleSubmit}>
           {(error || oauthError) && (
@@ -79,7 +95,7 @@ function LoginForm() {
             label="Email address"
             type="email"
             name="email"
-            placeholder="Email"
+            placeholder="you@example.com"
             value={formData.email}
             onChange={handleChange}
             required
@@ -87,7 +103,7 @@ function LoginForm() {
           <AuthPasswordInput
             label="Password"
             name="password"
-            placeholder="Password"
+            placeholder="Enter your password"
             value={formData.password}
             onChange={handleChange}
             required
@@ -100,7 +116,11 @@ function LoginForm() {
           </div>
 
           <div className={styles.submitRow}>
-            <Button type="submit" className={styles.primaryBtn} disabled={submitting}>
+            <Button
+              type="submit"
+              className={styles.primaryBtn}
+              disabled={submitting}
+            >
               {submitting ? "Signing in..." : "Sign in"}
             </Button>
           </div>

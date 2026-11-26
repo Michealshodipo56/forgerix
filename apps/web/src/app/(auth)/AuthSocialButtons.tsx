@@ -29,7 +29,13 @@ function GoogleIcon() {
 
 function GithubIcon() {
   return (
-    <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+    <svg
+      width="18"
+      height="18"
+      viewBox="0 0 18 18"
+      fill="none"
+      aria-hidden="true"
+    >
       <path
         fill="currentColor"
         d="M9 0a9 9 0 0 0-2.85 17.55c.45.08.62-.2.62-.43v-1.68c-2.53.55-3.06-1.08-3.06-1.08-.41-1.05-1.01-1.33-1.01-1.33-.83-.56.06-.55.06-.55.91.06 1.39.94 1.39.94.81 1.39 2.13 1 2.65.76.08-.59.31-1 .56-1.23-2-.23-4.1-1-4.1-4.44 0-.98.35-1.78.93-2.41-.09-.23-.4-1.16.09-2.42 0 0 .76-.24 2.5.92a8.7 8.7 0 0 1 4.55 0c1.74-1.16 2.5-.92 2.5-.92.49 1.26.18 2.19.09 2.42.58.63.93 1.43.93 2.41 0 3.45-2.11 4.21-4.12 4.43.33.28.61.83.61 1.68v2.49c0 .24.16.51.63.43A9 9 0 0 0 9 0Z"
@@ -71,6 +77,7 @@ export function AuthSocialButtons() {
           onClick={() => void startSocialLogin("google")}
         >
           <GoogleIcon />
+          <span>Google</span>
         </button>
         <button
           type="button"
@@ -79,6 +86,7 @@ export function AuthSocialButtons() {
           onClick={() => void startSocialLogin("github")}
         >
           <GithubIcon />
+          <span>GitHub</span>
         </button>
       </div>
     </>
