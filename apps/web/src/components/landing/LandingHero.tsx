@@ -26,21 +26,25 @@ const LONGEST_ROTATING_WORD = ROTATING_WORDS.reduce((longest, word) =>
 const capabilityCards = [
   {
     title: "AI AGENTS PIPELINE",
+    href: "#agents",
     desc: "11+ AI assistants working alongside you",
     icon: Users,
   },
   {
     title: "TESTING STRATEGY",
+    href: "#features",
     desc: "Unit, integration & E2E coverage",
     icon: TestTube,
   },
   {
     title: "TECH DOCS",
+    href: "#product",
     desc: "Engineering notes, handover & more",
     icon: Code2,
   },
   {
     title: "FRONTEND BLUEPRINT",
+    href: "#product",
     desc: "UI structure & component map",
     icon: Box,
   },
@@ -52,12 +56,21 @@ export function LandingHero() {
 
   useEffect(() => {
     if (shouldReduceMotion) return;
-
-    const interval = setInterval(() => {
-      setHeadlineWordIndex((prev) => (prev + 1) % ROTATING_WORDS.length);
-    }, 2800);
-
-    return () => clearInterval(interval);
+    const desktop = window.matchMedia("(min-width: 601px)");
+    let interval: ReturnType<typeof setInterval> | undefined;
+    const sync = () => {
+      clearInterval(interval);
+      if (desktop.matches)
+        interval = setInterval(() => {
+          setHeadlineWordIndex((prev) => (prev + 1) % ROTATING_WORDS.length);
+        }, 2800);
+    };
+    sync();
+    desktop.addEventListener("change", sync);
+    return () => {
+      clearInterval(interval);
+      desktop.removeEventListener("change", sync);
+    };
   }, [shouldReduceMotion]);
 
   return (
@@ -68,9 +81,24 @@ export function LandingHero() {
         </div>
 
         <h1 className={styles.heroHeading}>
-          <span className={styles.heroLine}>Forging</span>
-          <span className={`${styles.heroLine} ${styles.purpleText}`}>Digital</span>
-          <span className={`${styles.heroLine} ${styles.heroLineFlex}`}>
+          <span className={styles.mobileHeading}>
+            Forging
+            <br />
+            <span>digital</span>
+            <br />
+            blueprints<span className={styles.mobileHeadingStar}>✦</span>
+          </span>
+          <span className={`${styles.heroLine} ${styles.desktopHeading}`}>
+            Forging
+          </span>
+          <span
+            className={`${styles.heroLine} ${styles.purpleText} ${styles.desktopHeading}`}
+          >
+            Digital
+          </span>
+          <span
+            className={`${styles.heroLine} ${styles.heroLineFlex} ${styles.desktopHeading}`}
+          >
             <span className={styles.titleStar}>✦</span>
             <span className={styles.wordRotateContainer}>
               <span className={styles.wordRotateSizer} aria-hidden="true">
@@ -96,14 +124,18 @@ export function LandingHero() {
         </h1>
 
         <p className={styles.heroSubText}>
-          PromptForge is an AI-powered project planner that turns your idea into PRDs, architecture, database schemas, API specs, and cursor-ready prompts — in minutes.
+          PromptForge is an AI-powered project planner that turns your idea into
+          PRDs, architecture, database schemas, API specs, and cursor-ready
+          prompts — in minutes.
         </p>
 
         <div className={styles.ctaGroup}>
           <Link href="/register" className={styles.btnHeroPrimary}>
             <div className={styles.btnHeroPrimaryContent}>
               <span className={styles.btnHeroPrimaryTitle}>✦ Start Free</span>
-              <span className={styles.btnHeroPrimarySub}>No credit card required</span>
+              <span className={styles.btnHeroPrimarySub}>
+                No credit card required
+              </span>
             </div>
           </Link>
           <Link href="/login" className={styles.btnHeroSecondary}>
@@ -111,7 +143,38 @@ export function LandingHero() {
           </Link>
         </div>
 
-        <div className={styles.heroPortrait} aria-hidden="true" />
+        <div className={styles.mobileHeroVisual}>
+          <span className={styles.mobileVisualLabel}>
+            YOUR IDEA. ENGINEERED.
+          </span>
+          <a
+            href="#agents"
+            className={styles.mobileBlueprintCard}
+            aria-label="Explore the blueprint generation preview"
+          >
+            <span className={styles.mobileCardHeader}>
+              <span>NEW BLUEPRINT</span>
+              <ChevronRight size={15} />
+            </span>
+            <strong>
+              From a spark
+              <br />
+              to a system.
+            </strong>
+            <span className={styles.mobileCardRow}>
+              <span className={styles.mobileReadyDot} />
+              Project analysis <span>Ready</span>
+            </span>
+            <span className={styles.mobileCardRow}>
+              <span className={styles.mobileProgressDot} />
+              Architecture <span>Next</span>
+            </span>
+            <span className={styles.mobileCardHint}>Explore the example ↗</span>
+          </a>
+          <span className={styles.mobileVisualCaption}>
+            IDEA → AGENTS → BLUEPRINT
+          </span>
+        </div>
       </div>
 
       <div className={styles.heroRight}>
@@ -124,7 +187,12 @@ export function LandingHero() {
         {capabilityCards.map((card) => {
           const Icon = card.icon;
           return (
-            <div key={card.title} className={styles.refGlassCard} data-cursor-hover>
+            <a
+              key={card.title}
+              href={card.href}
+              className={styles.refGlassCard}
+              data-cursor-hover
+            >
               <div className={styles.refGlassIconBox}>
                 <Icon size={16} />
               </div>
@@ -133,7 +201,7 @@ export function LandingHero() {
                 <div className={styles.refGlassDesc}>{card.desc}</div>
               </div>
               <ChevronRight size={14} className={styles.refGlassArrow} />
-            </div>
+            </a>
           );
         })}
       </div>

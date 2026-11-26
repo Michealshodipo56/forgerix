@@ -11,15 +11,15 @@
     var(--font-unbounded, var(--landing-unbounded)), "Trebuchet MS", "Segoe UI",
     system-ui, sans-serif;
   --font-body:
-    var(--font-inter, var(--landing-inter)), system-ui, "Segoe UI", -apple-system,
-    sans-serif;
+    var(--font-inter, var(--landing-inter)), system-ui, "Segoe UI",
+    -apple-system, sans-serif;
   --font-mono:
     var(--font-space-mono, var(--landing-space-mono)), ui-monospace,
     "SFMono-Regular", Menlo, monospace;
 
   width: 100%;
   min-height: 100vh;
-  overflow-x: hidden;
+  overflow-x: clip;
   font-family: var(--font-body);
   background-color: #d4ccf0;
   color: var(--black);
@@ -99,7 +99,11 @@
   pointer-events: none;
   z-index: 9999;
   transform: translate3d(-100px, -100px, 0) translate(-50%, -50%);
-  transition: width 0.2s, height 0.2s, background 0.2s, border-color 0.2s;
+  transition:
+    width 0.2s,
+    height 0.2s,
+    background 0.2s,
+    border-color 0.2s;
   will-change: transform;
 }
 
@@ -175,7 +179,10 @@
   cursor: pointer;
   text-decoration: none;
   border: 1px solid transparent;
-  transition: background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease,
+    box-shadow 0.2s ease;
 }
 
 .railIconBox:hover {
@@ -232,7 +239,9 @@
   justify-content: center;
   color: #475569;
   cursor: pointer;
-  transition: transform 0.2s ease, color 0.2s ease;
+  transition:
+    transform 0.2s ease,
+    color 0.2s ease;
 }
 
 .railActionBtn:hover {
@@ -339,7 +348,9 @@
   text-decoration: none;
   color: var(--black);
   opacity: 0.85;
-  transition: color 0.15s ease, opacity 0.15s ease;
+  transition:
+    color 0.15s ease,
+    opacity 0.15s ease;
 }
 
 .navLinks a::after {
@@ -393,7 +404,9 @@
   border: none;
   cursor: pointer;
   box-shadow: 0 6px 20px rgba(99, 102, 241, 0.35);
-  transition: transform 0.22s ease, box-shadow 0.22s ease;
+  transition:
+    transform 0.22s ease,
+    box-shadow 0.22s ease;
 }
 
 .btnPill:hover {
@@ -437,7 +450,9 @@
   height: 1.5px;
   background: var(--black);
   border-radius: 1px;
-  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+  transition:
+    transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.2s ease;
 }
 
 .hamburgerActive span:nth-child(1) {
@@ -477,7 +492,8 @@
   transform: translateY(-8px) scale(0.98);
   transform-origin: top right;
   pointer-events: none;
-  transition: opacity 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+  transition:
+    opacity 0.22s cubic-bezier(0.22, 1, 0.36, 1),
     transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
     visibility 0s linear 0.22s;
 }
@@ -546,7 +562,9 @@
   text-transform: uppercase;
   letter-spacing: 0.08em;
   text-decoration: none;
-  transition: border-color 0.15s ease, color 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    color 0.15s ease;
 }
 
 .mobileMenuSignIn:hover {
@@ -578,6 +596,19 @@
   text-transform: uppercase;
   color: var(--black);
   margin: 0;
+}
+
+.mobileHeading,
+.mobileHeroVisual {
+  display: none;
+}
+.refGlassCard {
+  text-decoration: none;
+  color: inherit;
+}
+.refGlassCard:focus-visible {
+  outline: 3px solid #5b42f3;
+  outline-offset: 4px;
 }
 
 .heroLine {
@@ -680,7 +711,9 @@
   color: #ffffff;
   text-decoration: none;
   box-shadow: 0 12px 28px rgba(99, 102, 241, 0.38);
-  transition: transform 0.22s ease, box-shadow 0.22s ease;
+  transition:
+    transform 0.22s ease,
+    box-shadow 0.22s ease;
 }
 
 .btnHeroPrimary:hover {
@@ -723,7 +756,9 @@
   font-weight: 800;
   text-decoration: none;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.04);
-  transition: transform 0.2s ease, background-color 0.2s ease;
+  transition:
+    transform 0.2s ease,
+    background-color 0.2s ease;
 }
 
 .btnHeroSecondary:hover {
@@ -804,9 +839,13 @@
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
   border: 1px solid rgba(255, 255, 255, 0.85);
-  box-shadow: 0 8px 24px rgba(99, 102, 241, 0.1), 0 2px 4px rgba(0, 0, 0, 0.04);
+  box-shadow:
+    0 8px 24px rgba(99, 102, 241, 0.1),
+    0 2px 4px rgba(0, 0, 0, 0.04);
   cursor: default;
-  transition: transform 0.22s ease, box-shadow 0.22s ease;
+  transition:
+    transform 0.22s ease,
+    box-shadow 0.22s ease;
 }
 
 .refGlassCard:hover {
@@ -818,7 +857,11 @@
   width: 34px;
   height: 34px;
   border-radius: 10px;
-  background: linear-gradient(135deg, rgba(99, 102, 241, 0.15), rgba(79, 70, 229, 0.08));
+  background: linear-gradient(
+    135deg,
+    rgba(99, 102, 241, 0.15),
+    rgba(79, 70, 229, 0.08)
+  );
   border: 1px solid rgba(99, 102, 241, 0.18);
   display: flex;
   align-items: center;
@@ -1255,6 +1298,232 @@
   }
 }
 
+/* Mobile has its own editorial composition, while desktop retains the hero. */
+@media (max-width: 600px) {
+  .frame {
+    min-height: auto;
+    padding: 18px 20px 22px;
+    background-image: linear-gradient(155deg, #eee8fa, #d6c8f4);
+  }
+  .hero {
+    padding: 30px 0 0;
+    justify-content: flex-start;
+  }
+  .heroLeft {
+    display: flex;
+    flex-direction: column;
+  }
+  .heroHeading {
+    order: 2;
+    margin-top: 18px;
+    font-size: clamp(28px, 8.4vw, 46px);
+    line-height: 1.04;
+    letter-spacing: -0.065em;
+  }
+  .desktopHeading {
+    display: none;
+  }
+  .mobileHeading {
+    display: block;
+    position: relative;
+  }
+  .mobileHeading > span {
+    color: #5b42f3;
+  }
+  .mobileHeadingStar {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    color: #5b42f3;
+    font-size: 0.72em;
+  }
+  .creativityBadge {
+    order: 1;
+    align-self: flex-start;
+    font-size: 7px;
+    min-height: 24px;
+    padding: 5px 10px;
+    letter-spacing: 0.03em;
+  }
+  .heroSubText {
+    order: 4;
+    font-size: 13px;
+    line-height: 1.65;
+    color: #554869;
+    margin-top: 20px;
+    margin-bottom: 0;
+  }
+  .ctaGroup {
+    order: 5;
+    margin-top: 20px;
+    gap: 10px;
+    flex-wrap: nowrap;
+  }
+  .btnHeroPrimary,
+  .btnHeroSecondary {
+    min-height: 52px;
+    padding: 12px 16px;
+  }
+  .btnHeroPrimaryTitle {
+    font-size: 11px;
+  }
+  .btnHeroSecondary {
+    font-size: 11px;
+  }
+  .btnHeroPrimarySub {
+    font-size: 9px;
+  }
+  .mobileHeroVisual {
+    display: block;
+    order: 3;
+    position: relative;
+    height: clamp(260px, 70vw, 350px);
+    margin-top: 24px;
+    overflow: hidden;
+    border-radius: 18px;
+    background-image:
+      linear-gradient(90deg, #c9bce940, transparent),
+      url("/landing/background.webp");
+    background-size: auto 150%;
+    background-position: 63% 48%;
+    border: 1px solid #ffffffb3;
+    box-shadow: 0 15px 32px #4e2d7a12;
+  }
+  .mobileVisualLabel {
+    position: absolute;
+    top: 16px;
+    left: 16px;
+    color: #443466;
+    font: 8px var(--font-mono);
+    letter-spacing: 0.06em;
+  }
+  .mobileBlueprintCard {
+    position: absolute;
+    bottom: 28px;
+    left: 14px;
+    width: 58%;
+    max-width: 215px;
+    padding: 14px;
+    color: #21172d;
+    border: 1px solid #ffffffc9;
+    border-radius: 12px;
+    background: #f7f3ffcf;
+    backdrop-filter: blur(12px);
+    text-decoration: none;
+    box-shadow: 0 12px 30px #43296917;
+    transition: transform 0.2s;
+  }
+  .mobileBlueprintCard:active {
+    transform: scale(0.98);
+  }
+  .mobileBlueprintCard:focus-visible {
+    outline: 3px solid #5b42f3;
+    outline-offset: 3px;
+  }
+  .mobileCardHeader {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    align-items: center;
+    font: 7px var(--font-mono);
+    color: #6c4f97;
+  }
+  .mobileBlueprintCard strong {
+    display: block;
+    font: 600 clamp(13px, 3.8vw, 19px)/1.4 var(--font-heading);
+    letter-spacing: -0.045em;
+    margin: 12px 0;
+  }
+  .mobileCardRow {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font: 8px var(--font-body);
+    margin-top: 10px;
+    white-space: nowrap;
+  }
+  .mobileCardRow > span:last-child {
+    margin-left: auto;
+    color: #665277;
+    font-size: 7px;
+  }
+  .mobileReadyDot,
+  .mobileProgressDot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: #5b42f3;
+    flex-shrink: 0;
+  }
+  .mobileProgressDot {
+    background: #baa7dc;
+  }
+  .mobileCardHint {
+    display: block;
+    font: 7px var(--font-mono);
+    color: #6c4f97;
+    padding-top: 12px;
+    margin-top: 12px;
+    border-top: 1px solid #d4c6e8;
+  }
+  .mobileVisualCaption {
+    position: absolute;
+    bottom: 9px;
+    left: 16px;
+    font: 6px var(--font-mono);
+    letter-spacing: 0.1em;
+    color: #65507d;
+  }
+  .heroGlassCardStack {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 20px;
+  }
+  .refGlassCard {
+    min-width: 0;
+    padding: 11px;
+    gap: 8px;
+    border-radius: 10px;
+    min-height: 54px;
+    background: #f6f1ff91;
+  }
+  .refGlassTitle {
+    font-size: 8px;
+    line-height: 1.6;
+  }
+  .refGlassDesc,
+  .refGlassArrow {
+    display: none;
+  }
+  .refGlassIconBox {
+    width: 26px;
+    height: 26px;
+    min-width: 26px;
+  }
+  .statsBar {
+    margin-top: 24px;
+    padding: 16px 0 0;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+  .statItem {
+    padding: 0;
+    gap: 7px;
+  }
+  .statValue {
+    font-size: 19px;
+  }
+  .statLabel {
+    font-size: 7px;
+    color: #6c5b83;
+  }
+  .statDivider {
+    display: none;
+  }
+}
+
 /* =====================================================================
    EXTENDED SECTIONS (below hero — hero styles untouched above)
    ===================================================================== */
@@ -1262,8 +1531,7 @@
 .sections {
   position: relative;
   z-index: 1;
-  padding: 0 clamp(4vw, 4vw, 4vw) clamp(6vw, 6vw, 6vw)
-    clamp(100px, 8vw, 160px);
+  padding: 0 clamp(4vw, 4vw, 4vw) clamp(6vw, 6vw, 6vw) clamp(100px, 8vw, 160px);
   background:
     radial-gradient(
       70% 40% at 82% 8%,
@@ -1423,7 +1691,9 @@
   text-transform: uppercase;
   letter-spacing: 0.06em;
   opacity: 0.75;
-  transition: opacity 0.3s ease, color 0.3s ease;
+  transition:
+    opacity 0.3s ease,
+    color 0.3s ease;
 }
 
 .footerCol a:hover {
@@ -2629,7 +2899,9 @@
   color: var(--purple);
   opacity: 0;
   transform: translate(-4px, 4px);
-  transition: opacity 0.35s ease, transform 0.35s ease;
+  transition:
+    opacity 0.35s ease,
+    transform 0.35s ease;
 }
 
 .resourceCard:hover .resourceArrow {

@@ -2,7 +2,7 @@
 
 ## Scope and visual direction
 
-This change is confined to `apps/web/src/components/landing`. The existing hero component, hero typography, background artwork, floating capability cards, and hero stylesheet are preserved. Dashboard, authentication, billing logic, APIs, database, and application workspaces are unchanged.
+This change is confined to `apps/web/src/components/landing`. The desktop hero composition, typography, background artwork, and capability cards are preserved. Following the owner's review, the mobile hero has its own responsive composition. Dashboard, authentication, billing logic, APIs, database, and application workspaces are unchanged.
 
 The sections below the hero continue its Unbounded headings, Inter body copy, Space Mono technical labels, lavender surfaces, near-black text, and violet accent. Surface treatments are deliberately limited: an open editorial introduction, a light pipeline interface, a contrasting dark document showcase, a configuration panel, ruled pricing columns, and expandable FAQs.
 
@@ -67,3 +67,15 @@ Final desktop and tablet captures are saved under `artifacts/landing`, together 
 Remaining review: exact 320px layout and the preserved hero's longest rotating word, reduced-motion behavior in an emulated browser, Lighthouse/Core Web Vitals, and a full accessibility audit. No screen-recording tool was available, so no interaction video or fabricated performance score is provided. The page remains open locally for owner visual review; these limits mean the full acceptance checklist is not yet complete.
 
 The next phase remains visual approval of this landing page; no other application pages are authorized for redesign.
+
+## Refinement following owner review
+
+- Standard section padding reduced from 112px to 72px per edge; large desktop from 135px to 88px, tablet from 80px to 56px, and mobile from 65px to 44px. Heading, content, and internal feature gaps were also tightened.
+- Mobile (up to 600px) now uses a stable three-line headline, a dedicated artwork panel with a linked blueprint preview, clearer primary actions, compact two-column capability links, and compact metrics. The hidden desktop headline timer does not run on mobile.
+- A sticky chapter bar follows scroll position, highlights the active section, and supports direct navigation. Root horizontal clipping now uses `overflow-x: clip`, which permits sticky positioning without introducing a separate scroll container.
+- Selectable team-workspace, learning-app, and booking-tool examples update the brief and associated illustrative outputs with staggered transitions.
+- The pipeline plays once on entry (unless reduced motion is preferred) and visualizes stage progress through connected nodes. Manual inspection, pause, and replay remain available.
+- Document changes animate into place; configuration, project-memory, pricing, and action controls have additional hover/press feedback.
+- Browser checks verified idea switching, pinned chapter navigation (top = 0 while scrolled), active chapter feedback, automatic preview playback, and mobile menu/Escape behavior. No horizontal overflow appeared at measured CSS widths 389, 429, 768, 1023, 1280, and 1440.
+- Updated screenshots: `artifacts/landing/refinement/phone-hero.png` (389px phone viewport, clipped to exclude the scrollbar) and `artifacts/landing/refinement/desktop-final.png`.
+- Independent TypeScript, targeted ESLint, and the production build passed. The refined landing route is 15.4 kB with 387 kB first-load JavaScript. Exact 320px and Lighthouse measurements remain outside the completed checks.

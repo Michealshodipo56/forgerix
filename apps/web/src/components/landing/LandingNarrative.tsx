@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, m, useReducedMotion } from "framer-motion";
+import { AnimatePresence, m, useInView, useReducedMotion } from "framer-motion";
 import {
   ArrowDown,
   ArrowRight,
@@ -22,9 +22,10 @@ import {
   Sparkles,
   Workflow,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { AppEntryLink } from "./AppEntryLink";
+import { LandingChapterNav } from "./LandingChapterNav";
 import s from "./narrative.module.css";
 import { Reveal } from "./Reveal";
 
@@ -178,10 +179,15 @@ function SectionLabel({
 }
 
 function Pipeline() {
+  const ref = useRef<HTMLDivElement>(null);
+  const entered = useInView(ref, { once: true, amount: 0.45 });
   const [active, setActive] = useState(0);
   const [running, setRunning] = useState(false);
   const [complete, setComplete] = useState(false);
   const reduced = useReducedMotion();
+  useEffect(() => {
+    if (entered && !reduced) setRunning(true);
+  }, [entered, reduced]);
   useEffect(() => {
     if (!running) return;
     const timer = window.setTimeout(
@@ -199,12 +205,34 @@ function Pipeline() {
   const agent = agents[active];
   const Icon = agent.icon;
   return (
-    <div className={s.pipeline}>
+    <div className={s.pipeline} ref={ref}>
       <div className={s.pipelineTop}>
         <span>
           <span className={s.statusDot} /> ORBIT / ENGINEERING PIPELINE
         </span>
         <span>Interactive example</span>
+      </div>
+      <div className={s.pipelineTrack} aria-hidden="true">
+        {agents.map((item, index) => (
+          <span
+            key={item.name}
+            data-state={
+              complete || index < active
+                ? "done"
+                : index === active
+                  ? "active"
+                  : "waiting"
+            }
+          >
+            <item.icon size={15} />
+            <span>{index + 1}</span>
+          </span>
+        ))}
+        <m.div
+          className={s.pipelineTrackFill}
+          animate={{ scaleX: complete ? 1 : active / (agents.length - 1) }}
+          transition={{ duration: reduced ? 0 : 0.5 }}
+        />
       </div>
       <div className={s.pipelineBody}>
         <div className={s.stages} aria-label="Explore pipeline agents">
@@ -295,6 +323,7 @@ function Pipeline() {
 }
 
 function DocumentExplorer() {
+  const reduced = useReducedMotion();
   const [active, setActive] = useState(0);
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState(false);
@@ -381,7 +410,13 @@ function DocumentExplorer() {
             </button>
           </div>
         </div>
-        <div className={s.documentGrid}>
+        <m.div
+          key={doc.file}
+          className={s.documentGrid}
+          initial={{ opacity: reduced ? 1 : 0, y: reduced ? 0 : 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.25 }}
+        >
           <div>
             <h3>{doc.heading}</h3>
             <p>{doc.body}</p>
@@ -398,7 +433,7 @@ function DocumentExplorer() {
           <pre>
             <code>{doc.code}</code>
           </pre>
-        </div>
+        </m.div>
         <div className={s.documentFoot}>
           <span>
             Illustrative excerpt · review generated output before implementation
@@ -579,6 +614,40 @@ function Pricing() {
 }
 
 export function LandingNarrative() {
+  const [idea, setIdea] = useState(0);
+  const reduced = useReducedMotion();
+  const ideas = [
+    {
+      label: "Team workspace",
+      brief:
+        "A project management app for small teams. Tasks, shared workspaces, and a clear view of what’s next.",
+      outputs: [
+        "Workspace roles & task requirements",
+        "Project, membership & task data models",
+        "Authenticated collaboration API",
+      ],
+    },
+    {
+      label: "Learning app",
+      brief:
+        "A learning platform with short lessons, coding exercises, and a way for students to see their progress.",
+      outputs: [
+        "Lesson journeys & exercise requirements",
+        "Course, enrollment & progress data models",
+        "Student and instructor API boundaries",
+      ],
+    },
+    {
+      label: "Booking tool",
+      brief:
+        "A booking tool for independent studios. Available time slots, customer reservations, and a simple calendar.",
+      outputs: [
+        "Availability & reservation requirements",
+        "Studio, schedule & booking data models",
+        "Booking rules & conflict handling",
+      ],
+    },
+  ];
   return (
     <div className={s.narrative}>
       <div className={s.bridge}>
@@ -587,6 +656,7 @@ export function LandingNarrative() {
           See what happens next <ArrowDown size={15} />
         </a>
       </div>
+      <LandingChapterNav />
       <section id="platform" className={s.section}>
         <Reveal>
           <SectionLabel number="01">FROM POSSIBILITY TO A PLAN</SectionLabel>
@@ -604,13 +674,33 @@ export function LandingNarrative() {
           </div>
         </Reveal>
         <Reveal delay={100}>
+          <div
+            className={s.ideaChoices}
+            aria-label="Choose an illustrative project idea"
+          >
+            <span>TRY AN IDEA</span>
+            {ideas.map((example, index) => (
+              <button
+                key={example.label}
+                aria-pressed={idea === index}
+                onClick={() => setIdea(index)}
+              >
+                {example.label}
+                <ArrowUpRight size={12} />
+              </button>
+            ))}
+          </div>
           <div className={s.transformation}>
             <div className={s.idea}>
               <span className={s.mono}>YOUR STARTING POINT</span>
-              <p>
-                “A project management app for small teams. Tasks, shared
-                workspaces, and a clear view of what’s next.”
-              </p>
+              <m.p
+                key={idea}
+                initial={{ opacity: reduced ? 1 : 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ duration: 0.25 }}
+              >
+                “{ideas[idea].brief}”
+              </m.p>
               <span className={s.ideaCursor} aria-hidden="true">
                 ↳
               </span>
@@ -620,18 +710,26 @@ export function LandingNarrative() {
             </div>
             <div className={s.deliverables}>
               <span className={s.mono}>A STRUCTURED DIRECTION</span>
-              {[
-                "Requirements you can scope",
-                "Architecture you can discuss",
-                "Documents you can build from",
-              ].map((line) => (
-                <div key={line}>
+              {ideas[idea].outputs.map((line, index) => (
+                <m.div
+                  key={line}
+                  initial={{ opacity: reduced ? 1 : 0, x: reduced ? 0 : 10 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{
+                    duration: 0.25,
+                    delay: reduced ? 0 : index * 0.08,
+                  }}
+                >
                   <Check size={16} />
                   {line}
-                </div>
+                </m.div>
               ))}
             </div>
           </div>
+          <p className={s.ideaExampleNote}>
+            Illustrative examples · your own brief shapes the generated
+            documents.
+          </p>
         </Reveal>
       </section>
       <section id="agents" className={`${s.section} ${s.pipelineSection}`}>
