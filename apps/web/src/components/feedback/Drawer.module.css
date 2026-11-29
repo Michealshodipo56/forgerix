@@ -44,3 +44,6 @@
   flex: 1;
   overflow-y: auto;
 }
+
+/* Refined workspace controls */
+.drawer{max-width:min(100vw,var(--layout-drawer-width));background:var(--bg-surface,#fff);box-shadow:-12px 0 45px rgb(15 23 42 / 12%);height:100dvh}.header{padding-right:52px}.body{min-height:0;overscroll-behavior:contain}.close{display:grid;place-items:center;min-width:32px;min-height:32px;border-radius:6px}.close:focus-visible{outline:2px solid #5b42f3;outline-offset:2px}

@@ -774,6 +774,53 @@ function LandingQuestions() {
   );
 }
 
+function BlueprintAssembly() {
+  const [selected, setSelected] = useState(1);
+  const layers = [
+    { title: "Product requirements", icon: FileText, description: "Define the product, constraints and acceptance criteria.", file: "requirements.md" },
+    { title: "System architecture", icon: Layers, description: "Connect services and establish implementation boundaries.", file: "architecture.md" },
+    { title: "Data model", icon: Database, description: "Establish entities, relationships and storage decisions.", file: "database.md" },
+    { title: "Security review", icon: ShieldCheck, description: "Design access controls and identify risks.", file: "security.md" },
+  ];
+  const active = layers[selected];
+  return (
+    <section className={s.assembly} aria-label="Interactive blueprint assembly">
+      <div className={s.assemblyCopy}>
+        <span className={s.assemblyKicker}>ENGINEERING SYSTEM / 01</span>
+        <h2>Designed as a system.<br />Not a pile of prompts.</h2>
+        <p>Explore the layers of a software blueprint. Each document has a distinct responsibility, connected by the same project context.</p>
+        <div className={s.assemblyOptions}>
+          {layers.map((layer, index) => <button key={layer.file} type="button" aria-pressed={selected === index} onClick={() => setSelected(index)}><layer.icon size={17} /><span>{layer.title}</span><ChevronRight size={15} /></button>)}
+        </div>
+      </div>
+      <div className={s.assemblyStage}>
+        <div className={s.assemblyTop}><span>BLUEPRINT / EXPLODED VIEW</span><span>0{selected + 1} / 04</span></div>
+        <div className={s.assemblyObject} aria-hidden="true">
+          {layers.map((layer,index) => <div key={layer.file} className={s.assemblyLayer} data-active={selected === index} style={{ "--layer-index": index } as React.CSSProperties}><div className={s.assemblyCircuit}><layer.icon size={40} strokeWidth={1.4}/><i/><i/><i/></div><span>0{index + 1}</span></div>)}
+        </div>
+        <div className={s.assemblyReadout} aria-live="polite"><span>{active.file}</span><strong>{active.title}</strong><p>{active.description}</p></div>
+      </div>
+    </section>
+  );
+}
+
+function HandoffPreview() {
+  const formats = [
+    {name:"Markdown", file:"blueprint.md", detail:"Readable, portable planning documents.", lines:["# Project blueprint","## Architecture","- API and service boundaries","- Data model and constraints"]},
+    {name:"PDF", file:"blueprint.pdf", detail:"A shareable blueprint for stakeholder review.", lines:["PROJECT BLUEPRINT","01  Product requirements","02  System architecture","03  Implementation roadmap"]},
+    {name:"JSON", file:"blueprint.json", detail:"Structured data for your own tooling.", lines:["{","  \"project\": \"Team workspace\",","  \"documents\": [\"prd\", \"api\"]","}"]},
+    {name:"GitHub", file:"repository / docs", detail:"Keep your plan alongside your implementation.", lines:["project/","  docs/requirements.md","  docs/architecture.md","  docs/api.md"]},
+    {name:"GitLab", file:"repository / docs", detail:"Carry the blueprint into your repository workflow.", lines:["project/","  docs/database.md","  docs/security.md","  docs/roadmap.md"]}
+  ];
+  const [active,setActive] = useState(0);
+  const reduced = useReducedMotion();
+  const format = formats[active];
+  return <div className={s.handoffLab}>
+    <div className={s.handoffCopy}><span className={s.mono}>FROM PLAN TO YOUR TOOLCHAIN</span><h3>Ready for the next step.</h3><p>Explore the formats that carry a software blueprint into your existing workflow.</p><div className={s.handoffChoices} aria-label="Export format preview">{formats.map((item,index)=><button key={item.name} type="button" aria-pressed={active===index} onClick={()=>setActive(index)}>{item.name}<ChevronRight size={14}/></button>)}</div></div>
+    <div className={s.handoffScreen}><div className={s.handoffScreenBar}><span><FileText size={14}/>{format.file}</span><span>EXAMPLE / 0{active+1}</span></div><AnimatePresence mode="wait"><m.div key={format.name} initial={{opacity:0,y:reduced?0:8}} animate={{opacity:1,y:0}} exit={{opacity:0}} transition={{duration:reduced?0:.2}} className={s.handoffCode}><pre>{format.lines.join("\n")}</pre><p>{format.detail}</p></m.div></AnimatePresence><div className={s.handoffFoot}><span>Illustrative export preview</span><AppEntryLink href="/register">Create your blueprint <ArrowUpRight size={13}/></AppEntryLink></div></div>
+  </div>;
+}
+
 export function LandingNarrative() {
   const [idea, setIdea] = useState(0);
   const reduced = useReducedMotion();
@@ -893,6 +940,7 @@ export function LandingNarrative() {
           </p>
         </Reveal>
       </section>
+      <BlueprintAssembly />
       <section id="agents" className={`${s.section} ${s.pipelineSection}`}>
         <Reveal>
           <SectionLabel number="02">
@@ -1015,19 +1063,7 @@ export function LandingNarrative() {
             </div>
           </div>
         </Reveal>
-        <div className={s.handoff}>
-          <div>
-            <span className={s.mono}>FROM PLAN TO YOUR TOOLCHAIN</span>
-            <h3>Ready for the next step.</h3>
-          </div>
-          <div>
-            <span>Markdown</span>
-            <span>PDF</span>
-            <span>JSON</span>
-            <span>GitHub</span>
-            <span>GitLab</span>
-          </div>
-        </div>
+        <Reveal><HandoffPreview /></Reveal>
       </section>
       <Pricing />
       <LandingQuestions />

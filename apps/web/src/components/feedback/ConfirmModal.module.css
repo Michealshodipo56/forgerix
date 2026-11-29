@@ -12,3 +12,6 @@
   gap: 10px;
   width: 100%;
 }
+
+/* Refined workspace controls */
+.actions{flex-wrap:wrap;gap:8px}@media(max-width:420px){.actions>*{flex:1 1 110px}}

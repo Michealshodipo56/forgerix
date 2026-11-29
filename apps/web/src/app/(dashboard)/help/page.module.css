@@ -35,7 +35,7 @@
 }
 
 .heroTitle {
-  font-family: var(--landing-unbounded, var(--auth-unbounded, sans-serif));
+  font-family: var(--font-inter, system-ui, sans-serif);
   font-size: 32px;
   font-weight: 800;
   color: #0a0a0a;
@@ -71,15 +71,15 @@
   width: 100%;
   height: 50px;
   padding: 0 80px 0 50px;
-  background: rgba(255, 255, 255, 0.85);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+  background: #ffffff;
+
+
   border: 1px solid rgba(10, 10, 10, 0.12);
   border-radius: 14px;
   font-size: 14px;
   color: #0a0a0a;
   outline: none;
-  box-shadow: 0 10px 30px rgba(91, 66, 243, 0.06);
+  box-shadow: 0 2px 6px rgb(20 24 40 / 5%);
   transition: all 0.2s ease;
 }
 
@@ -149,28 +149,28 @@
 
 .primaryActionBtn:hover {
   background: #5b42f3;
-  box-shadow: 0 6px 18px rgba(91, 66, 243, 0.3);
+  box-shadow: 0 2px 6px rgb(20 24 40 / 5%);
 }
 
 /* ── Workflow Step Cards ──────────────────────────────────────────────────── */
 .workflowSection {
-  background: rgba(255, 255, 255, 0.6);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.8);
-  border-radius: 20px;
+  background: #ffffff;
+
+
+  border: 1px solid #e1e4eb;
+  border-radius: 12px;
   padding: 24px;
-  box-shadow: 0 8px 30px rgba(91, 66, 243, 0.05);
+  box-shadow: 0 2px 6px rgb(20 24 40 / 5%);
 }
 
 .workflowGrid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 16px;
 }
 
 .workflowCard {
-  background: rgba(255, 255, 255, 0.75);
+  background: #ffffff;
   border: 1px solid rgba(10, 10, 10, 0.08);
   border-radius: 14px;
   padding: 18px;
@@ -183,7 +183,7 @@
 .workflowCard:hover {
   transform: translateY(-2px);
   border-color: rgba(91, 66, 243, 0.3);
-  box-shadow: 0 10px 24px rgba(91, 66, 243, 0.1);
+  box-shadow: 0 2px 6px rgb(20 24 40 / 5%);
 }
 
 .workflowTop {
@@ -193,7 +193,7 @@
 }
 
 .stepNum {
-  font-family: var(--landing-unbounded, var(--auth-unbounded, sans-serif));
+  font-family: var(--font-inter, system-ui, sans-serif);
   font-size: 16px;
   font-weight: 800;
   color: rgba(91, 66, 243, 0.35);
@@ -236,7 +236,7 @@
   padding: 5px 14px;
   border-radius: 9999px;
   border: 1px solid rgba(10, 10, 10, 0.1);
-  background: rgba(255, 255, 255, 0.7);
+  background: #ffffff;
   color: #52525b;
   font-size: 12px;
   font-weight: 700;
@@ -258,18 +258,18 @@
 /* ── Detailed Feature Guides Grid ─────────────────────────────────────────── */
 .guidesGrid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 20px;
 }
 
 .guideCard {
-  background: rgba(255, 255, 255, 0.75);
-  backdrop-filter: blur(28px);
-  -webkit-backdrop-filter: blur(28px);
-  border: 1px solid rgba(255, 255, 255, 0.8);
-  border-radius: 18px;
+  background: #ffffff;
+
+
+  border: 1px solid #e1e4eb;
+  border-radius: 12px;
   padding: 22px;
-  box-shadow: 0 10px 30px rgba(91, 66, 243, 0.06);
+  box-shadow: 0 2px 6px rgb(20 24 40 / 5%);
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -278,7 +278,7 @@
 
 .guideCard:hover {
   transform: translateY(-2px);
-  box-shadow: 0 14px 38px rgba(91, 66, 243, 0.12);
+  box-shadow: 0 2px 6px rgb(20 24 40 / 5%);
   border-color: rgba(91, 66, 243, 0.3);
 }
 
@@ -431,13 +431,13 @@
 .conceptsSection {
   background: linear-gradient(135deg, rgba(10, 10, 10, 0.03) 0%, rgba(91, 66, 243, 0.05) 100%);
   border: 1px solid rgba(10, 10, 10, 0.08);
-  border-radius: 20px;
+  border-radius: 12px;
   padding: 24px;
 }
 
 .conceptsGrid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
   margin-top: 16px;
 }
@@ -486,7 +486,7 @@
 }
 
 .faqCard {
-  background: rgba(255, 255, 255, 0.75);
+  background: #ffffff;
   border: 1px solid rgba(10, 10, 10, 0.09);
   border-radius: 14px;
   overflow: hidden;
@@ -495,7 +495,7 @@
 
 .faqCardOpen {
   border-color: rgba(91, 66, 243, 0.3);
-  box-shadow: 0 6px 20px rgba(91, 66, 243, 0.07);
+  box-shadow: 0 2px 6px rgb(20 24 40 / 5%);
 }
 
 .faqQuestionBtn {
@@ -548,7 +548,7 @@
   gap: 20px;
   background: rgba(10, 10, 10, 0.95);
   color: #ffffff;
-  border-radius: 20px;
+  border-radius: 12px;
   padding: 26px 30px;
   box-shadow: 0 14px 40px rgba(10, 10, 10, 0.2);
 }
@@ -594,13 +594,13 @@
 
 .contactButton:hover {
   background: #7056f5;
-  box-shadow: 0 6px 20px rgba(91, 66, 243, 0.4);
+  box-shadow: 0 2px 6px rgb(20 24 40 / 5%);
 }
 
 /* ── Responsive Breakdown ─────────────────────────────────────────────────── */
 @media (max-width: 1024px) {
   .workflowGrid {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .conceptsGrid {
     grid-template-columns: 1fr;
@@ -627,3 +627,6 @@
     text-align: center;
   }
 }
+
+/* Workspace design system */
+.hero,.workflowCard,.guideCard,.conceptCard,.faqCard{background:#fff;border:1px solid #e1e4eb;box-shadow:none;min-width:0}.heroTitle{letter-spacing:-.04em}.workflowGrid{grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr))}.guidesGrid{grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}.conceptsGrid{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}.categoryFilters,.sectionHeaderRow{flex-wrap:wrap}.faqQuestionText{overflow-wrap:anywhere}.contactBanner{background:#f0edff;border:1px solid #dcd5ff;box-shadow:none}

@@ -336,3 +336,5 @@
     font-size: 11px;
   }
 }
+/* Responsive workspace refinement */
+.overlay{padding: min(12vh,100px) 12px 12px;background:rgb(15 23 42 / 45%)}.container{width:100%;max-height:min(75dvh,680px);border-radius:12px;background:var(--color-background,#fff)}.searchHeader{padding:12px}.searchInputContainer{min-width:0}.searchContent{min-height:0;overscroll-behavior:contain}.resultItem{border-radius:6px;transition:background .15s}.resultItem:hover,.resultItem.selected{transform:none;background:var(--color-background-elevated,#eeebff)}.resultTitle{flex-wrap:wrap;overflow-wrap:anywhere}.resultDescription{overflow-wrap:anywhere}.resultItem:focus-visible,.recentItem:focus-visible{outline:2px solid #5b42f3;outline-offset:-2px}.sectionTitle{font-size:10px;letter-spacing:.09em}.filtersContainer,.searchFooter{padding:12px}.filterGroup{flex-wrap:wrap}@media(max-width:640px){.overlay{padding-top:12px}.container{max-height:calc(100dvh - 24px)}.searchHeader{gap:8px}.results,.recentSearches{padding:10px}.resultItem{padding:10px}.shortcuts{gap:8px}}

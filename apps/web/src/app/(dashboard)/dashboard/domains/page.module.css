@@ -215,7 +215,7 @@
 .searchBtn:hover:not(:disabled) {
   background: #5b42f3;
   transform: translateY(-1px);
-  box-shadow: 0 4px 16px rgba(91, 66, 243, 0.3);
+  box-shadow: 0 2px 6px rgb(20 24 40 / 5%);
 }
 
 .searchBtn:disabled {
@@ -258,7 +258,7 @@
 .emptyIcon {
   width: 68px;
   height: 68px;
-  border-radius: 18px;
+  border-radius: 12px;
   background: rgba(91, 66, 243, 0.07);
   border: 1px solid rgba(91, 66, 243, 0.15);
   color: #5b42f3;
@@ -306,13 +306,13 @@
 
 .domainCard:hover {
   border-color: rgba(91, 66, 243, 0.25);
-  box-shadow: 0 4px 20px rgba(91, 66, 243, 0.1);
+  box-shadow: 0 2px 6px rgb(20 24 40 / 5%);
   transform: translateY(-2px);
 }
 
 .domainCardTaken {
   opacity: 0.75;
-  background: rgba(255, 255, 255, 0.7);
+  background: #ffffff;
 }
 
 .domainCardTaken:hover {
@@ -444,7 +444,7 @@
 
 .registerBtn:hover {
   background: #5b42f3;
-  box-shadow: 0 3px 14px rgba(91, 66, 243, 0.3);
+  box-shadow: 0 2px 6px rgb(20 24 40 / 5%);
 }
 
 .offerBtn {
@@ -816,7 +816,7 @@
 .wizardCard {
   background: #ffffff;
   border: 1.5px solid rgba(10, 10, 10, 0.08);
-  border-radius: 18px;
+  border-radius: 12px;
   padding: 24px 28px 28px;
   box-shadow: 0 2px 16px rgba(10, 10, 10, 0.05);
 }
@@ -1093,7 +1093,7 @@
 .wizardNextBtn:hover:not(:disabled) {
   background: #5b42f3;
   transform: translateY(-1px);
-  box-shadow: 0 6px 20px rgba(91, 66, 243, 0.3);
+  box-shadow: 0 2px 6px rgb(20 24 40 / 5%);
 }
 
 .wizardNextBtn:disabled {
@@ -1221,7 +1221,7 @@
   position: fixed;
   inset: 0;
   background: rgba(10, 10, 10, 0.5);
-  backdrop-filter: blur(6px);
+
   z-index: 200;
   display: flex;
   align-items: center;
@@ -1232,7 +1232,7 @@
 .previewModalCard {
   position: relative;
   background: #ffffff;
-  border-radius: 20px;
+  border-radius: 12px;
   max-width: 440px;
   width: 100%;
   max-height: 88vh;
@@ -1248,7 +1248,7 @@
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.9);
+  background: #ffffff;
   border: none;
   color: #0d0d14;
   display: flex;
@@ -1495,3 +1495,7 @@
     font-size: 12px;
   }
 }
+
+
+/* Domain discovery: search console and comparison table. */
+.workspaceKicker{display:block;font-size:10px;font-weight:650;letter-spacing:.1em;color:#626a7b;margin-bottom:9px}.pageWrapper{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,290px);gap:24px;align-items:start}.mainCol,.sidebar{min-width:0}.pageTitle{font-size:clamp(27px,3vw,38px);letter-spacing:-.04em}.tabs{border-radius:0;background:transparent;border-bottom:1px solid #e1e4eb;box-shadow:none}.searchBar{background:white;border:1px solid #dce0e8;border-radius:9px;box-shadow:none;padding:8px}.searchInput{min-width:0}.searchBtn{border-radius:7px;background:#5b42f3;box-shadow:none}.availabilitySummary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid #e1e4eb;border-radius:9px;background:white;margin-bottom:15px}.availabilitySummary>div{display:grid;gap:6px;padding:16px;border-right:1px solid #e1e4eb}.availabilitySummary>div:last-child{border:0}.availabilitySummary strong{font-size:24px;letter-spacing:-.04em}.availabilitySummary span{font-size:12px;color:#626a7b}.resultsGrid{display:grid;grid-template-columns:minmax(0,1fr);gap:0;background:#fff;border:1px solid #e1e4eb;border-radius:9px;overflow:hidden}.resultsGrid .domainCard{display:flex;align-items:center;justify-content:space-between;gap:15px;padding:18px;border:0;border-bottom:1px solid #e1e4eb;border-radius:0;box-shadow:none}.resultsGrid .domainCard:last-child{border-bottom:0}.resultsGrid .cardTop{flex:1;min-width:0}.resultsGrid .cardActions{margin:0;flex-wrap:wrap}.domainName{overflow-wrap:anywhere}.sideCard,.featureBanner,.proTipCard{box-shadow:none;border-radius:9px}.dnsIllustration{color:#5b42f3;width:min(100%,320px);margin:0 auto 18px}.dnsIllustration svg{display:block;width:100%}.emptyState{border:1px dashed #d9dce5;border-radius:10px;background:#fafbfc;padding:36px 20px}.emptyTitle{letter-spacing:-.025em}@media(max-width:1050px){.pageWrapper{grid-template-columns:minmax(0,1fr)}.sidebar{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr))}}@media(max-width:520px){.resultsGrid .domainCard{align-items:stretch;flex-direction:column}.availabilitySummary>div{padding:10px}.availabilitySummary strong{font-size:20px}.searchBar{flex-wrap:wrap}}

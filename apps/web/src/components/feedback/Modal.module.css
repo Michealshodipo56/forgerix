@@ -93,3 +93,6 @@
   color: #0f172a;
   background: #f1f5f9;
 }
+
+/* Refined workspace controls */
+.backdrop{background:rgb(15 23 42 / 45%);backdrop-filter:blur(3px)}.modal{background:#fff;backdrop-filter:none;border-radius:12px;box-shadow:0 24px 70px rgb(15 23 42 / 20%);max-height:calc(100dvh - 32px)}.header{padding:22px 52px 18px 22px;border-color:#e5e7eb}.title{font-size:19px;letter-spacing:-.025em}.footer{padding:16px 22px;border-color:#e5e7eb;flex-wrap:wrap}.close{top:16px;right:16px}.close:focus-visible{outline:2px solid #5b42f3;outline-offset:2px}@media(max-width:480px){.backdrop{padding:10px}.modal{max-width:100%}.header{padding-left:16px}.footer{padding:12px 16px}}@media(prefers-reduced-motion:reduce){.modal,.backdrop{animation:none}}

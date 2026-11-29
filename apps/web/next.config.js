@@ -1,5 +1,4 @@
 /** @type {import('next').NextConfig} */
-const { withSentryConfig } = require("@sentry/nextjs");
 
 /** Allow browser fetch/WebSocket calls to the Fastify API (separate origin). */
 function getApiConnectOrigins() {
@@ -213,5 +212,5 @@ const sentryWebpackPluginOptions = {
 };
 
 module.exports = process.env.NEXT_PUBLIC_SENTRY_DSN
-  ? withSentryConfig(nextConfig, sentryWebpackPluginOptions)
+  ? require("@sentry/nextjs").withSentryConfig(nextConfig, sentryWebpackPluginOptions)
   : nextConfig;

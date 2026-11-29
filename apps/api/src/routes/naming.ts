@@ -3,7 +3,7 @@ import { z } from "zod";
 import { generationRateLimit } from "../middleware/rate-limit";
 
 import { namingAgent } from "../services/agents/naming-agent";
-import { resolveAiProvider, resolveDefaultModel } from "../services/ai/resolve-user-provider";
+import { resolveModelSelection } from "../services/ai/unified-catalog";
 import { toUserFacingAIError } from "../services/ai/user-facing-error";
 
 const NAME_STYLES = [
@@ -23,6 +23,7 @@ const suggestSchema = z.object({
   style: z.enum(NAME_STYLES).optional(),
   randomness: z.enum(["Low", "Medium", "High"]).optional(),
   candidateCount: z.number().int().min(4).max(20).optional(),
+  aiModel: z.string().max(512).optional(),
 });
 
 export default async function namingRoutes(server: FastifyInstance) {
@@ -46,10 +47,7 @@ export default async function namingRoutes(server: FastifyInstance) {
         const body = suggestSchema.parse(request.body);
         const user = request.user as { sub: string };
 
-        const [aiProvider, defaultModel] = await Promise.all([
-          resolveAiProvider(server, user.sub),
-          resolveDefaultModel(user.sub),
-        ]);
+        const { aiProvider, model: defaultModel } = await resolveModelSelection(user.sub, body.aiModel);
 
         const result = await namingAgent.execute(
           aiProvider,

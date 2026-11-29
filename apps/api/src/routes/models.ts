@@ -4,98 +4,18 @@ import { z } from "zod";
 import { apiRateLimit } from "../middleware/rate-limit";
 import {
   inferProviderFromKey,
-  isSupportedProvider,
-  PROVIDER_BASE_URLS,
-  resolveServerProviderConfig,
-  type SupportedProvider,
 } from "../services/ai/provider-config";
 import {
-  parseProviderModels,
   sanitizeApiKey,
 } from "../services/ai/model-catalog";
-import { settingsService } from "../services/settings";
 
 const providerSchema = z.enum([
   "evomap", "openrouter", "openai", "anthropic", "google",
   "groq", "deepseek", "agentrouter",
 ]);
 
-type Model = { id: string; name: string };
-type Validation = "valid" | "invalid" | "unverified";
-
-interface DetectionResult {
-  success: boolean;
-  provider: SupportedProvider | "unknown";
-  models: Model[];
-  validation: Validation;
-  message?: string;
-  source?: "account" | "server";
-}
-
-export async function listModels(key: string, provider: SupportedProvider): Promise<DetectionResult> {
-  const result: DetectionResult = {
-    success: true,
-    provider,
-    models: [],
-    validation: "unverified",
-  };
-
-  const headers: Record<string, string> = { Authorization: `Bearer ${key}` };
-  let url = `${PROVIDER_BASE_URLS[provider]}/models`;
-  if (provider === "anthropic") {
-    delete headers.Authorization;
-    headers["x-api-key"] = key;
-    headers["anthropic-version"] = "2023-06-01";
-  } else if (provider === "google") {
-    // Keep the key out of URLs, logs, and referrer headers.
-    delete headers.Authorization;
-    headers["x-goog-api-key"] = key;
-    url = "https://generativelanguage.googleapis.com/v1beta/models";
-  }
-
-  try {
-    if (provider === "openrouter") {
-      // Its models catalog is public; validate the key separately first.
-      const keyResponse = await fetch("https://openrouter.ai/api/v1/key", {
-        headers,
-        signal: AbortSignal.timeout(10000),
-        redirect: "error",
-      });
-      if (!keyResponse.ok) {
-        result.validation = keyResponse.status === 401 ? "invalid" : "unverified";
-        result.message = result.validation === "invalid" ? "OpenRouter rejected this key." : "OpenRouter key validation is temporarily unavailable.";
-        return result;
-      }
-      result.validation = "valid";
-    }
-
-    const response = await fetch(url, {
-      headers,
-      signal: AbortSignal.timeout(10000),
-      redirect: "error",
-    });
-    if (!response.ok) {
-      if (result.validation !== "valid") {
-        result.validation = response.status === 401 ? "invalid" : "unverified";
-      }
-      result.message = result.validation === "invalid"
-        ? `${provider} rejected this key.`
-        : `${provider} model listing is temporarily unavailable.`;
-      return result;
-    }
-
-    const payload = await response.json();
-    result.validation = "valid";
-    result.models = parseProviderModels(provider, payload);
-    if (result.models.length === 0) {
-      result.message = "This key is valid, but the provider returned no models.";
-    }
-    return result;
-  } catch {
-    result.message = "Could not reach the provider to verify this key. It has not been marked invalid.";
-    return result;
-  }
-}
+import { listModels, getUnifiedCatalog } from "../services/ai/unified-catalog";
+export { listModels } from "../services/ai/unified-catalog";
 
 export default async function modelsRoutes(server: FastifyInstance) {
   server.addHook("preValidation", async (request, _reply) => {
@@ -126,43 +46,17 @@ export default async function modelsRoutes(server: FastifyInstance) {
         models: [],
         validation: "unverified",
         message: "Select the provider that issued this key. Key prefixes are not reliable enough to guess safely.",
-      } satisfies DetectionResult;
+      };
     }
     return listModels(apiKey, provider);
   });
 
   server.get("/models/general", async (request, reply) => {
-    const user = request.user as { sub?: string } | undefined;
-    if (user?.sub) {
-      try {
-        const providers = await settingsService.getUserAIProviders(user.sub);
-        const savedProvider =
-          providers.find((provider) => provider.isEnabled && provider.isDefault && provider.apiKey) ||
-          providers.find((provider) => provider.isEnabled && provider.apiKey);
-        if (
-          savedProvider?.apiKey &&
-          isSupportedProvider(savedProvider.providerId)
-        ) {
-          void reply.header("Cache-Control", "no-store");
-          return {
-            ...(await listModels(savedProvider.apiKey, savedProvider.providerId)),
-            source: "account",
-          } satisfies DetectionResult;
-        }
-      } catch (error) {
-        server.log.warn({ err: error }, "Could not load saved provider for model listing");
-      }
-    }
-
-    const config = resolveServerProviderConfig();
     void reply.header("Cache-Control", "no-store");
-    if (!config) {
-      return { success: true, provider: "unknown", models: [], validation: "unverified" } satisfies DetectionResult;
-    }
-    return {
-      ...(await listModels(config.apiKey, config.provider)),
-      source: "server",
-    } satisfies DetectionResult;
+    const user = request.user as { sub?: string } | undefined;
+    const models = await getUnifiedCatalog(user?.sub);
+    return { success: true, provider: "multiple", models, validation: "valid",
+      message: models.length ? undefined : "No available AI models. Configure an API key." };
   });
   await Promise.resolve();
 }

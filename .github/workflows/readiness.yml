@@ -1,0 +1,39 @@
+name: Production readiness checks
+on:
+  push:
+    branches: [production-readiness]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      NEXT_PUBLIC_API_URL: http://localhost:3001/api/v1
+      PUPPETEER_SKIP_DOWNLOAD: 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --legacy-peer-deps
+      - name: Resolve workspace Next.js for shared tooling
+        run: |
+          if [ ! -f node_modules/next/constants.js ]; then
+            if [ -e node_modules/next ]; then
+              mv node_modules/next node_modules/next-unused-peer
+            fi
+            ln -s ../apps/web/node_modules/next node_modules/next
+          fi
+          node -e "require.resolve('next/constants'); require.resolve('next/dist/compiled/babel/eslint-parser')"
+      - run: npm run lint
+      - name: TypeScript checks
+        if: success() || failure()
+        run: npm run typecheck
+      - name: Production build
+        if: success() || failure()
+        run: npm run build

@@ -36,7 +36,7 @@
 }
 
 .pageTitle {
-  font-family: var(--landing-unbounded, var(--auth-unbounded, sans-serif));
+  font-family: var(--font-inter, system-ui, sans-serif);
   font-size: 26px;
   font-weight: 700;
   color: #0a0a0a;
@@ -98,13 +98,13 @@
 }
 
 .performanceCard, .donutCard {
-  background: rgba(255, 255, 255, 0.65);
-  backdrop-filter: blur(30px);
-  -webkit-backdrop-filter: blur(30px);
-  border: 1px solid rgba(255, 255, 255, 0.7);
-  border-radius: 20px;
+  background: #ffffff;
+
+
+  border: 1px solid #e1e4eb;
+  border-radius: 12px;
   padding: 20px 24px;
-  box-shadow: 0 10px 32px rgba(91, 66, 243, 0.08);
+  box-shadow: 0 2px 6px rgb(20 24 40 / 5%);
   overflow: hidden;
   transition: border-color 0.22s ease;
   display: flex;
@@ -342,7 +342,7 @@
 }
 
 .donutTotal {
-  font-family: var(--landing-unbounded, var(--auth-unbounded, sans-serif));
+  font-family: var(--font-inter, system-ui, sans-serif);
   font-size: 22px;
   font-weight: 700;
   color: #0a0a0a;
@@ -427,13 +427,13 @@
 }
 
 .statCard {
-  background: rgba(255, 255, 255, 0.65);
-  backdrop-filter: blur(30px);
-  -webkit-backdrop-filter: blur(30px);
-  border: 1px solid rgba(255, 255, 255, 0.7);
-  border-radius: 18px;
+  background: #ffffff;
+
+
+  border: 1px solid #e1e4eb;
+  border-radius: 12px;
   padding: 18px 20px;
-  box-shadow: 0 10px 30px rgba(91, 66, 243, 0.07);
+  box-shadow: 0 2px 6px rgb(20 24 40 / 5%);
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -442,7 +442,7 @@
 
 .statCard:hover {
   transform: translateY(-2px);
-  box-shadow: 0 14px 40px rgba(91, 66, 243, 0.14);
+  box-shadow: 0 2px 6px rgb(20 24 40 / 5%);
   border-color: rgba(91, 66, 243, 0.3);
 }
 
@@ -480,7 +480,7 @@
 }
 
 .statValue {
-  font-family: var(--landing-unbounded, var(--auth-unbounded, sans-serif));
+  font-family: var(--font-inter, system-ui, sans-serif);
   font-size: 24px;
   font-weight: 700;
   color: #0a0a0a;
@@ -535,7 +535,7 @@
   padding: 4px 12px;
   border-radius: 9999px;
   border: 1px solid rgba(10, 10, 10, 0.1);
-  background: rgba(255, 255, 255, 0.6);
+  background: #ffffff;
   color: #52525b;
   font-size: 11px;
   font-weight: 700;
@@ -557,18 +557,18 @@
 /* ── Agent Cards Grid ────────────────────────────────────────────────────── */
 .agentGrid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 14px;
 }
 
 .agentCard {
-  background: rgba(255, 255, 255, 0.65);
-  backdrop-filter: blur(28px);
-  -webkit-backdrop-filter: blur(28px);
-  border: 1px solid rgba(255, 255, 255, 0.7);
+  background: #ffffff;
+
+
+  border: 1px solid #e1e4eb;
   border-radius: 16px;
   padding: 16px 18px;
-  box-shadow: 0 8px 24px rgba(91, 66, 243, 0.07);
+  box-shadow: 0 2px 6px rgb(20 24 40 / 5%);
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -577,7 +577,7 @@
 
 .agentCard:hover {
   transform: translateY(-2px);
-  box-shadow: 0 12px 36px rgba(91, 66, 243, 0.13);
+  box-shadow: 0 2px 6px rgb(20 24 40 / 5%);
   border-color: rgba(91, 66, 243, 0.3);
 }
 
@@ -671,7 +671,7 @@
   display: flex;
   align-items: center;
   gap: 5px;
-  background: rgba(255, 255, 255, 0.7);
+  background: #ffffff;
   border: 1px solid rgba(10, 10, 10, 0.1);
   border-radius: 8px;
   padding: 4px 8px;
@@ -748,13 +748,13 @@
 }
 
 .keyCard {
-  background: rgba(255, 255, 255, 0.65);
-  backdrop-filter: blur(28px);
-  -webkit-backdrop-filter: blur(28px);
-  border: 1px solid rgba(255, 255, 255, 0.7);
+  background: #ffffff;
+
+
+  border: 1px solid #e1e4eb;
   border-radius: 16px;
   overflow: hidden;
-  box-shadow: 0 8px 24px rgba(91, 66, 243, 0.06);
+  box-shadow: 0 2px 6px rgb(20 24 40 / 5%);
   transition: border-color 0.2s ease;
 }
 
@@ -894,7 +894,7 @@
   width: 100%;
   height: 42px;
   padding: 0 44px 0 36px;
-  background: rgba(255, 255, 255, 0.75);
+  background: #ffffff;
   border: 1px solid rgba(10, 10, 10, 0.12);
   border-radius: 12px;
   color: #0a0a0a;
@@ -945,7 +945,7 @@
 
 .keySaveBtn:hover {
   background: #5b42f3;
-  box-shadow: 0 6px 18px rgba(91, 66, 243, 0.3);
+  box-shadow: 0 2px 6px rgb(20 24 40 / 5%);
 }
 
 .keySaveBtnSaved {
@@ -998,7 +998,7 @@
     grid-template-columns: 2fr 1fr 1fr;
   }
   .agentGrid {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -1029,3 +1029,9 @@
     justify-content: center;
   }
 }
+
+.agentCard,.keyCard,.statCard{background:#fff;border:1px solid #e1e4eb;box-shadow:none;min-width:0;}
+.agentFooter,.modelSelector{min-width:0;}
+.modelSelect{width:100%;min-width:0;text-overflow:ellipsis;}
+@media(max-width:1200px){.agentGrid,.usageGrid{grid-template-columns:repeat(2,minmax(0,1fr));}} @media(max-width:640px){.agentGrid,.usageGrid,.topChartsGrid{grid-template-columns:1fr;}.categoryChips,.agentFooter{flex-wrap:wrap;}}
+.consoleTabs{display:flex;gap:4px;border-bottom:1px solid #e1e4eb;overflow-x:auto;margin-bottom:16px}.consoleTabs button{padding:12px 16px;white-space:nowrap;border-bottom:2px solid transparent;color:#626a7b;font-size:13px;font-weight:550}.consoleTabs button[aria-pressed=true]{color:#4933d4;border-color:#5b42f3}.consoleSearch{display:flex;justify-content:space-between;gap:12px;margin:12px 0 18px}.consoleSearch input{width:min(100%,360px);border:1px solid #e1e4eb;background:#fff;border-radius:7px;padding:10px 12px;font-size:13px}.consoleSearch button{display:flex;align-items:center;gap:8px;border:1px solid #e1e4eb;border-radius:7px;background:white;padding:8px 12px;font-size:12px}.agentGrid{display:grid;grid-template-columns:minmax(0,1fr);gap:0;border:1px solid #e1e4eb;border-radius:10px;overflow:hidden;background:#fff}.agentGrid .agentCard{display:grid;grid-template-columns:minmax(160px,.85fr) minmax(0,1fr) minmax(180px,1fr);gap:16px;align-items:center;border:0;border-bottom:1px solid #e1e4eb;border-radius:0;padding:18px;box-shadow:none}.agentGrid .agentCard:last-child{border-bottom:0}.agentGrid .agentCard:hover{transform:none;background:#f9f9fc}.agentGrid .agentDesc{margin:0;line-height:1.55}.agentGrid .agentFooter{margin:0;min-width:0}.agentGrid .agentCardTop{min-width:0}.agentGrid .modelSelector{flex:1;min-width:0}.agentGrid .agentMeta{min-width:0}.agentGrid .agentName{overflow-wrap:anywhere}@media(max-width:1100px){.agentGrid .agentCard{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.agentGrid .agentDesc{grid-column:1/-1;grid-row:2}}@media(max-width:650px){.agentGrid .agentCard{grid-template-columns:minmax(0,1fr);gap:12px}.agentGrid .agentDesc{grid-column:auto;grid-row:auto}.consoleSearch{flex-wrap:wrap}}

@@ -75,3 +75,6 @@ html.dark .count,
     width: 100%;
   }
 }
+
+/* Workspace visual refinement */
+.searchBar{min-width:0;border-radius:7px;min-height:36px;padding:6px 10px;transition:border-color .15s,box-shadow .15s}.searchBar:focus-within{border-color:#5b42f3;box-shadow:0 0 0 3px rgb(91 66 243 / 10%)}.input{width:0}.count{font-variant-numeric:tabular-nums}.nav{align-items:center;gap:2px}@media(max-width:768px){.searchBar{flex-basis:100%;width:100%;min-width:0}.input{font-size:16px}}

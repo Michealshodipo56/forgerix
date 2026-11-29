@@ -41,3 +41,6 @@
   display: flex;
   justify-content: flex-end;
 }
+
+/* Workspace design system */
+.formGrid{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}.section{min-width:0}.actions{flex-wrap:wrap}

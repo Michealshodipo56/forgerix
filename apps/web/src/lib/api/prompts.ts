@@ -7,6 +7,7 @@ export interface EnhancePromptRequest {
   level: EnhancementLevel;
   creativity: number;
   targetModel?: string;
+  aiModel?: string;
 }
 
 export interface EnhancePromptResult {

@@ -3,13 +3,14 @@ import { z } from "zod";
 import { generationRateLimit } from "../middleware/rate-limit";
 
 import { promptEnhancerAgent } from "../services/agents/prompt-enhancer-agent";
-import { resolveAiProvider, resolveDefaultModel } from "../services/ai/resolve-user-provider";
+import { resolveModelSelection } from "../services/ai/unified-catalog";
 
 const enhanceSchema = z.object({
   prompt: z.string().trim().min(1, "prompt cannot be empty").max(4000),
   level: z.enum(["Standard", "Detailed", "Advanced"]).default("Standard"),
   creativity: z.number().min(0).max(100).default(40),
   targetModel: z.string().max(100).optional(),
+  aiModel: z.string().max(512).optional(),
 });
 
 export default async function promptsRoutes(server: FastifyInstance) {
@@ -33,10 +34,7 @@ export default async function promptsRoutes(server: FastifyInstance) {
         const body = enhanceSchema.parse(request.body);
         const user = request.user as { sub: string };
 
-        const [aiProvider, defaultModel] = await Promise.all([
-          resolveAiProvider(server, user.sub),
-          resolveDefaultModel(user.sub),
-        ]);
+        const { aiProvider, model: defaultModel } = await resolveModelSelection(user.sub, body.aiModel);
 
         const result = await promptEnhancerAgent.execute(
           aiProvider,

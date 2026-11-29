@@ -70,12 +70,12 @@
 
 /* ── Base Card ───────────────────────────────────────────────────── */
 .card {
-  background: rgba(255, 255, 255, 0.75);
-  backdrop-filter: blur(25px);
-  -webkit-backdrop-filter: blur(25px);
-  border-radius: 20px;
-  border: 1px solid rgba(255, 255, 255, 0.8);
-  box-shadow: 0 14px 40px rgba(91, 66, 243, 0.08);
+  background: #ffffff;
+
+
+  border-radius: 12px;
+  border: 1px solid #e1e4eb;
+  box-shadow: 0 2px 6px rgb(20 24 40 / 5%);
   padding: 24px;
   transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -83,8 +83,8 @@
 .card:hover {
   transform: translateY(-2px);
   border-color: rgba(91, 66, 243, 0.3);
-  box-shadow: 0 18px 50px rgba(91, 66, 243, 0.14);
-  background: rgba(255, 255, 255, 0.88);
+  box-shadow: 0 2px 6px rgb(20 24 40 / 5%);
+  background: #ffffff;
 }
 
 .cardHeaderRow {
@@ -265,7 +265,7 @@
   align-items: center;
   gap: 8px;
   padding: 8px 20px;
-  border-radius: 20px;
+  border-radius: 12px;
   background: #e0e7ff;
   color: #4338ca;
   font-size: 13px;
@@ -284,7 +284,7 @@
   align-items: center;
   gap: 6px;
   padding: 8px 16px;
-  border-radius: 20px;
+  border-radius: 12px;
   background: #fef2f2;
   color: #dc2626;
   font-size: 13px;
@@ -757,8 +757,8 @@
 /* ── Danger Zone Card ────────────────────────────────────────────── */
 .dangerCard {
   background: rgba(254, 242, 242, 0.75);
-  backdrop-filter: blur(25px);
-  -webkit-backdrop-filter: blur(25px);
+
+
   border: 1px solid rgba(254, 202, 202, 0.8);
 }
 
@@ -818,3 +818,5 @@
 .deleteAccountBtn:hover {
   background: #b91c1c;
 }
+/* Workspace design system */
+.card{background:#fff;border:1px solid #e1e4eb;box-shadow:none;min-width:0;}.cardsGrid{grid-template-columns:minmax(240px, .75fr) minmax(0,1.25fr);gap:24px}.rightColumn{min-width:0}.securityRow,.memberItem,.sessionItem{gap:12px}.selectInput{width:100%;min-width:0}.dangerCard{border:1px solid #e8bdc2;background:#fff}.pageTitle{letter-spacing:-.035em}@media(max-width:1000px){.cardsGrid{grid-template-columns:1fr}}@media(max-width:480px){.securityRow,.sessionItem,.profileActions{flex-wrap:wrap}.inlineEditRow{flex-wrap:wrap}}

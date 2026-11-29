@@ -407,7 +407,7 @@ html.dark .markdown strong {
 
 .markdown pre {
   background-color: #1e293b;
-  border: 1px solid rgba(255,255,255,0.08);
+  border: 1px solid #e1e4eb;
   border-radius: 10px;
   padding: 16px;
   overflow-x: auto;

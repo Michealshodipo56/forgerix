@@ -99,3 +99,6 @@
 .actions {
   margin-top: 14px;
 }
+
+/* Responsive workspace refinement */
+.card{min-width:0}.row{align-items:center}.input,.textarea{box-sizing:border-box;min-width:0;border-radius:7px}.input:focus,.textarea:focus{outline:2px solid #5b42f3;outline-offset:1px}.factList{gap:0;border:1px solid var(--border-subtle,#e1e4eb);border-radius:8px;overflow:hidden}.factItem{border-radius:0;background:transparent;border-bottom:1px solid var(--border-subtle,#e1e4eb);overflow-wrap:anywhere}.factItem:last-child{border:0}.iconBtn{flex-shrink:0;padding:6px;border-radius:5px}.iconBtn:focus-visible{outline:2px solid #5b42f3}@media(max-width:480px){.row{flex-wrap:wrap}.row>*{min-width:0}.input,.textarea{font-size:16px}}
