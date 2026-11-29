@@ -35,36 +35,26 @@ function usableKey(value: string | undefined): value is string {
  * vendor. GENERAL_API_PROVIDER can explicitly identify a general key; otherwise
  * only an unambiguous prefix is used before falling back to provider-specific
  * environment variables. */
-export function resolveServerProviderConfig(): {
-  provider: SupportedProvider;
-  apiKey: string;
-} | null {
-  const generalKey = process.env.GENERAL_API_KEY;
-  const configuredGeneralProvider = (process.env.GENERAL_API_PROVIDER || "").toLowerCase();
-  if (
-    usableKey(generalKey) &&
-    isSupportedProvider(configuredGeneralProvider)
-  ) {
-    return { provider: configuredGeneralProvider, apiKey: generalKey };
-  }
-
-  const explicit: Array<[SupportedProvider, string | undefined]> = [
-    ["openai", process.env.OPENAI_API_KEY],
-    ["openrouter", process.env.OPENROUTER_API_KEY],
-    ["anthropic", process.env.ANTHROPIC_API_KEY],
-    ["google", process.env.GOOGLE_API_KEY || process.env.GEMINI_API_KEY],
-    ["groq", process.env.GROQ_API_KEY],
-    ["deepseek", process.env.DEEPSEEK_API_KEY],
-    ["agentrouter", process.env.AGENTROUTER_API_KEY],
-    ["evomap", process.env.EVOMAP_API_KEY],
+export function listServerProviderConfigs(): Array<{ provider: SupportedProvider; apiKey: string }> {
+  const configs = new Map<SupportedProvider, string>();
+  const entries: Array<[SupportedProvider, string | undefined]> = [
+    ["openai", process.env.OPENAI_API_KEY], ["openrouter", process.env.OPENROUTER_API_KEY],
+    ["anthropic", process.env.ANTHROPIC_API_KEY], ["google", process.env.GOOGLE_API_KEY || process.env.GEMINI_API_KEY],
+    ["groq", process.env.GROQ_API_KEY], ["deepseek", process.env.DEEPSEEK_API_KEY],
+    ["agentrouter", process.env.AGENTROUTER_API_KEY], ["evomap", process.env.EVOMAP_API_KEY],
   ];
-  const match = explicit.find(([, key]) => usableKey(key));
-  if (match) return { provider: match[0], apiKey: match[1] as string };
-
+  const generalKey = process.env.GENERAL_API_KEY;
+  const hint = (process.env.GENERAL_API_PROVIDER || "").toLowerCase();
   if (usableKey(generalKey)) {
-    const inferred = inferProviderFromKey(generalKey);
-    if (inferred) return { provider: inferred, apiKey: generalKey };
+    const provider = isSupportedProvider(hint) ? hint : inferProviderFromKey(generalKey);
+    if (provider) configs.set(provider, generalKey);
   }
+  for (const [provider, key] of entries) {
+    if (usableKey(key) && !configs.has(provider)) configs.set(provider, key);
+  }
+  return [...configs].map(([provider, apiKey]) => ({ provider, apiKey }));
+}
 
-  return null;
+export function resolveServerProviderConfig(): { provider: SupportedProvider; apiKey: string } | null {
+  return listServerProviderConfigs()[0] || null;
 }

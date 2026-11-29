@@ -19,11 +19,10 @@ import {
 import { ReviewDocumentAgent } from "../agents/review-document-agent";
 import { DOCUMENT_RULE_FILES, isReviewDocumentAgent, requireDocumentRules } from "../agents/document-rules";
 import { getAIProvider } from "../ai/factory";
-import { resolveServerProviderConfig } from "../ai/provider-config";
+import { resolveModelSelection } from "../ai/unified-catalog";
 import { toUserFacingAIError } from "../ai/user-facing-error";
 import { billingService } from "../billing";
 import { documentStore } from "../documents";
-import { settingsService } from "../settings";
 
 import { agentExecutionTracker } from "./agent-execution-tracker";
 import { planAgents } from "./agent-plan";
@@ -344,18 +343,21 @@ export class PipelineOrchestrator {
       let executionId: string | undefined;
       try {
         // Create execution tracker — use per-agent model if configured
-        const agentModel = context.agentModels?.[agentType] ?? context.aiModel;
+        const selection = context.agentModels?.[agentType] ?? context.aiModel;
+        const jobKey = this.jobApiKeys.get(jobId);
+        const resolved = jobKey && !selection?.match(/^(account|server):/)
+          ? { aiProvider: getAIProvider(context.aiProvider, jobKey), model: selection, provider: context.aiProvider }
+          : await resolveModelSelection(context.userId, selection);
+        const agentModel = resolved.model;
         const execution = await agentExecutionTracker.createExecution({
           jobId,
           agentType,
-          aiProvider: context.aiProvider,
+          aiProvider: resolved.provider,
           aiModel: agentModel,
         });
 
         // Build a per-agent context that overrides the model for this agent
-        const agentContext: ProjectContext = agentModel !== context.aiModel
-          ? { ...context, aiModel: agentModel }
-          : context;
+        const agentContext: ProjectContext = { ...context, aiProvider: resolved.provider, aiModel: agentModel };
 
         if (!execution) {
           throw new Error("Failed to create execution tracker");
@@ -368,40 +370,7 @@ export class PipelineOrchestrator {
           startedAt: new Date(),
         });
 
-        // Get AI provider — prefer per-job BYOK, else server env keys
-        let apiKeyOverride = this.jobApiKeys.get(jobId);
-        let providerName = context.aiProvider;
-        if (!apiKeyOverride) {
-          try {
-            const providers = await settingsService.getUserAIProviders(context.userId);
-            const savedProvider = providers.find(
-              (provider) => provider.isEnabled && provider.isDefault && provider.apiKey,
-            ) || providers.find((provider) => provider.isEnabled && provider.apiKey);
-            if (savedProvider?.apiKey) {
-              apiKeyOverride = savedProvider.apiKey;
-              providerName = savedProvider.providerId;
-            }
-          } catch (error) {
-            console.warn(
-              `[Pipeline] Could not load saved AI provider for user ${context.userId}; falling back to server configuration`,
-              error,
-            );
-          }
-        }
-        if (!apiKeyOverride) {
-          // Fail fast with a clear message if neither BYOK nor a securely
-          // identifiable server key exists. Never guess the vendor for an
-          // ambiguous general key.
-          const serverProvider = resolveServerProviderConfig();
-          if (!serverProvider) {
-            throw new Error(
-              "No AI API key available. Add your EvoMap/OpenRouter key on the Agents page, or set GENERAL_API_KEY on the API server.",
-            );
-          }
-          apiKeyOverride = serverProvider.apiKey;
-          providerName = serverProvider.provider;
-        }
-        const aiProvider = getAIProvider(providerName, apiKeyOverride);
+        const aiProvider = resolved.aiProvider;
 
         // Execute agent based on type
         let output: any;
@@ -1004,7 +973,7 @@ export class PipelineOrchestrator {
               content: prompt,
             },
           ], {
-            model: context.aiModel,
+            model: agentModel,
             temperature: 0.7,
             maxTokens: 4000,
           });
