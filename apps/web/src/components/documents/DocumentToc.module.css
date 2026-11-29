@@ -106,3 +106,6 @@ html.dark .item.active {
     display: none;
   }
 }
+
+/* Workspace visual refinement */
+.toc{width:clamp(160px,19vw,230px);padding:16px 10px 16px 0;overscroll-behavior:contain}.header{font-size:10px;font-weight:650;letter-spacing:.09em}.item{overflow-wrap:anywhere;border-left:2px solid transparent;border-radius:0 5px 5px 0;padding-block:8px}.item.active{border-left-color:#5b42f3;background:#eeebff;color:#4933d4}.item:focus-visible{outline:2px solid #5b42f3;outline-offset:-2px}.nav{gap:1px}@media(prefers-reduced-motion:reduce){.item{transition:none}}
