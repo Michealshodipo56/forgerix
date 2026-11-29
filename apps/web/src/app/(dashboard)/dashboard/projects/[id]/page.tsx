@@ -172,6 +172,7 @@ export default function ProjectDetailPage() {
     progress: 0,
   });
   const [loading, setLoading] = useState(true);
+  const [documentSearch, setDocumentSearch] = useState("");
   const [activeTab, setActiveTab] = useState<TabId>("overview");
   const [selectedDocument, setSelectedDocument] =
     useState<ProjectDocument | null>(null);
@@ -751,6 +752,7 @@ export default function ProjectDetailPage() {
             key={tab.id}
             type="button"
             className={`${styles.tab} ${activeTab === tab.id ? styles.tabActive : ""}`}
+            aria-pressed={activeTab === tab.id}
             onClick={() => setActiveTab(tab.id)}
           >
             {tab.label}
@@ -1170,10 +1172,12 @@ export default function ProjectDetailPage() {
               </button>
             </div>
           ) : (
+            <>
+            <div className={styles.documentLibraryToolbar}><div><h2>Document library</h2><p>{displayDocuments.length} generated documents</p></div><input aria-label="Search project documents" placeholder="Find a document…" value={documentSearch} onChange={e => setDocumentSearch(e.target.value)}/></div>
             <div className={styles.documentsGrid}>
-              {displayDocuments.map((doc) => (
+              {displayDocuments.filter(doc => doc.title.toLowerCase().includes(documentSearch.toLowerCase())).map((doc) => (
                 <article key={doc.id} className={styles.docCard}>
-                  <h3 className={styles.docCardTitle}>{doc.title}</h3>
+                  <h3 className={styles.docCardTitle}><FileText size={18}/> {doc.title}</h3>
                   <div className={styles.docMeta}>
                     <span className={styles.docBadge}>Completed</span>
                     <span className={styles.docTime}>
@@ -1193,6 +1197,8 @@ export default function ProjectDetailPage() {
                 </article>
               ))}
             </div>
+            {!displayDocuments.some(doc => doc.title.toLowerCase().includes(documentSearch.toLowerCase())) && <p role="status" className={styles.emptyState}>No matching documents.</p>}
+            </>
           )}
         </section>
       )}

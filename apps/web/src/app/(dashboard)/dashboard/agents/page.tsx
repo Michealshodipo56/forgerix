@@ -361,6 +361,8 @@ export default function AgentsPage() {
   const [agents, setAgents] = useState<AgentConfig[]>(INITIAL_AGENTS);
   const [apiKeys, setApiKeys] = useState<ApiKey[]>(INITIAL_KEYS);
   const [hydrated, setHydrated] = useState(false);
+  const [sectionView, setSectionView] = useState<"agents" | "keys" | "usage">("agents");
+  const [agentSearch, setAgentSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
   const [expandedKey, setExpandedKey] = useState<KeyProvider | null>(null);
   const [visibleKeys, setVisibleKeys] = useState<Set<KeyProvider>>(new Set());
@@ -790,6 +792,8 @@ export default function AgentsPage() {
         </div>
       </motion.div>
 
+      <div className={styles.consoleTabs} aria-label="Agent management sections">{(["agents", "keys", "usage"] as const).map(view => <button type="button" key={view} aria-pressed={sectionView === view} onClick={() => setSectionView(view)}>{view === "agents" ? "Agent configuration" : view === "keys" ? "API credentials" : "Usage & activity"}</button>)}</div>
+      {sectionView === "usage" && <>
       {/* ── Top Charts Grid ────────────────────────────────────────────── */}
       <motion.div
         className={styles.topChartsGrid}
@@ -1143,6 +1147,8 @@ export default function AgentsPage() {
         </div>
       </motion.section>
 
+      </>}
+      {sectionView === "agents" && <>
       {/* ── Agents List ──────────────────────────────────────── */}
       <motion.section
         className={styles.section}
@@ -1169,9 +1175,10 @@ export default function AgentsPage() {
           </div>
         </div>
 
+        <div className={styles.consoleSearch}><input aria-label="Search agents" placeholder="Search by agent name or category" value={agentSearch} onChange={e => setAgentSearch(e.target.value)}/><button type="button" onClick={() => void refreshCatalog()} disabled={catalogLoading}><RefreshCcw size={14}/> Refresh models</button></div>
         <motion.div className={styles.agentGrid} variants={containerVariants}>
           <AnimatePresence>
-            {filtered.map((agent) => {
+            {filtered.filter(agent => [agent.name, agent.category, agent.description].some(value => value.toLowerCase().includes(agentSearch.toLowerCase()))).map((agent) => {
               const Icon = agent.icon;
               const models = availableModels;
               return (
@@ -1207,6 +1214,7 @@ export default function AgentsPage() {
                         className={styles.modelSelect}
                         value={agent.model}
                         onChange={(e) => changeModel(agent.id, e.target.value)}
+                        aria-label={`Model for ${agent.name}`}
                         disabled={!agent.active || models.length === 0}
                       >
                         {models.length === 0 ? (
@@ -1231,6 +1239,8 @@ export default function AgentsPage() {
         </motion.div>
       </motion.section>
 
+      </>}
+      {sectionView === "keys" && <>
       {/* ── API Keys Section ──────────────────────────────────── */}
       <motion.section
         className={styles.section}
@@ -1248,7 +1258,7 @@ export default function AgentsPage() {
           <p className={styles.byokText}>
             Add an API key below to detect available models. Saving stores it on your
             account (encrypted), not in this browser, so you can use it on any device
-            after signing in. Agent dropdowns only show models returned for that key.
+            after signing in. Agent dropdowns combine available platform models and models from your enabled personal keys.
           </p>
         </div>
 
@@ -1428,6 +1438,7 @@ export default function AgentsPage() {
           })}
         </div>
       </motion.section>
+      </>}
     </div>
   );
 }
