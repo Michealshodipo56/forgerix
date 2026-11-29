@@ -503,3 +503,11 @@
 @media (max-width: 900px) {
   .right { display: none; }
 }
+
+.shell { background: #f7f8fb; --auth-font-heading: var(--font-inter, system-ui, sans-serif); }
+.left { background: #fff; border-right: 1px solid #e1e4eb; }
+.left::before { content: none; }
+.right { background: #eeecf8; }
+.right::before { content: none; }
+.preview { background: #fff; border: 1px solid #d9d4ed; box-shadow: 0 12px 32px rgb(42 33 81 / 10%); backdrop-filter: none; }
+@media (max-width: 880px) { .shell { background: #fff; } .left { border: 0; } }

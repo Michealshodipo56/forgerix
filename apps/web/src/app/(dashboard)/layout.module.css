@@ -1,48 +1,20 @@
+/* Engineering workspace, separate from marketing. */
 .layout {
-  display: flex;
-  height: 100vh;
-  height: 100dvh;
-  max-height: 100vh;
-  max-height: 100dvh;
-  align-items: stretch;
-  overflow: hidden;
-  background:
-    radial-gradient(ellipse 65% 50% at 12% 12%, rgba(91, 66, 243, 0.18), transparent 60%),
-    radial-gradient(ellipse 60% 45% at 88% 88%, rgba(108, 92, 231, 0.18), transparent 60%),
-    linear-gradient(180deg, #d4ccf0 0%, #ddd6f2 45%, #e5e0ff 100%);
-  color: #0a0a0a;
-  font-family:
-    var(--font-inter, var(--landing-inter)), system-ui, "Segoe UI", sans-serif;
+  --app-surface: #fff;
+  --app-canvas: #f6f7fa;
+  --app-border: #e1e4eb;
+  --app-ink: #181b28;
+  --app-muted: #626a7b;
+  --app-accent: #5b42f3;
+  --display-font: var(--font-inter, system-ui, sans-serif);
+  display: flex; height: 100vh; height: 100dvh; min-height: 0; overflow: hidden;
+  background: var(--app-canvas); color: var(--app-ink);
+  font-family: var(--font-inter, system-ui, sans-serif); color-scheme: light;
 }
-
-.mainWrapper {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-width: 0;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
-.content {
-  flex: 1;
-  width: 100%;
-  max-width: 1360px;
-  margin: 0 auto;
-  padding: 24px 28px 48px;
-}
-
-@media (max-width: 768px) {
-  .content {
-    padding: 20px 16px 40px;
-  }
-}
-
-.loadingContainer {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 400px;
-  width: 100%;
-}
+.mainWrapper { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.content { flex: 1; width: 100%; min-width: 0; max-width: 1600px; margin: 0 auto; padding: 32px clamp(16px, 3vw, 44px) 56px; }
+.content :where(h1,h2,h3,p) { overflow-wrap: anywhere; }
+.content :where(input,textarea,select) { max-width: 100%; }
+.content :where(button,a,input,textarea,select):focus-visible { outline: 2px solid var(--app-accent); outline-offset: 3px; }
+.loadingContainer { display: grid; place-items: center; min-height: 400px; width: 100%; }
+@media (max-width: 768px) { .content { padding: 20px 16px 40px; } }

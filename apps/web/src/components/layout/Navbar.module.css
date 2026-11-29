@@ -473,3 +473,12 @@
     display: none;
   }
 }
+
+.navbar { background: #fff; backdrop-filter: none; border-bottom: 1px solid #e1e4eb; padding-inline: clamp(12px, 2.5vw, 28px); --layout-nav-height: 64px; }
+.searchInput { border-radius: 8px; background: #f7f8fa; width: min(260px, 28vw); }
+.searchInput:focus { width: min(260px, 28vw); }
+.exportBtn, .iconBtn { border-radius: 8px; box-shadow: none; text-transform: none; letter-spacing: 0; }
+.exportBtn:hover { transform: none; box-shadow: none; }
+.left,.right { min-width: 0; }
+.notifDropdown,.dropdown { background: white; backdrop-filter: none; border: 1px solid #e1e4eb; border-radius: 10px; box-shadow: 0 12px 32px rgb(20 24 40 / 12%); }
+@media(max-width: 480px) { .navbar { gap: 8px; } .left,.right { gap: 8px; } .notifDropdown,.dropdown { max-width: calc(100vw - 24px); } }
