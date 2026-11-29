@@ -346,8 +346,9 @@ export default function DomainsPage() {
       <div className={styles.mainCol}>
         {/* Header */}
         <div className={styles.pageHeader}>
+          <span className={styles.workspaceKicker}>WORKSPACE / BRAND IDENTITY</span>
           <h1 className={styles.pageTitle}>Domain Discovery</h1>
-          <p className={styles.pageSubtitle}>Find the perfect home for your AI-powered project.</p>
+          <p className={styles.pageSubtitle}>Explore available domains, generate brand names and build your shortlist.</p>
         </div>
 
         {/* Tabs */}
@@ -389,6 +390,7 @@ export default function DomainsPage() {
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Enter your domain name..."
                   className={styles.searchInput}
+                  aria-label="Domain name"
                   autoComplete="off"
                 />
                 <div className={styles.tldWrapper} ref={tldRef}>
@@ -456,9 +458,7 @@ export default function DomainsPage() {
 
               {!isSearching && !hasSearched && !searchError && (
                 <div className={styles.emptyState}>
-                  <div className={styles.emptyIcon}>
-                    <Globe size={32} />
-                  </div>
+                  <div className={styles.dnsIllustration} aria-hidden="true"><svg viewBox="0 0 320 154" fill="none"><path d="M160 78H52M160 78h108M160 78V22M160 78v55" stroke="currentColor" strokeDasharray="4 5"/><circle cx="160" cy="78" r="42" stroke="currentColor" opacity=".16"/><circle cx="160" cy="78" r="27" stroke="currentColor" opacity=".35"/><ellipse cx="160" cy="78" rx="12" ry="27" stroke="currentColor"/><path d="M133 78h54M139 64h42M139 92h42" stroke="currentColor"/>{[{x:52,y:78,t:".com"},{x:268,y:78,t:".io"},{x:160,y:22,t:".ai"},{x:160,y:133,t:".dev"}].map(n=><g key={n.t}><rect x={n.x-25} y={n.y-13} width="50" height="26" rx="5" fill="#fff" stroke="currentColor" strokeOpacity=".3"/><text x={n.x} y={n.y+4} textAnchor="middle" fill="currentColor" fontSize="12" fontFamily="monospace">{n.t}</text></g>)}</svg></div>
                   <h2 className={styles.emptyTitle}>Search for your perfect domain name</h2>
                   <p className={styles.emptyDesc}>
                     Enter a name above and choose your preferred TLD — we check real availability via RDAP, plus a
@@ -469,6 +469,7 @@ export default function DomainsPage() {
 
               {!isSearching && hasSearched && (
                 <AnimatePresence>
+                  <motion.div className={styles.availabilitySummary} initial={{opacity:0}} animate={{opacity:1}}><div><strong>{results.filter(r=>r.status==="available").length}</strong><span>Available</span></div><div><strong>{results.filter(r=>r.status==="taken").length}</strong><span>Taken</span></div><div><strong>{results.filter(r=>r.status==="unverified").length}</strong><span>Unverified</span></div></motion.div>
                   <motion.div
                     className={styles.resultsGrid}
                     initial={{ opacity: 0 }}
@@ -590,35 +591,6 @@ export default function DomainsPage() {
             Availability is checked live via RDAP. Prices shown are typical registrar rates — click Register for the
             exact live price.
           </p>
-        </div>
-
-        {/* Market Trends */}
-        <div className={styles.sideCard}>
-          <div className={styles.sideCardHeader}>
-            <div className={styles.sideCardTitleRow}>
-              <TrendingUp size={15} className={styles.sideCardIcon} />
-              <h3 className={styles.sideCardTitle}>Market Trends</h3>
-            </div>
-          </div>
-          <div className={styles.trendsBody}>
-            {MARKET_TRENDS.map((trend) => (
-              <div key={trend.label} className={styles.trendRow}>
-                <div className={styles.trendMeta}>
-                  <span className={styles.trendLabel}>{trend.label}</span>
-                  <span className={styles.trendValue}>+{trend.value}%</span>
-                </div>
-                <div className={styles.trendBarTrack}>
-                  <motion.div
-                    className={styles.trendBarFill}
-                    style={{ background: trend.color }}
-                    initial={{ width: 0 }}
-                    animate={{ width: `${Math.min(trend.value * 6, 100)}%` }}
-                    transition={{ duration: 0.8, delay: 0.2, ease: "easeOut" }}
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
         </div>
 
         {/* Pro Tip */}

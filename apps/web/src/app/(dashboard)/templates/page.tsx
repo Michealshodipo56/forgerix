@@ -861,10 +861,9 @@ export default function TemplatesPage() {
         transition={{ duration: 0.4 }}
       >
         <div className={styles.heroLeft}>
-          <div className={styles.heroIconBadge}>
-            <Layers size={22} />
-          </div>
+          
           <div>
+            <span className={styles.libraryKicker}>WORKSPACE / BLUEPRINTS</span>
             <h1 className={styles.heroTitle}>Template Library</h1>
             <p className={styles.heroSubtitle}>Start with a proven blueprint, then make it yours.</p>
           </div>
@@ -883,6 +882,7 @@ export default function TemplatesPage() {
           <input
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
+            aria-label="Search templates"
             placeholder="Search templates..."
             className={styles.searchInput}
           />
@@ -916,11 +916,13 @@ export default function TemplatesPage() {
         </div>
       </div>
 
-      {/* ── Category Pills ── */}
-      <div className={styles.categoryPillsRow}>
+      <div className={styles.libraryLayout}>
+      {/* ── Category navigation ── */}
+      <nav className={styles.categoryPillsRow} aria-label="Template categories"><span className={styles.categoryHeading}>Browse categories</span>
         <button
           type="button"
           className={`${styles.categoryPill} ${selectedCategory === "All" ? styles.categoryPillActive : ""}`}
+          aria-pressed={selectedCategory === "All"}
           onClick={() => setSelectedCategory("All")}
         >
           All
@@ -932,6 +934,7 @@ export default function TemplatesPage() {
               key={cat}
               type="button"
               className={`${styles.categoryPill} ${selectedCategory === cat ? styles.categoryPillActive : ""}`}
+              aria-pressed={selectedCategory === cat}
               onClick={() => setSelectedCategory(cat)}
             >
               <Icon size={14} />
@@ -939,7 +942,8 @@ export default function TemplatesPage() {
             </button>
           );
         })}
-      </div>
+      </nav>
+      <div className={styles.libraryContent}>
 
       {/* ── Featured Template ── */}
       {featured && selectedCategory === "All" && !debouncedSearch && selectedComplexity === "All" && selectedStack === "All" && (
@@ -1002,6 +1006,7 @@ export default function TemplatesPage() {
             className={`${styles.viewBtn} ${viewMode === "grid" ? styles.viewBtnActive : ""}`}
             onClick={() => setViewMode("grid")}
             aria-label="Grid view"
+            aria-pressed={viewMode === "grid"}
           >
             <Grid size={15} />
             <span>View as grid</span>
@@ -1011,6 +1016,7 @@ export default function TemplatesPage() {
             className={`${styles.viewBtn} ${viewMode === "list" ? styles.viewBtnActive : ""}`}
             onClick={() => setViewMode("list")}
             aria-label="List view"
+            aria-pressed={viewMode === "list"}
           >
             <List size={15} />
             <span>View as list</span>
@@ -1045,6 +1051,7 @@ export default function TemplatesPage() {
         </div>
       )}
 
+      </div></div>
       {/* ── Modals ── */}
       <AnimatePresence>
         {previewTemplate && (
