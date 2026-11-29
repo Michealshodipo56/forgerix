@@ -774,6 +774,36 @@ function LandingQuestions() {
   );
 }
 
+function BlueprintAssembly() {
+  const [selected, setSelected] = useState(1);
+  const layers = [
+    { title: "Product requirements", icon: FileText, description: "Define the product, constraints and acceptance criteria.", file: "requirements.md" },
+    { title: "System architecture", icon: Layers, description: "Connect services and establish implementation boundaries.", file: "architecture.md" },
+    { title: "Data model", icon: Database, description: "Establish entities, relationships and storage decisions.", file: "database.md" },
+    { title: "Security review", icon: ShieldCheck, description: "Design access controls and identify risks.", file: "security.md" },
+  ];
+  const active = layers[selected];
+  return (
+    <section className={s.assembly} aria-label="Interactive blueprint assembly">
+      <div className={s.assemblyCopy}>
+        <span className={s.assemblyKicker}>ENGINEERING SYSTEM / 01</span>
+        <h2>Designed as a system.<br />Not a pile of prompts.</h2>
+        <p>Explore the layers of a software blueprint. Each document has a distinct responsibility, connected by the same project context.</p>
+        <div className={s.assemblyOptions}>
+          {layers.map((layer, index) => <button key={layer.file} type="button" aria-pressed={selected === index} onClick={() => setSelected(index)}><layer.icon size={17} /><span>{layer.title}</span><ChevronRight size={15} /></button>)}
+        </div>
+      </div>
+      <div className={s.assemblyStage}>
+        <div className={s.assemblyTop}><span>BLUEPRINT / EXPLODED VIEW</span><span>0{selected + 1} / 04</span></div>
+        <div className={s.assemblyObject} aria-hidden="true">
+          {layers.map((layer,index) => <div key={layer.file} className={s.assemblyLayer} data-active={selected === index} style={{ "--layer-index": index } as React.CSSProperties}><div className={s.assemblyCircuit}><layer.icon size={40} strokeWidth={1.4}/><i/><i/><i/></div><span>0{index + 1}</span></div>)}
+        </div>
+        <div className={s.assemblyReadout} aria-live="polite"><span>{active.file}</span><strong>{active.title}</strong><p>{active.description}</p></div>
+      </div>
+    </section>
+  );
+}
+
 export function LandingNarrative() {
   const [idea, setIdea] = useState(0);
   const reduced = useReducedMotion();
@@ -893,6 +923,7 @@ export function LandingNarrative() {
           </p>
         </Reveal>
       </section>
+      <BlueprintAssembly />
       <section id="agents" className={`${s.section} ${s.pipelineSection}`}>
         <Reveal>
           <SectionLabel number="02">

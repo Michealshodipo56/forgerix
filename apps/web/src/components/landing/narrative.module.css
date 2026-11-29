@@ -1980,3 +1980,40 @@
     transform: none;
   }
 }
+
+/* Post-hero art direction: neutral editorial surfaces, precise technical objects. */
+.narrative { --ink:#171821; --muted:#626675; --line:#e2e3e9; --accent:#5842d8; background:#fafafc; }
+.narrative::before { content:none; }
+.bridge { background:#f1eefb; }
+.narrative h2 { font-family:var(--font-body); font-weight:600; letter-spacing:-.055em; }
+.section { padding-top:clamp(64px,8vw,120px); padding-bottom:clamp(64px,8vw,120px); }
+.idea { background:#fff; border:1px solid #dfe1e8; transform:none; box-shadow:none; border-radius:10px; }
+.pipeline { background:#fff; border:1px solid #dfe1e8; box-shadow:0 12px 48px #17182109; }
+.stageActive { background:#f1eeff; border-color:#dcd5ff; }
+.productSection { background:#14151d; border-radius:0; }
+.productSection h2 { color:#fafafa; }
+.productSection p { color:#b9bac6; }
+.workspace { background:#fff; }
+.documentTabs { background:#f5f6f8; }
+.closing { background:#ece8fb; }
+.assembly { display:grid; grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr); gap:clamp(24px,5vw,80px); padding:clamp(24px,5vw,68px); margin:0 max(5%,calc((100vw - 1240px)/2)) 40px; background:#151620; border:1px solid #282a39; border-radius:18px; color:#f6f5fd; overflow:hidden; }
+.assemblyCopy { align-self:center; }
+.assemblyKicker,.assemblyTop,.assemblyReadout>span { font:11px var(--font-mono); letter-spacing:.08em; color:#b1a7ef; }
+.assembly h2 { color:#f6f5fd; font-size:clamp(29px,3vw,47px); margin:18px 0; }
+.assembly p { color:#b8b9c9; }
+.assemblyOptions { display:grid; gap:6px; margin-top:30px; }
+.assemblyOptions button { display:flex; align-items:center; gap:12px; padding:13px 12px; text-align:left; border:1px solid #343646; border-radius:7px; color:#c9c9d5; min-height:46px; transition:background .2s,border-color .2s; }
+.assemblyOptions button span { flex:1; }
+.assemblyOptions button:hover,.assemblyOptions button[aria-pressed=true] { background:#28253d; border-color:#8571e9; color:white; }
+.assemblyStage { min-width:0; position:relative; display:grid; grid-template-rows:auto minmax(280px,1fr) auto; min-height:420px; background:radial-gradient(ellipse at center,#383052 0%,#191a25 65%); border:1px solid #333544; border-radius:12px; padding:20px; }
+.assemblyTop { display:flex; justify-content:space-between; gap:8px; font-size:9px; }
+.assemblyObject { position:relative; perspective:900px; min-height:280px; display:grid; place-items:center; isolation:isolate; }
+.assemblyLayer { position:absolute; width:clamp(110px,16vw,200px); aspect-ratio:1; background:linear-gradient(145deg,#45435f,#26283a); border:1px solid #77718e; border-radius:9px; transform:translateY(calc((var(--layer-index) - 1.5)*48px)) rotateX(57deg) rotateZ(-36deg); box-shadow:9px 12px 0 #14151e,10px 13px 0 #57536d; transition:transform .45s cubic-bezier(.2,.8,.2,1),background .3s,border-color .3s; z-index:calc(4 - var(--layer-index)); display:grid; place-items:center; }
+.assemblyLayer[data-active=true] { transform:translate(24px,calc((var(--layer-index) - 1.5)*48px - 12px)) rotateX(57deg) rotateZ(-36deg); background:linear-gradient(145deg,#9b8af3,#5140a8); border-color:#ded5ff; box-shadow:9px 12px 0 #332971,10px 13px 0 #9481f2,0 0 30px #8168ff55; }
+.assemblyCircuit { display:grid; place-items:center; width:70%;height:70%;border:1px dashed #a7a0c4;border-radius:6px;color:#f0eaff;position:relative; }
+.assemblyCircuit i { width:12px;height:3px;background:#d1c4ff;position:absolute;left:8px;bottom:8px; }.assemblyCircuit i:nth-of-type(2){left:24px}.assemblyCircuit i:nth-of-type(3){left:40px}
+.assemblyLayer>span { position:absolute;right:8px;top:7px;font:11px var(--font-mono);color:#fff; }
+.assemblyReadout { border-top:1px solid #343646; padding-top:16px; display:grid; gap:6px; }
+.assemblyReadout strong { font-size:16px;color:white; }.assemblyReadout p { font-size:12px;margin:0; }
+@media(max-width:800px){.assembly{grid-template-columns:1fr;margin-inline:16px;}.assemblyStage{min-height:370px;}.assemblyLayer{width:140px;}}
+@media(prefers-reduced-motion:reduce){.assemblyLayer,.assemblyOptions button{transition:none;}}
