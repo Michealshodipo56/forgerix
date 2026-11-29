@@ -35,3 +35,6 @@
 .toast-error {
   border-color: var(--error);
 }
+
+/* Responsive workspace refinement */
+.viewport{padding:16px;max-width:100vw}.toast{box-sizing:border-box;width:min(340px,calc(100vw - 32px));border-radius:9px;border-left-width:3px;box-shadow:0 10px 30px rgb(15 23 42 / 12%);overflow-wrap:anywhere}.description{line-height:1.5}@media(max-width:480px){.viewport{padding-bottom:max(16px,env(safe-area-inset-bottom))}}
