@@ -91,3 +91,6 @@
   align-items: center;
   gap: var(--spacing-2);
 }
+
+/* Refined workspace controls */
+.button{gap:8px;border-radius:7px;min-width:0;line-height:1.35;transition:background .15s,border-color .15s,box-shadow .15s,transform .15s}.button:not(:disabled):active{transform:translateY(1px)}.button-primary{background:#5b42f3;box-shadow:none}.button-secondary{background:#fff;border-color:#dce0e8}.button-ghost{background:transparent;border-color:transparent}.button-destructive{box-shadow:none}.button:focus-visible{outline:2px solid #5b42f3;outline-offset:3px;box-shadow:none}@media(prefers-reduced-motion:reduce){.button{transition:none}.button:not(:disabled):active{transform:none}}

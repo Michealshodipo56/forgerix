@@ -66,3 +66,6 @@
   font-size: 12px;
   color: #64748b;
 }
+
+/* Refined workspace controls */
+.container{min-width:0}.input{box-sizing:border-box;min-width:0;border-radius:7px;min-height:40px;font-weight:400;transition:border-color .15s,box-shadow .15s}.input:disabled{background:#f6f7f9;cursor:not-allowed}.input:focus,.input:focus-visible{border-color:#5b42f3;box-shadow:0 0 0 3px rgb(91 66 243 / 12%)}.input-error:focus{border-color:#dc2626;box-shadow:0 0 0 3px rgb(220 38 38 / 12%)}@media(max-width:600px){.input{font-size:16px}}
