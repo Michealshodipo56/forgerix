@@ -85,16 +85,10 @@ export class PipelineOrchestrator {
    * Start a new generation pipeline
    */
   async startGeneration(input: StartGenerationInput): Promise<string> {
-    // Check plan limits before starting
-    try {
-      const limitCheck = await billingService.checkPlanLimits(input.userId, "generation");
-      if (!limitCheck.allowed) {
-        throw new Error(limitCheck.reason || "Generation not allowed by plan limits");
-      }
-    } catch (limitError) {
-      // Log error but don't fail if billing service is unavailable
-      console.error("Failed to check plan limits:", limitError);
-      // You might want to fail here in production for strict billing enforcement
+    // Fail closed: a denied or unavailable billing check must not start a paid job.
+    const limitCheck = await billingService.checkPlanLimits(input.userId, "generation");
+    if (!limitCheck.allowed) {
+      throw new Error(limitCheck.reason || "Generation not allowed by plan limits");
     }
 
     // The enabled set mirrors the Agents-page toggles. Project Analysis is
