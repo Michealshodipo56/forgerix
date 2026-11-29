@@ -215,7 +215,7 @@
 .searchBtn:hover:not(:disabled) {
   background: #5b42f3;
   transform: translateY(-1px);
-  box-shadow: 0 4px 16px rgba(91, 66, 243, 0.3);
+  box-shadow: 0 2px 6px rgb(20 24 40 / 5%);
 }
 
 .searchBtn:disabled {
@@ -258,7 +258,7 @@
 .emptyIcon {
   width: 68px;
   height: 68px;
-  border-radius: 18px;
+  border-radius: 12px;
   background: rgba(91, 66, 243, 0.07);
   border: 1px solid rgba(91, 66, 243, 0.15);
   color: #5b42f3;
@@ -306,13 +306,13 @@
 
 .domainCard:hover {
   border-color: rgba(91, 66, 243, 0.25);
-  box-shadow: 0 4px 20px rgba(91, 66, 243, 0.1);
+  box-shadow: 0 2px 6px rgb(20 24 40 / 5%);
   transform: translateY(-2px);
 }
 
 .domainCardTaken {
   opacity: 0.75;
-  background: rgba(255, 255, 255, 0.7);
+  background: #ffffff;
 }
 
 .domainCardTaken:hover {
@@ -444,7 +444,7 @@
 
 .registerBtn:hover {
   background: #5b42f3;
-  box-shadow: 0 3px 14px rgba(91, 66, 243, 0.3);
+  box-shadow: 0 2px 6px rgb(20 24 40 / 5%);
 }
 
 .offerBtn {
@@ -816,7 +816,7 @@
 .wizardCard {
   background: #ffffff;
   border: 1.5px solid rgba(10, 10, 10, 0.08);
-  border-radius: 18px;
+  border-radius: 12px;
   padding: 24px 28px 28px;
   box-shadow: 0 2px 16px rgba(10, 10, 10, 0.05);
 }
@@ -1093,7 +1093,7 @@
 .wizardNextBtn:hover:not(:disabled) {
   background: #5b42f3;
   transform: translateY(-1px);
-  box-shadow: 0 6px 20px rgba(91, 66, 243, 0.3);
+  box-shadow: 0 2px 6px rgb(20 24 40 / 5%);
 }
 
 .wizardNextBtn:disabled {
@@ -1221,7 +1221,7 @@
   position: fixed;
   inset: 0;
   background: rgba(10, 10, 10, 0.5);
-  backdrop-filter: blur(6px);
+
   z-index: 200;
   display: flex;
   align-items: center;
@@ -1232,7 +1232,7 @@
 .previewModalCard {
   position: relative;
   background: #ffffff;
-  border-radius: 20px;
+  border-radius: 12px;
   max-width: 440px;
   width: 100%;
   max-height: 88vh;
@@ -1248,7 +1248,7 @@
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.9);
+  background: #ffffff;
   border: none;
   color: #0d0d14;
   display: flex;
@@ -1495,3 +1495,4 @@
     font-size: 12px;
   }
 }
+

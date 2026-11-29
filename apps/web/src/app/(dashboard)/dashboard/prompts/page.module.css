@@ -33,13 +33,13 @@
 
 /* ── 1. Hero Header Banner ──────────────────────────────────────────────── */
 .heroBanner {
-  background: rgba(255, 255, 255, 0.72);
-  backdrop-filter: blur(30px);
-  -webkit-backdrop-filter: blur(30px);
-  border: 1px solid rgba(255, 255, 255, 0.9);
-  border-radius: 28px;
+  background: #ffffff;
+
+
+  border: 1px solid #e1e4eb;
+  border-radius: 12px;
   padding: 18px 32px;
-  box-shadow: 0 12px 40px rgba(91, 66, 243, 0.06);
+  box-shadow: 0 2px 6px rgb(20 24 40 / 5%);
   display: grid;
   grid-template-columns: minmax(0, 1fr) 280px;
   gap: 20px;
@@ -56,7 +56,7 @@
 }
 
 .heroHeadline {
-  font-family: var(--landing-unbounded, var(--auth-unbounded, sans-serif));
+  font-family: var(--font-inter, system-ui, sans-serif);
   font-size: 32px;
   font-weight: 800;
   color: #0a0a0a;
@@ -173,13 +173,13 @@
 
 /* ── 2. "Your Original Prompt" Card ─────────────────────────────────────── */
 .originalPromptCard {
-  background: rgba(255, 255, 255, 0.72);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
-  border: 1px solid rgba(255, 255, 255, 0.85);
-  border-radius: 24px;
+  background: #ffffff;
+
+
+  border: 1px solid #e1e4eb;
+  border-radius: 12px;
   padding: 24px 28px;
-  box-shadow: 0 14px 40px rgba(91, 66, 243, 0.06);
+  box-shadow: 0 2px 6px rgb(20 24 40 / 5%);
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -210,7 +210,7 @@
 }
 
 .cardTitle {
-  font-family: var(--landing-unbounded, var(--auth-unbounded, sans-serif));
+  font-family: var(--font-inter, system-ui, sans-serif);
   font-size: 16px;
   font-weight: 700;
   color: #0a0a0a;
@@ -369,13 +369,13 @@
   position: relative;
   z-index: 30;
   overflow: visible;
-  background: rgba(255, 255, 255, 0.72);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
-  border: 1px solid rgba(255, 255, 255, 0.85);
-  border-radius: 24px;
+  background: #ffffff;
+
+
+  border: 1px solid #e1e4eb;
+  border-radius: 12px;
   padding: 20px 24px;
-  box-shadow: 0 14px 40px rgba(91, 66, 243, 0.06);
+  box-shadow: 0 2px 6px rgb(20 24 40 / 5%);
   display: grid;
   grid-template-columns: 200px 260px minmax(0, 1fr) 220px;
   gap: 20px;
@@ -518,7 +518,7 @@
   background: #ffffff;
   border-color: rgba(91, 66, 243, 0.3);
   color: #5b42f3;
-  box-shadow: 0 2px 8px rgba(91, 66, 243, 0.12);
+  box-shadow: 0 2px 6px rgb(20 24 40 / 5%);
 }
 
 /* Creativity Range Slider */
@@ -562,14 +562,14 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  box-shadow: 0 10px 28px rgba(91, 66, 243, 0.35);
+  box-shadow: 0 2px 6px rgb(20 24 40 / 5%);
   transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .enhancePrimaryBtn:hover:not(:disabled) {
   background: linear-gradient(135deg, #4a33e0 0%, #6d28d9 100%);
   transform: translateY(-2px);
-  box-shadow: 0 14px 34px rgba(91, 66, 243, 0.45);
+  box-shadow: 0 2px 6px rgb(20 24 40 / 5%);
 }
 
 .enhancePrimaryBtn:disabled {
@@ -598,13 +598,13 @@
 .enhancedPromptCard {
   position: relative;
   z-index: 1;
-  background: rgba(255, 255, 255, 0.72);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
-  border: 1px solid rgba(255, 255, 255, 0.85);
-  border-radius: 24px;
+  background: #ffffff;
+
+
+  border: 1px solid #e1e4eb;
+  border-radius: 12px;
   padding: 24px 28px;
-  box-shadow: 0 14px 40px rgba(91, 66, 243, 0.06);
+  box-shadow: 0 2px 6px rgb(20 24 40 / 5%);
   display: flex;
   flex-direction: column;
   gap: 18px;
@@ -642,8 +642,8 @@
 .emptyOutputBox {
   flex: 1;
   border: 1.5px dashed rgba(91, 66, 243, 0.2);
-  border-radius: 18px;
-  background: rgba(255, 255, 255, 0.5);
+  border-radius: 12px;
+  background: #ffffff;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -698,13 +698,13 @@
 
 /* Right Card: "Prompt Quality" */
 .qualityCard {
-  background: rgba(255, 255, 255, 0.72);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
-  border: 1px solid rgba(255, 255, 255, 0.85);
-  border-radius: 24px;
+  background: #ffffff;
+
+
+  border: 1px solid #e1e4eb;
+  border-radius: 12px;
   padding: 24px 22px;
-  box-shadow: 0 14px 40px rgba(91, 66, 243, 0.06);
+  box-shadow: 0 2px 6px rgb(20 24 40 / 5%);
   display: flex;
   flex-direction: column;
   gap: 20px;
@@ -731,7 +731,7 @@
 
 .meterCenterText {
   position: absolute;
-  font-family: var(--landing-unbounded, var(--auth-unbounded, sans-serif));
+  font-family: var(--font-inter, system-ui, sans-serif);
   font-size: 20px;
   font-weight: 800;
   color: #0a0a0a;
@@ -798,7 +798,7 @@
   position: fixed;
   inset: 0;
   background: rgba(10, 10, 10, 0.5);
-  backdrop-filter: blur(6px);
+
   z-index: 200;
   display: flex;
   align-items: center;
@@ -808,7 +808,7 @@
 
 .modalCard {
   background: #ffffff;
-  border-radius: 24px;
+  border-radius: 12px;
   padding: 28px 32px;
   max-width: 480px;
   width: 100%;
@@ -825,7 +825,7 @@
 }
 
 .modalTitle {
-  font-family: var(--landing-unbounded, var(--auth-unbounded, sans-serif));
+  font-family: var(--font-inter, system-ui, sans-serif);
   font-size: 18px;
   font-weight: 700;
   color: #0a0a0a;
@@ -916,3 +916,9 @@
     padding: 16px;
   }
 }
+
+.heroBanner,.originalPromptCard,.controlsCard,.enhancedPromptCard,.qualityCard{background:#fff;border:1px solid #e1e4eb;box-shadow:none;min-width:0;}
+.heroHeadline{letter-spacing:-.04em;}
+.outputContentBox{overflow-wrap:anywhere;}
+.modelSelectBtn,.dropdownOption{min-width:0;overflow-wrap:anywhere;}
+@media(max-width:640px){.controlsCard,.outputGrid{grid-template-columns:minmax(0,1fr);}.actionRowRight,.cardHeaderRow{flex-wrap:wrap;}}
