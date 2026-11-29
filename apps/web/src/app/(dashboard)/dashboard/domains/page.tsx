@@ -1,5 +1,6 @@
 "use client";
 
+import { useAvailableModels } from "@/hooks/useAvailableModels";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Search,
@@ -194,6 +195,9 @@ export default function DomainsPage() {
   const [selectedStyle, setSelectedStyle] = useState<NameStyle>("Auto");
   const [selectedRandomness, setSelectedRandomness] = useState<Randomness>("Medium");
   const [brainstormIdea, setBrainstormIdea] = useState("");
+  const { models: availableModels } = useAvailableModels();
+  const [selectedModel, setSelectedModel] = useState("");
+  useEffect(() => { setSelectedModel(current => availableModels.some(m => m.id === current) ? current : availableModels[0]?.id || ""); }, [availableModels]);
   const [resultCount, setResultCount] = useState(16);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const settingsRef = useRef<HTMLDivElement>(null);
@@ -261,6 +265,7 @@ export default function DomainsPage() {
   // ── Brainstorm handlers ──
   const handleBrainstormGenerate = async () => {
     if (!brainstormIdea.trim() || isBrainstorming) return;
+    if (!selectedModel) { showToast("No available AI models.", "error"); return; }
 
     setIsBrainstorming(true);
     setBrainstormError(null);
@@ -270,6 +275,7 @@ export default function DomainsPage() {
     try {
       const { data } = await namingApi.suggest({
         idea: brainstormIdea.trim(),
+        aiModel: selectedModel,
         style: selectedStyle,
         randomness: selectedRandomness,
         candidateCount: resultCount,
@@ -497,6 +503,7 @@ export default function DomainsPage() {
             setSelectedStyle={setSelectedStyle}
             selectedRandomness={selectedRandomness}
             setSelectedRandomness={setSelectedRandomness}
+            modelSelector={<label className={styles.settingsLabel}>AI model<select className={styles.settingsSelect} value={selectedModel} onChange={e => setSelectedModel(e.target.value)}><option value="" disabled>No model selected</option>{availableModels.map(model => <option key={model.id} value={model.id}>{model.name}</option>)}</select></label>}
             brainstormIdea={brainstormIdea}
             setBrainstormIdea={setBrainstormIdea}
             resultCount={resultCount}
@@ -731,6 +738,7 @@ function BrainstormSection({
   setSelectedStyle,
   selectedRandomness,
   setSelectedRandomness,
+  modelSelector,
   brainstormIdea,
   setBrainstormIdea,
   resultCount,
@@ -756,6 +764,7 @@ function BrainstormSection({
   setSelectedStyle: (s: NameStyle) => void;
   selectedRandomness: Randomness;
   setSelectedRandomness: (r: Randomness) => void;
+  modelSelector: React.ReactNode;
   brainstormIdea: string;
   setBrainstormIdea: (v: string) => void;
   resultCount: number;
@@ -869,6 +878,7 @@ function BrainstormSection({
                 exit={{ opacity: 0, y: -4, scale: 0.97 }}
                 transition={{ duration: 0.15 }}
               >
+                {modelSelector}
                 <label className={styles.settingsLabel}>
                   Number of results
                   <select

@@ -169,7 +169,8 @@ export default function PromptsPage() {
         prompt: rawText,
         level: enhancementLevel,
         creativity,
-        targetModel: selectedModel,
+        aiModel: selectedModel,
+        targetModel: availableModels.find(model => model.id === selectedModel)?.modelId,
       });
 
       setEnhancedOutput(data.enhancedPrompt);
@@ -534,7 +535,7 @@ export default function PromptsPage() {
                 <span>
                   {modelsLoading
                     ? "Loading models…"
-                    : selectedModel || "No models available"}
+                    : availableModels.find(model => model.id === selectedModel)?.name || "No models available"}
                 </span>
               </div>
               <ChevronDown size={14} color="#64748b" />

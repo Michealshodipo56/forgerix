@@ -43,7 +43,7 @@ import {
   providerForModel,
   type ModelProvider,
 } from "@/lib/agentModels";
-import type { AvailableModel } from "@/lib/api/models";
+import { useAvailableModels } from "@/hooks/useAvailableModels";
 import { sanitizeApiKey } from "@/lib/sanitizeApiKey";
 import {
   deleteAccountApiKey,
@@ -294,11 +294,7 @@ function persistAgents(agents: AgentConfig[]) {
   }
 }
 
-function persistAvailableModels(models: string[]) {
-  try {
-    localStorage.setItem(AVAILABLE_MODELS_STORAGE_KEY, JSON.stringify(models));
-  } catch { /* ignore */ }
-}
+
 
 // ── Variants ──────────────────────────────────────────────────────────────────
 const containerVariants: Variants = {
@@ -374,7 +370,7 @@ export default function AgentsPage() {
   const periodRef = useRef<HTMLDivElement>(null);
   const [savedKeys, setSavedKeys] = useState<Set<KeyProvider>>(new Set());
   const [activeSlice, setActiveSlice] = useState<string | null>(null);
-  const [dynamicModels, setDynamicModels] = useState<AvailableModel[]>([]);
+  const { models: dynamicModels, loading: catalogLoading, refresh: refreshCatalog } = useAvailableModels();
   const [savingKeys, setSavingKeys] = useState<Set<KeyProvider>>(new Set());
   const apiKeysRef = useRef(apiKeys);
   apiKeysRef.current = apiKeys;
@@ -385,10 +381,7 @@ export default function AgentsPage() {
   ): Promise<{ validation: "valid" | "invalid" | "unverified" | "unreachable"; provider?: string; message?: string }> => {
     try {
       const data = await modelsApi.detect(sanitizeApiKey(key), provider);
-      if (data.validation === "valid" && data.models.length > 0) {
-        setDynamicModels(data.models);
-        persistAvailableModels(data.models.map((model) => model.id));
-      }
+
       return { validation: data.validation || "unverified", provider: data.provider, message: data.message };
     } catch (err) {
       const msg = err instanceof Error && err.message ? err.message : "Could not verify this key right now. Check your connection or API server.";
@@ -462,38 +455,11 @@ export default function AgentsPage() {
       }
       setApiKeys(keys);
 
-      const keyToDetect =
-        keys.find((item) => item.provider === "general" && item.key.length > 0) ||
-        keys.find((item) => item.key.length > 0);
-
-      if (keyToDetect) {
-        const result = await fetchDynamicModels(
-          keyToDetect.key,
-          keyToDetect.providerHint || (keyToDetect.provider === "general" ? undefined : keyToDetect.provider),
-        );
-        setApiKeys((prev) => prev.map((item) => item.provider === keyToDetect.provider
-          ? {
-              ...item,
-              status: result.validation === "valid" ? "connected" : result.validation,
-              detectedProvider: result.provider || item.detectedProvider,
-              providerHint: item.provider === "general"
-                ? (result.provider || item.providerHint)
-                : item.providerHint,
-            }
-          : item));
-        if (result.validation !== "valid" && result.validation !== "unreachable") {
-          setDynamicModels([]);
-          persistAvailableModels([]);
-        }
-      } else {
-        setDynamicModels([]);
-        persistAvailableModels([]);
-      }
-
       setHydrated(true);
+      void refreshCatalog();
     };
     void hydrate();
-  }, [fetchDynamicModels, toast]);
+  }, [refreshCatalog, toast]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -551,7 +517,7 @@ export default function AgentsPage() {
 
   // Clamp agent models to detected key models; default to the weakest DeepSeek option.
   useEffect(() => {
-    if (!hydrated) return;
+    if (!hydrated || catalogLoading) return;
     setAgents((prev) => {
       let changed = false;
       const fallback = pickDefaultModel(availableModels);
@@ -575,7 +541,7 @@ export default function AgentsPage() {
       });
       return changed ? next : prev;
     });
-  }, [availableModels, hydrated]);
+  }, [availableModels, hydrated, catalogLoading]);
 
   const { slices: activitySlices, total: activityTotal } = useMemo(
     () => buildActivitySlices(projects),
@@ -674,11 +640,7 @@ export default function AgentsPage() {
       ),
     );
 
-    const stillHasKey = apiKeys.some((item) => item.provider !== provider && item.key.length > 0);
-    if (!stillHasKey) {
-      setDynamicModels([]);
-      persistAvailableModels([]);
-    }
+    await refreshCatalog();
 
     toast({ title: `${existingEntry?.name || "API"} key removed from your account`, variant: "success" });
   };
@@ -733,8 +695,7 @@ export default function AgentsPage() {
         }
       : item));
     if (result.validation === "invalid") {
-      setDynamicModels([]);
-      persistAvailableModels([]);
+
       toast({ title: result.message || "This key was rejected by the provider", variant: "error" });
       setSavingKeys((prev) => {
         const next = new Set(prev);
@@ -747,6 +708,7 @@ export default function AgentsPage() {
     const savedSlot = await saveKeyToAccount(provider, newKey, providerId);
 
     if (savedSlot) {
+      await refreshCatalog();
       setApiKeys((prev) => prev.map((item) => {
         if (item.provider === savedSlot) {
           return {

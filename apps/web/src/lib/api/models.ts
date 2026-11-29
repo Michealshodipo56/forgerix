@@ -3,6 +3,9 @@ import { apiCall } from "./client";
 export interface AvailableModel {
   id: string;
   name: string;
+  modelId?: string;
+  provider?: string;
+  source?: "account" | "server";
 }
 
 export interface ModelsResult {

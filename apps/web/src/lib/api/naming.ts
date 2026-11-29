@@ -21,6 +21,7 @@ export interface NameCandidate {
 
 export interface NamingSuggestRequest {
   idea: string;
+  aiModel?: string;
   category?: string;
   style?: NameStyle;
   randomness?: Randomness;
