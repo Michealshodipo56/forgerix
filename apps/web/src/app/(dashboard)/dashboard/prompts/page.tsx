@@ -280,154 +280,11 @@ export default function PromptsPage() {
   return (
     <div className={styles.container}>
 
-      {/* ── 1. Hero Header Banner Card ── */}
-      <motion.div
-        className={styles.heroBanner}
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4 }}
-      >
-        <div className={styles.heroContent}>
-          <h1 className={styles.heroHeadline}>
-            AI Prompt <span className={styles.highlightText}>Enhancer</span>
-          </h1>
-          <p className={styles.heroSubtitle}>
-            Refine your ideas into clear, structured prompts that deliver better
-            results from any AI model.
-          </p>
-        </div>
-
-        <div className={styles.heroGraphicWrapper} aria-hidden>
-          <svg
-            viewBox="0 0 340 150"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-            className={styles.heroSvgBg}
-          >
-            <defs>
-              <radialGradient id="wandHaloGlow" cx="50%" cy="50%" r="50%">
-                <stop offset="0%" stopColor="#a855f7" stopOpacity="0.45" />
-                <stop offset="100%" stopColor="#5b42f3" stopOpacity="0" />
-              </radialGradient>
-              <linearGradient id="wandPedestalGlass" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stopColor="#ffffff" stopOpacity="0.85" />
-                <stop offset="100%" stopColor="#e8e0ff" stopOpacity="0.4" />
-              </linearGradient>
-              <linearGradient id="wandBodyGrad" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stopColor="#7c3aed" />
-                <stop offset="100%" stopColor="#5b42f3" />
-              </linearGradient>
-              <filter
-                id="wandShadow"
-                x="-40%"
-                y="-40%"
-                width="180%"
-                height="180%"
-              >
-                <feDropShadow
-                  dx="0"
-                  dy="10"
-                  stdDeviation="12"
-                  floodColor="#5b42f3"
-                  floodOpacity="0.35"
-                />
-              </filter>
-            </defs>
-
-            {/* Soft orbital rings */}
-            <g className={styles.orbitRings} opacity="0.35">
-              <ellipse
-                cx="240"
-                cy="72"
-                rx="58"
-                ry="22"
-                stroke="rgba(91,66,243,0.45)"
-                strokeWidth="1.25"
-                fill="none"
-              />
-              <ellipse
-                cx="240"
-                cy="72"
-                rx="72"
-                ry="30"
-                stroke="rgba(168,85,247,0.3)"
-                strokeWidth="1"
-                fill="none"
-                strokeDasharray="4 6"
-              />
-            </g>
-
-            {/* Glow + glass pedestal */}
-            <ellipse
-              cx="240"
-              cy="110"
-              rx="80"
-              ry="16"
-              fill="url(#wandHaloGlow)"
-              filter="blur(8px)"
-            />
-            <ellipse
-              cx="240"
-              cy="104"
-              rx="60"
-              ry="12"
-              fill="url(#wandPedestalGlass)"
-              stroke="rgba(91,66,243,0.3)"
-              strokeWidth="1.5"
-            />
-            <ellipse
-              cx="240"
-              cy="94"
-              rx="42"
-              ry="8"
-              fill="#ffffff"
-              fillOpacity="0.7"
-              stroke="rgba(168,85,247,0.4)"
-              strokeWidth="1.5"
-            />
-
-            {/* Floating wand */}
-            <g className={styles.floatObject} filter="url(#wandShadow)">
-              <g transform="translate(240, 62) rotate(-35)">
-                <rect
-                  x="-4"
-                  y="-28"
-                  width="8"
-                  height="56"
-                  rx="4"
-                  fill="url(#wandBodyGrad)"
-                />
-                <circle cx="0" cy="-32" r="10" fill="#5b42f3" />
-                <circle cx="0" cy="-32" r="5" fill="#ffffff" fillOpacity="0.95" />
-                <rect
-                  x="-3"
-                  y="20"
-                  width="6"
-                  height="10"
-                  rx="2"
-                  fill="#312e81"
-                  fillOpacity="0.55"
-                />
-              </g>
-            </g>
-
-            {/* Sparkles */}
-            <g className={styles.sparkleA} fill="#7c3aed">
-              <path d="M170 28 L171.5 32.5 L176 34 L171.5 35.5 L170 40 L168.5 35.5 L164 34 L168.5 32.5 Z" />
-            </g>
-            <g className={styles.sparkleB} fill="#a855f7">
-              <path d="M308 42 L309.2 45.5 L312.5 46.8 L309.2 48 L308 51.5 L306.8 48 L303.5 46.8 L306.8 45.5 Z" />
-            </g>
-            <g className={styles.sparkleC} fill="#5b42f3">
-              <path d="M286 88 L286.8 90.2 L289 91 L286.8 91.8 L286 94 L285.2 91.8 L283 91 L285.2 90.2 Z" />
-            </g>
-            <g className={styles.sparkleD} fill="#c4b5fd">
-              <path d="M198 78 L198.7 80 L200.8 80.7 L198.7 81.4 L198 83.5 L197.3 81.4 L195.2 80.7 L197.3 80 Z" />
-            </g>
-          </svg>
-        </div>
-      </motion.div>
-
+      <header className={styles.studioHeader}>
+        <div><span className={styles.studioKicker}>WORKSPACE / AI TOOLS</span><h1>Prompt Studio</h1><p>Refine a brief, inspect the result and export it to your workflow.</p></div>
+        <button type="button" className={styles.tipsLinkBtn} onClick={() => setTipsModalOpen(true)}><Lightbulb size={15}/> Prompt guide</button>
+      </header>
+      <div className={styles.studioWorkspace}>
       {/* ── 2. "Your Original Prompt" Card ── */}
       <motion.div
         className={styles.originalPromptCard}
@@ -460,6 +317,7 @@ export default function PromptsPage() {
             onChange={(e) => setPromptInput(e.target.value)}
             placeholder="Paste your rough prompt here... The more details you provide, the better we can enhance it."
             className={styles.mainTextarea}
+            aria-label="Original prompt"
             maxLength={4000}
           />
 
@@ -598,6 +456,7 @@ export default function PromptsPage() {
             max="100"
             value={creativity}
             onChange={(e) => setCreativity(Number(e.target.value))}
+            aria-label="Creativity"
             className={styles.rangeInput}
           />
           <div className={styles.sliderHeaderRow} style={{ marginTop: 2 }}>
@@ -626,7 +485,7 @@ export default function PromptsPage() {
               </>
             )}
           </button>
-          <span className={styles.creditHint}>This will use 1 credit</span>
+          <span className={styles.creditHint}>Uses your selected AI provider</span>
         </div>
       </motion.div>
 
@@ -719,7 +578,7 @@ export default function PromptsPage() {
 
           {/* Body Content */}
           {isEnhancing ? (
-            <div className={styles.emptyOutputBox}>
+            <div className={styles.emptyOutputBox} role="status">
               <Loader2 size={36} color="#5b42f3" className={styles.spin} />
               <h3 className={styles.emptyOutputTitle}>Transforming your prompt...</h3>
               <p className={styles.emptyOutputSub}>
@@ -824,6 +683,7 @@ export default function PromptsPage() {
         </motion.div>
       </div>
 
+      </div>
       {/* Tips Modal */}
       <AnimatePresence>
         {tipsModalOpen && (

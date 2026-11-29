@@ -187,7 +187,7 @@ export default function DashboardPage() {
         statusFilter === status ||
         (statusFilter === "active" &&
           (status === "generating" || status === "completed"))),
-  );
+  ).sort((a, b) => sort === "name" ? (a.project.title || a.project.name || "").localeCompare(b.project.title || b.project.name || "") : Date.parse(b.project.updatedAt) - Date.parse(a.project.updatedAt));
   const metrics = [
     { label: "Projects", value: projects.length },
     {
