@@ -71,7 +71,7 @@ export function parseProviderModels(
   }
 
   const record = payload as {
-    data?: Array<{ id?: string; name?: string }>;
+    data?: Array<{ id?: string; name?: string; displayName?: string }>;
     models?: Array<{ id?: string; name?: string; displayName?: string }>;
   };
   const data = record.data ?? record.models ?? [];
