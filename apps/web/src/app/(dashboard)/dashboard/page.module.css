@@ -750,3 +750,27 @@
 .heroHeadline{font-family:var(--font-inter,system-ui,sans-serif);letter-spacing:-.04em;}
 .projectCard:hover,.templateCard:hover{transform:none;border-color:#b3a7f4;box-shadow:0 4px 16px rgb(20 24 40 / 7%);}
 @media(max-width:1200px){.templatesGrid{grid-template-columns:repeat(3,minmax(0,1fr));}} @media(max-width:600px){.templatesGrid,.projectsGrid,.tools,.metrics{grid-template-columns:1fr;}.controlsBar,.filterPills{flex-wrap:wrap;}}
+/* Project-first overview with a dense, accessible list and optional visual grid. */
+.workspaceEyebrow { display:flex;align-items:center;gap:8px;font-size:10px;font-weight:650;letter-spacing:.11em;color:#646a7a;margin-bottom:12px; }
+.workspaceEyebrow span { width:7px;height:7px;border-radius:2px;background:#5b42f3; }
+.heroBanner { padding:28px;gap:32px;align-items:center; }
+.heroHeadline { font-size:clamp(27px,3vw,40px);line-height:1.12; }
+.viewToolbar,.viewControls,.viewSwitch,.sortControl { display:flex;align-items:center;gap:10px; }
+.viewToolbar { justify-content:space-between; padding:14px 0;color:#646a7a;font-size:12px; }
+.viewControls { flex-wrap:wrap;justify-content:flex-end; }
+.sortControl { border:1px solid #e1e4eb;background:#fff;border-radius:7px;padding:0 9px;min-height:34px; }
+.sortControl select { border:0;background:transparent;font-size:12px;min-width:0; }
+.viewSwitch { gap:2px;border:1px solid #e1e4eb;background:white;border-radius:7px;padding:3px; }
+.viewSwitch button { width:33px;height:29px;display:grid;place-items:center;border-radius:4px;color:#646a7a; }
+.viewSwitch button[aria-pressed=true] { background:#eeebff;color:#4933d4; }
+.projectsList { display:grid;border:1px solid #e1e4eb;border-radius:0 0 10px 10px;background:white; }
+.listHeading { display:grid;grid-template-columns:minmax(0,1.7fr) minmax(110px,1fr) minmax(100px,.6fr);gap:22px;padding:13px 44px 13px 18px;border:1px solid #e1e4eb;border-bottom:0;border-radius:10px 10px 0 0;background:#f4f5f8;color:#656b79;font-size:11px;font-weight:600; }
+.projectsList .projectItem { min-width:0;border-bottom:1px solid #edf0f4; }
+.projectsList .projectItem:last-child { border-bottom:0; }
+.projectsList .projectCard { display:grid;grid-template-columns:minmax(0,1.7fr) minmax(110px,1fr) minmax(100px,.6fr);gap:22px;align-items:center;padding:18px 44px 18px 18px;border:0;border-radius:0;box-shadow:none; }
+.projectsList .projectCard:hover { background:#f8f8fc;box-shadow:none; }
+.projectsList .cardHeaderRow { display:flex;flex-wrap:wrap;gap:8px;min-width:0; }
+.projectsList .cardTitleBox { min-width:0; }.projectsList .cardTitle { overflow-wrap:anywhere; }
+.projectsList .cardDesc,.projectsList .techRow,.projectsList .openBtnHint { display:none; }
+.projectsList .cardFooter { border:0;padding:0;margin:0; }.projectsList .deleteProject { top:50%;right:12px;transform:translateY(-50%); }
+@media(max-width:700px){.listHeading{display:none}.projectsList{border-radius:10px}.projectsList .projectCard{grid-template-columns:minmax(0,1fr);gap:12px;padding:16px 44px 16px 16px}.projectsList .cardFooter{justify-content:flex-start}.viewToolbar{flex-wrap:wrap}.heroBanner{padding:20px}}

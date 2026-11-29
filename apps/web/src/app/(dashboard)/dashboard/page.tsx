@@ -16,6 +16,9 @@ import {
   Search,
   Trash2,
   ChevronRight,
+  LayoutGrid,
+  List,
+  ArrowDownWideNarrow,
   ArrowUpRight,
 } from "lucide-react";
 import Link from "next/link";
@@ -103,6 +106,8 @@ export default function DashboardPage() {
   const reduceMotion = useReducedMotion();
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
+  const [view, setView] = useState<"list" | "grid">("list");
+  const [sort, setSort] = useState<"recent" | "name">("recent");
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   // Template cards definition
@@ -203,11 +208,10 @@ export default function DashboardPage() {
     <div className={styles.dashboardContainer}>
       <header className={styles.heroBanner}>
         <div className={styles.heroContent}>
-          <h1 className={styles.heroHeadline}>
-            Your <em>workspace.</em>
-          </h1>
+          <div className={styles.workspaceEyebrow}><span /> ENGINEERING WORKSPACE</div>
+          <h1 className={styles.heroHeadline}>Projects overview</h1>
           <p className={styles.heroSubtitle}>
-            Start a blueprint or pick up where you left off.
+            Manage your ideas, engineering documents and active generation runs.
           </p>
           <div className={styles.heroActions}>
             <Link
@@ -288,8 +292,18 @@ export default function DashboardPage() {
               </div>
             </div>
 
-            {/* Projects Grid */}
-            <div className={styles.projectsGrid}>
+            <div className={styles.viewToolbar}>
+              <span aria-live="polite">{filteredProjects.length} {filteredProjects.length === 1 ? "project" : "projects"}</span>
+              <div className={styles.viewControls}>
+                <label className={styles.sortControl}><ArrowDownWideNarrow size={15} /><select aria-label="Sort projects" value={sort} onChange={e => setSort(e.target.value === "name" ? "name" : "recent")}><option value="recent">Recently updated</option><option value="name">Name A–Z</option></select></label>
+                <div className={styles.viewSwitch} aria-label="Project view">
+                  <button type="button" aria-label="List view" aria-pressed={view === "list"} onClick={() => setView("list")}><List size={17}/></button>
+                  <button type="button" aria-label="Grid view" aria-pressed={view === "grid"} onClick={() => setView("grid")}><LayoutGrid size={16}/></button>
+                </div>
+              </div>
+            </div>
+            {view === "list" && filteredProjects.length > 0 && <div className={styles.listHeading} aria-hidden="true"><span>Project</span><span>Progress</span><span>Updated</span></div>}
+            <div className={view === "list" ? styles.projectsList : styles.projectsGrid}>
               {filteredProjects.map(
                 ({ project, session, status: projectStatus }) => {
                   const generating = projectStatus === "generating";
@@ -340,9 +354,7 @@ export default function DashboardPage() {
                           </p>
 
                           <div
-                            className={`${styles.progressContainer} ${
-                              generating ? "page_progressContainer__W6eRf" : ""
-                            }`}
+                            className={styles.progressContainer}
                           >
                             <div className={styles.progressLabelRow}>
                               <span>
