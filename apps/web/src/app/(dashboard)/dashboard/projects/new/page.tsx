@@ -39,6 +39,7 @@ import { DocumentViewer } from "@/components/documents/DocumentViewer";
 import GenerationProgress from "@/components/GenerationProgress";
 import { useGeneration } from "@/context/GenerationContext";
 import { useProjects, ProjectLimitError } from "@/context/ProjectsContext";
+import { useAvailableModels } from "@/hooks/useAvailableModels";
 import { readAgentGenerationOptions } from "@/lib/agentPipeline";
 import { namingApi } from "@/lib/api/naming";
 import { matchedDomainsFromCandidates } from "@/lib/brandDomains";
@@ -361,6 +362,8 @@ function NewProjectPageInner() {
   } = useProjects();
   const { getSession, startSession, attachProject } = useGeneration();
   const [idea, setIdea] = useState("");
+  const { models: catalog, loading: catalogLoading, error: catalogError } = useAvailableModels();
+  const [selectedModel, setSelectedModel] = useState("");
   const [isStarting, setIsStarting] = useState(false);
   const [activeProjectId, setActiveProjectId] = useState<string | null>(searchParams.get("project"));
   const [isRefreshingDomains, setIsRefreshingDomains] = useState(false);
@@ -445,6 +448,8 @@ function NewProjectPageInner() {
     try {
       const title = fallbackProjectTitle(idea);
       const genOptions = readAgentGenerationOptions();
+      const model = catalog.find(item => item.id === selectedModel);
+      if (!model) throw new Error("Select an available generation model.");
 
       if (genOptions.configurationError) {
         throw new Error(genOptions.configurationError);
@@ -457,8 +462,8 @@ function NewProjectPageInner() {
       });
 
       const { jobId } = await projectsAPI.startGeneration(project.id, {
-        aiProvider: genOptions.aiProvider,
-        aiModel: genOptions.aiModel,
+        aiProvider: model.provider || genOptions.aiProvider,
+        aiModel: model.id,
         enabledAgents: genOptions.enabledAgents,
         agentModels: genOptions.agentModels,
         apiKey: genOptions.apiKey,
@@ -516,7 +521,7 @@ function NewProjectPageInner() {
     if (isRefreshingDomains) return;
     setIsRefreshingDomains(true);
     try {
-      const { data } = await namingApi.suggest({ idea, candidateCount: 8 });
+      const { data } = await namingApi.suggest({ idea, candidateCount: 8, aiModel: selectedModel || undefined });
       const next = matchedDomainsFromCandidates(data.candidates, idea);
       if (next.length > 0) setDomainOverride(next);
     } catch (err) {
@@ -584,8 +589,7 @@ function NewProjectPageInner() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.15 }}
         >
-          Describe your idea.<br />
-          <span className={styles.heroTitleAccent}>Get a full blueprint.</span>
+          Create a project
         </motion.h1>
 
         <motion.p
@@ -594,8 +598,7 @@ function NewProjectPageInner() {
           animate={{ opacity: 1 }}
           transition={{ delay: 0.2 }}
         >
-          Tell the AI what you want to build — it will generate a PRD, architecture,
-          roadmap, API schema, and every other strategic document your project needs.
+          Start with a project brief. Configure the generation model and produce engineering documents using your selected agents.
         </motion.p>
 
         {projectLimitReached && (
@@ -628,6 +631,7 @@ function NewProjectPageInner() {
           </p>
         )}
 
+        <div className={styles.creationWorkspace}>
         {/* ── Idea Input Box ── */}
         <motion.div
           className={styles.promptBox}
@@ -662,7 +666,8 @@ function NewProjectPageInner() {
             onChange={(e) => {
               setIdea(e.target.value);
             }}
-            rows={4}
+            aria-label="Project brief"
+            rows={9}
             disabled={isGenerating}
           />
 
@@ -673,7 +678,7 @@ function NewProjectPageInner() {
               id="generate-blueprint-btn"
               className={`${styles.generateBtn} ${isGenerating ? styles.generateBtnLoading : ""}`}
               onClick={handleGenerate}
-              disabled={!idea.trim() || isGenerating || projectLimitReached}
+              disabled={!idea.trim() || isGenerating || projectLimitReached || !catalog.some(model => model.id === selectedModel)}
             >
               {isGenerating ? (
                 <>
@@ -689,6 +694,8 @@ function NewProjectPageInner() {
             </button>
           </div>
         </motion.div>
+        <aside className={styles.creationConfig}><h2>Generation settings</h2><p>Choose the default model for this run. Individual agent assignments remain in effect.</p><label htmlFor="generation-model">Default AI model</label><select id="generation-model" value={selectedModel} onChange={e => setSelectedModel(e.target.value)} disabled={catalogLoading || isGenerating}><option value="">{catalogLoading ? "Loading models…" : "Choose a model"}</option>{catalog.map(model => <option key={model.id} value={model.id}>{model.name}</option>)}</select>{catalogError && <p role="status">{catalogError}</p>}<Link href="/dashboard/agents">Configure agents and API credentials <ArrowUpRight size={14}/></Link><hr/><h3>From brief to blueprint</h3><ol><li>Analyze the project requirements</li><li>Run your enabled document agents</li><li>Review and export generated documents</li></ol></aside>
+        </div>
       </div>
 
       {/* ── Live generation: compact bar, then document cards + domains ── */}
