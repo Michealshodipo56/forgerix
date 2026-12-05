@@ -321,7 +321,7 @@ export default function IntegrationsPage() {
     <div className={styles.container}>
       <div className={styles.header}>
         <div className={styles.headerContent}>
-          <h1 className={styles.title}>Integrations</h1>
+          <span className={styles.eyebrow}>WORKSPACE / CONNECTIONS</span><h1 className={styles.title}>Integration directory</h1>
           <p className={styles.subtitle}>
             Connect your favorite tools and services to automate your development workflow
           </p>
@@ -395,7 +395,7 @@ export default function IntegrationsPage() {
       </div>
 
       {/* Integrations Grid */}
-      <div className={styles.integrationsGrid}>
+      <div className={styles.directoryHeading}><h2>Browse integrations</h2><span>Filter by category or search by name</span></div><div className={styles.integrationsGrid}>
         {filteredIntegrations.map((integration) => (
           <Card key={integration.id} className={styles.integrationCard}>
             <CardHeader className={styles.integrationHeader}>
