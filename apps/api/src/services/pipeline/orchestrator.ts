@@ -407,8 +407,8 @@ export class PipelineOrchestrator {
           await agentExecutionTracker.updateExecution(execution.id, { status: "generating" });
           const response = await aiProvider.generate([
             { role: "system", content: DOCUMENT_RULE_FILES[agentType] ? requireDocumentRules(agentType) : `You are an expert product and software architect. Write only the requested ${agentScheduler.getAgentDisplayName(agentType)} document in comprehensive Markdown. Do not generate other documents.` },
-            { role: "user", content: `Project: ${context.projectName}\nIdea: ${context.projectDescription}\nAvailable upstream documents: ${JSON.stringify(context.documents)}\nTechnology preferences: ${JSON.stringify(context.techPreferences || {})}\nWrite the ${agentScheduler.getAgentDisplayName(agentType)} with concrete, project-specific details.` },
-          ], { model: agentModel, temperature: 0.5, maxTokens: 4000 });
+            { role: "user", content: `Project: ${context.projectName}\nIdea: ${context.projectDescription}\nAvailable upstream documents: ${JSON.stringify(Object.fromEntries(Object.entries(context.documents).map(([agent, value]) => [agent, typeof value?.rawMarkdown === "string" ? value.rawMarkdown : value])))}\nTechnology preferences: ${JSON.stringify(context.techPreferences || {})}\nWrite the ${agentScheduler.getAgentDisplayName(agentType)} with concrete, project-specific details.` },
+          ], { model: agentModel, temperature: 0.5, maxTokens: 8192 });
           output = response.content;
           tokensUsed = response.usage?.totalTokens || 0;
         } else if (agentType === "analyzer") {
