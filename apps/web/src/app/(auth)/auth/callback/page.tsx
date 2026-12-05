@@ -39,7 +39,8 @@ function AuthCallbackContent() {
   }, [router, searchParams]);
 
   return (
-    <div className={styles.body}>
+    <div className={styles.body} role="status" aria-live="polite">
+      <span className={styles.eyebrow}>SECURE ACCOUNT ACCESS</span>
       <h1 className={styles.heading}>Almost there</h1>
       <p className={styles.subheading}>{message}</p>
     </div>
