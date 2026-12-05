@@ -38,6 +38,7 @@ export default function ForgotPasswordPage() {
       </Link>
 
       <div className={styles.body}>
+        <span className={styles.eyebrow}>ACCOUNT RECOVERY / STEP 01</span>
         <h1 className={styles.heading}>Reset your password</h1>
         <p className={styles.subheading}>
           Enter your email address and we&apos;ll send you a verification code
@@ -45,13 +46,13 @@ export default function ForgotPasswordPage() {
         </p>
 
         <form className={styles.form} onSubmit={handleSubmit}>
-          {error && <div className={styles.error}>{error}</div>}
+          {error && <div role="alert" className={styles.error}>{error}</div>}
 
           <Input
             label="Email address"
             type="email"
             name="email"
-            placeholder="Email"
+            placeholder="you@example.com"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             autoComplete="email"
