@@ -376,3 +376,4 @@
     flex-direction: column-reverse;
   }
 }
+.container{min-height:0;min-width:0;gap:18px}.projectInfo,.downloadInfo{border-radius:8px;overflow-wrap:anywhere;box-sizing:border-box}.projectStats,.optionName,.shareActions,.actions{flex-wrap:wrap}.optionsGrid{gap:8px}.optionCard{border-width:1px;border-radius:7px}.optionContent{gap:10px}.optionHeader,.optionInfo{min-width:0}.optionDescription{line-height:1.5;overflow-wrap:anywhere}.optionCard:focus-visible{outline:2px solid #5b42f3;outline-offset:2px}.progressBar{height:5px}.generating,.ready{padding:24px 12px}@media(max-width:480px){.optionContent{flex-wrap:wrap}.optionSize{margin-left:auto}.actions>*{flex:1}.shareButton{min-width:100%}}@media(prefers-reduced-motion:reduce){.spinner,.progressFill{animation:none}.optionCard{transition:none}}
