@@ -66,7 +66,7 @@ export function buildGenerationDocs(input: {
   jobFailed?: boolean;
 }): GenerationDoc[] {
   const enabled = CONTENT_AGENT_DOCS.filter(
-    (spec) => input.enabledAgents.length === 0 || input.enabledAgents.includes(spec.agentType),
+    (spec) => input.enabledAgents.length === 0 || input.enabledAgents.includes(spec.agentType) || Boolean(matchApiDoc(spec, input.apiDocs)?.content?.trim()),
   );
 
   const docs: GenerationDoc[] = [];

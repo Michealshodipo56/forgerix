@@ -63,6 +63,7 @@ interface StartSessionInput {
   title: string;
   enabledAgents: string[];
   agentModels?: Record<string, string>;
+  skipNaming?: boolean;
 }
 
 interface GenerationContextType {
@@ -310,6 +311,9 @@ export function GenerationProvider({ children }: { children: React.ReactNode }) 
 
   const startSession = useCallback(
     (input: StartSessionInput) => {
+      stopListening(input.projectId);
+      finishingRef.current.delete(input.projectId);
+      const previous = sessionsRef.current[input.projectId];
       const session: GenerationSession = {
         projectId: input.projectId,
         jobId: input.jobId,
@@ -328,7 +332,7 @@ export function GenerationProvider({ children }: { children: React.ReactNode }) 
           apiDocs: [],
           agentModels: input.agentModels,
         }),
-        domains: [],
+        domains: previous?.domains || [],
         tokensUsed: 0,
       };
 
@@ -346,6 +350,7 @@ export function GenerationProvider({ children }: { children: React.ReactNode }) 
 
       connectJob(session);
 
+      if (input.skipNaming) return;
       void (async () => {
         try {
           const { title, domains } = await resolveMatchedDomains(input.idea);
@@ -373,7 +378,7 @@ export function GenerationProvider({ children }: { children: React.ReactNode }) 
         }
       })();
     },
-    [connectJob, patchProjectLocal, updateSession],
+    [connectJob, patchProjectLocal, updateSession, stopListening],
   );
 
   const attachProject = useCallback(
