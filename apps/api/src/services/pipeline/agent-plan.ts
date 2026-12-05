@@ -9,6 +9,9 @@ export function planAgents(
 } {
   const requested = new Set(requestedAgents);
   const seedDocuments: Partial<Record<AgentType, unknown>> = {};
+  for (const agent of AGENT_EXECUTION_ORDER) {
+    if (!requested.has(agent) && priorDocuments[agent]) seedDocuments[agent] = priorDocuments[agent];
+  }
   if (!requested.has("analyzer") && priorDocuments.analyzer) {
     seedDocuments.analyzer = priorDocuments.analyzer;
   } else if (!requested.has("analyzer")) {

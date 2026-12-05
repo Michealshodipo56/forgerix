@@ -22,6 +22,13 @@ describe("generation agent plan", () => {
     expect(plan.enabledAgents).not.toContain("user_stories");
   });
 
+  it("preserves existing business analysis and PRD when retrying architecture", () => {
+    const prior = { analyzer: { description: "Existing" }, business_analysis: "Business", prd: "Requirements" };
+    const plan = planAgents(["architecture"], prior);
+    expect(plan.enabledAgents).toEqual(["architecture"]);
+    expect(plan.seedDocuments).toEqual(prior);
+  });
+
   it("reuses analysis without adding it to later runs", () => {
     const plan = planAgents(["prd", "architecture"], { analyzer: { description: "Existing" } });
     expect(plan.enabledAgents).toEqual(["prd", "architecture"]);
