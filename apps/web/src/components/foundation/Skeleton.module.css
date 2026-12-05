@@ -15,3 +15,5 @@ html.dark .skeleton {
     opacity: 0.5;
   }
 }
+
+.skeleton{background-color:var(--neutral-200,#e9ebf0);border-radius:5px;animation-duration:1.8s}:global(html.dark) .skeleton{background-color:var(--neutral-800,#30323b)}@media(prefers-reduced-motion:reduce){.skeleton{animation:none}}
