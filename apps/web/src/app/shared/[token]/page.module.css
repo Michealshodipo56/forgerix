@@ -64,7 +64,7 @@
 
 .projectHeader {
   display: flex;
-  justify-content: between;
+  justify-content: space-between;
   align-items: flex-start;
   gap: 24px;
   padding: 24px;
@@ -265,7 +265,7 @@
 .documentCard .cardHeader {
   display: flex;
   align-items: center;
-  justify-content: between;
+  justify-content: space-between;
   gap: 12px;
 }
 
@@ -335,7 +335,7 @@
   .metaSection {
     flex-direction: row;
     align-items: center;
-    justify-content: between;
+    justify-content: space-between;
   }
 
   .titleSection h1 {
@@ -386,3 +386,4 @@
     border-color: var(--color-gray-700);
   }
 }
+.container{min-height:100dvh;background:var(--color-gray-50,#f7f8fa);padding:clamp(14px,4vw,40px);align-items:flex-start}.accessForm{margin:auto;max-width:460px}.projectViewer{gap:20px;max-width:1100px;margin:0 auto}.projectHeader{justify-content:space-between;box-shadow:none;border-radius:10px;padding:clamp(16px,3vw,28px);flex-wrap:wrap}.titleSection{min-width:0;overflow-wrap:anywhere}.titleSection h1{font-size:clamp(25px,4vw,36px);letter-spacing:-.035em;line-height:1.15}.titleSection p{font-size:14px}.metaSection{align-items:flex-start}.documentsList{gap:12px}.documentCard{box-shadow:none;border-radius:9px;min-width:0}.documentContent,.documentText{overflow-wrap:anywhere;max-width:100%;overflow-x:auto}.ownerInfo{overflow-wrap:anywhere}.footer{font-size:12px}@media(max-width:600px){.projectHeader{flex-direction:column;gap:14px}.metaSection{width:100%}.documentCard{padding:12px}.loadingState,.errorState{margin:auto}}
