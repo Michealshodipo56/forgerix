@@ -400,11 +400,12 @@ export default function SettingsPage() {
       />
 
       {/* Two-Column Cards Grid */}
+      <nav className={styles.settingsNav} aria-label="Settings sections">{["profile","usage","security","danger","workspace","sessions","notifications"] .map(section => <a key={section} href={"#settings-"+section}>{section === "danger" ? "Danger zone" : section}</a>)}</nav>
       <div className={styles.cardsGrid}>
         {/* ── LEFT COLUMN ── */}
         <div className={styles.leftColumn}>
           {/* Profile Summary Card */}
-          <div className={`${styles.card} ${styles.profileCard}`}>
+          <div id="settings-profile" className={`${styles.card} ${styles.profileCard}`}>
             <div className={styles.avatarWrapper}>
               {avatarSrc ? (
                 <img src={avatarSrc} alt={displayName || "Avatar"} className={styles.avatarImg} />
@@ -490,7 +491,7 @@ export default function SettingsPage() {
           </div>
 
           {/* Quota & Usage Card */}
-          <div className={styles.card}>
+          <div id="settings-usage" className={styles.card}>
             <div className={styles.cardHeaderRow}>
               <div className={styles.quotaHeaderTag}>
                 <Zap size={14} />
@@ -516,7 +517,7 @@ export default function SettingsPage() {
           </div>
 
           {/* Security Card */}
-          <div className={styles.card}>
+          <div id="settings-security" className={styles.card}>
             <div className={styles.cardHeaderRow}>
               <div className={styles.cardTitle}>
                 <Shield size={18} className={styles.cardTitleIcon} />
@@ -552,7 +553,7 @@ export default function SettingsPage() {
           </div>
 
           {/* Danger Zone Card - Moved to left column */}
-          <div className={`${styles.card} ${styles.dangerCard}`}>
+          <div id="settings-danger" className={`${styles.card} ${styles.dangerCard}`}>
             <div className={styles.dangerHeader}>
               <AlertTriangle size={18} />
               <span>Danger Zone</span>
@@ -577,7 +578,7 @@ export default function SettingsPage() {
         {/* ── RIGHT COLUMN ── */}
         <div className={styles.rightColumn}>
           {/* Workspace Settings Card */}
-          <div className={styles.card}>
+          <div id="settings-workspace" className={styles.card}>
             <div className={styles.cardHeaderRow}>
               <div className={styles.cardTitle}>
                 <Monitor size={18} className={styles.cardTitleIcon} />
@@ -687,7 +688,7 @@ export default function SettingsPage() {
           </div>
 
           {/* Active Sessions Card */}
-          <div className={styles.card}>
+          <div id="settings-sessions" className={styles.card}>
             <div className={styles.cardHeaderRow}>
               <div className={styles.cardTitle}>
                 <Laptop size={18} className={styles.cardTitleIcon} />
@@ -736,7 +737,7 @@ export default function SettingsPage() {
           </div>
 
           {/* Notification Preferences Card */}
-          <div className={styles.card}>
+          <div id="settings-notifications" className={styles.card}>
             <div className={styles.cardHeaderRow}>
               <div className={styles.cardTitle}>
                 <Bell size={18} className={styles.cardTitleIcon} />
