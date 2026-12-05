@@ -36,3 +36,5 @@
   display: flex;
   align-items: center;
 }
+
+.card{min-width:0;border-radius:10px;box-shadow:none}.card-interactive{transition:border-color .18s ease,box-shadow .18s ease}.card-interactive:hover{box-shadow:0 3px 12px rgb(15 23 42 / 6%)}.card-interactive:focus-within{border-color:var(--primary-500,#5b42f3)}.title{letter-spacing:-.015em;line-height:1.35}.description{line-height:1.55;overflow-wrap:anywhere}.content{min-width:0}.footer{flex-wrap:wrap;gap:8px}@media(max-width:480px){.header,.content,.footer{padding:16px}}@media(prefers-reduced-motion:reduce){.card-interactive{transition:none}}
