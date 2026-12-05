@@ -6,7 +6,10 @@ export function toUserFacingAIError(error: unknown): string {
   if (/Required prompt rules unavailable/i.test(message)) {
     return "The document rules are missing from this deployment. Restore the AgentPrompt files on the API server, then try again.";
   }
-  if (/document must contain|document missing or empty section/i.test(message)) {
+  if (/empty model response/i.test(message)) {
+    return "The AI provider returned no document text. Retry the failed document or select another available model.";
+  }
+  if (/output was truncated|document must contain|document missing or empty section/i.test(message)) {
     return "The AI returned an incomplete document that did not follow the required structure. Try generating it again.";
   }
   const provider = /anthropic/i.test(message)
