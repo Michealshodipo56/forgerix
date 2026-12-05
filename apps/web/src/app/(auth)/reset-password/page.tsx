@@ -65,7 +65,7 @@ function ResetPasswordForm() {
 
         <div className={styles.body}>
           <h1 className={styles.heading}>Password updated</h1>
-          <div className={styles.success}>
+          <div role="status" className={styles.success}>
             Your password has been reset. You can now sign in with your new
             password.
           </div>
@@ -91,6 +91,7 @@ function ResetPasswordForm() {
       </Link>
 
       <div className={styles.body}>
+        <span className={styles.eyebrow}>ACCOUNT RECOVERY / STEP 02</span>
         <h1 className={styles.heading}>Set a new password</h1>
         <p className={styles.subheading}>
           Enter the verification code we emailed you, then choose a new
@@ -99,7 +100,7 @@ function ResetPasswordForm() {
 
         <form className={styles.form} onSubmit={handleSubmit}>
           {(localError || error) && (
-            <div className={styles.error}>{localError || error}</div>
+            <div role="alert" className={styles.error}>{localError || error}</div>
           )}
 
           <Input
