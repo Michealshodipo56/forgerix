@@ -21,3 +21,5 @@
   font-size: var(--font-size-sm);
   color: var(--text-muted);
 }
+
+.wrapper{min-width:0;gap:12px}.actions{max-width:100%}.actions>*{min-width:0}.hint{text-align:center;line-height:1.5;font-size:12px;max-width:260px}@media(max-width:380px){.actions{width:100%}.actions>*{flex:1}}
