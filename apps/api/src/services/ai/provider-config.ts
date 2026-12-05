@@ -47,7 +47,11 @@ export function listServerProviderConfigs(): Array<{ provider: SupportedProvider
   const hint = (process.env.GENERAL_API_PROVIDER || "").toLowerCase();
   if (usableKey(generalKey)) {
     const provider = isSupportedProvider(hint) ? hint : inferProviderFromKey(generalKey);
-    if (provider) configs.set(provider, generalKey);
+    // An explicitly configured shared key is the sole platform credential.
+    // Account-owned credentials are resolved separately by the unified catalog.
+    if (provider) return [{ provider, apiKey: generalKey }];
+    // An unrecognized shared key must not silently route to another vendor.
+    return [];
   }
   for (const [provider, key] of entries) {
     if (usableKey(key) && !configs.has(provider)) configs.set(provider, key);
