@@ -67,3 +67,5 @@
   opacity: 0.6;
   cursor: not-allowed;
 }
+
+.container{min-height:65dvh;padding:16px}.card{max-width:460px;border-radius:10px;box-shadow:none;text-align:left;padding:32px;border-top:3px solid #5b42f3}.icon,.successIcon,.errorIcon{margin:0 0 20px}.title{font-size:25px;letter-spacing:-.035em;line-height:1.2}.subtitle{line-height:1.65}.acceptBtn{border-radius:7px;background:#5b42f3}.acceptBtn:focus-visible{outline:2px solid #5b42f3;outline-offset:3px}@media(max-width:480px){.card{padding:22px}}
