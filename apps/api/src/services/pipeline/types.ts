@@ -138,5 +138,5 @@ export const AGENT_DEPENDENCIES: Record<AgentType, AgentType[]> = {
   validation: ["prompt_generator"],
 };
 
-export const MAX_RETRY_COUNT = 3;
+export const MAX_RETRY_COUNT = 2;
 export const RETRY_DELAY_MS = 2000; // 2 seconds

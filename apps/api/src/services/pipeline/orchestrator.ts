@@ -84,7 +84,7 @@ export class PipelineOrchestrator {
    * Start a new generation pipeline
    */
   async startGeneration(input: StartGenerationInput): Promise<string> {
-    // The open-access plan currently permits unlimited generation; usage remains tracked.
+    // Fail closed: a denied or unavailable billing check must not start a paid job.
     const limitCheck = await billingService.checkPlanLimits(input.userId, "generation");
     if (!limitCheck.allowed) {
       throw new Error(limitCheck.reason || "Generation not allowed by plan limits");
@@ -379,7 +379,18 @@ export class PipelineOrchestrator {
           startedAt: new Date(),
         });
 
-        const aiProvider = resolved.aiProvider;
+        // Preserve every required section, but avoid verbose repetitions and
+        // use a more compact response on retry rather than repeating the same request.
+        const underlying = resolved.aiProvider;
+        const aiProvider: typeof underlying = {
+          name: underlying.name,
+          generate: (messages, options) => underlying.generate([
+            ...messages,
+            { role: "user", content: retryCount > 0
+              ? "The previous attempt did not complete successfully. Produce a concise, complete answer in the exact required format. Include every mandatory heading and field. Prioritize coverage over elaboration; use short bullets and avoid repetition. Do not repeat the source documents." 
+              : "Be precise and economical. Include every required section and field, use concise concrete bullets, and avoid repeating upstream material." },
+          ], options),
+        };
 
         // Execute agent based on type
         let output: any;
@@ -1035,6 +1046,9 @@ export class PipelineOrchestrator {
       } catch (error) {
         retryCount++;
         const rawMessage = error instanceof Error ? error.message : "Unknown error";
+        // Log a bounded, redacted diagnostic, not prompts or credentials.
+        const category = /truncat|length/i.test(rawMessage) ? "truncated" : /empty model response/i.test(rawMessage) ? "empty" : /validation|parse|missing or empty section|document must contain/i.test(rawMessage) ? "format" : /timeout|timed out/i.test(rawMessage) ? "timeout" : /429|rate limit/i.test(rawMessage) ? "rate-limit" : "other";
+        console.warn(`[generation] job=${jobId} agent=${agentType} category=${category}`);
         const message = toUserFacingAIError(error);
         // Bad credentials, denied model access, and unsupported providers will
         // not improve with another identical call. Fail promptly with the
