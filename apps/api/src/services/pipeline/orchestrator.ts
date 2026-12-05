@@ -1040,8 +1040,7 @@ export class PipelineOrchestrator {
         // not improve with another identical call. Fail promptly with the
         // provider's actionable message instead of leaving a 0% card running.
         const permanentFailure = /HTTP (401|403|404)\b|Invalid Key|Unsupported AI provider|No AI API key|no credits|credits remaining|insufficient[_ ]quota|billing|Required prompt rules unavailable/i.test(rawMessage);
-        if (permanentFailure || retryCount >= MAX_RETRY_COUNT) {
-          if (executionId) {
+        if (executionId) {
             try {
               await agentExecutionTracker.updateExecution(executionId, {
                 status: "failed",
@@ -1052,12 +1051,16 @@ export class PipelineOrchestrator {
               // ignore tracker update failures
             }
           }
+        if (permanentFailure || retryCount >= MAX_RETRY_COUNT) {
+          console.warn(`[generation] job=${jobId} agent=${agentType} attempt=${retryCount} outcome=failed`);
           return {
             success: false,
             errors: [message],
           };
         }
-        await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
+        void this.emitProgress(jobId, "agent_retry", `Retrying ${agentScheduler.getAgentDisplayName(agentType)} (${retryCount + 1}/${MAX_RETRY_COUNT})`);
+        console.warn(`[generation] job=${jobId} agent=${agentType} attempt=${retryCount} outcome=retry`);
+        await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS * retryCount));
       }
     }
 
