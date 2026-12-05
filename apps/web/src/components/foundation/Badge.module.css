@@ -52,3 +52,5 @@ html.dark .badge-info {
   background: rgba(99, 102, 241, 0.25);
   color: #a5b4fc;
 }
+
+.badge{height:auto;min-height:20px;padding:4px 7px;border-radius:5px;gap:4px;white-space:nowrap;line-height:1.15;font-weight:550;letter-spacing:0}.badge-default,.badge-secondary{border:1px solid var(--border-subtle,#e1e4eb)}.badge-info{background:var(--primary-100,#eeebff);color:var(--primary-800,#4933d4)}:global(html.dark) .badge-info{background:rgba(99,102,241,.25);color:#a5b4fc}
