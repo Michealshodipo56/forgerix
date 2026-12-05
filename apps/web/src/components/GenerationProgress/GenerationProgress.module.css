@@ -356,3 +356,5 @@
   font-weight: 600;
   color: #5b42f3;
 }
+
+.modelBadge{max-width:100%;overflow-wrap:anywhere;text-transform:capitalize}.docBadgeContainer{min-width:0;flex-wrap:wrap;justify-content:flex-end}.docCardHeader{gap:8px}.docStatusBadge{flex-shrink:0}

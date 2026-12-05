@@ -106,7 +106,7 @@ function DocCard({
           {doc.aiModel && (
             <span className={styles.modelBadge}>
               <Cpu size={10} />
-              {doc.aiModel.split("/").pop() || doc.aiModel}
+              {(doc.aiModel.split(":").pop() || doc.aiModel).split("/").pop()?.replace(/^evomap-/, "").replace(/-/g, " ")}
             </span>
           )}
           <div
