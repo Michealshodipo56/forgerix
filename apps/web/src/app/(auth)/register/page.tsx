@@ -81,13 +81,14 @@ export default function RegisterPage() {
         </nav>
 
         <form className={styles.form} onSubmit={handleSubmit}>
-          {error && <div className={styles.error}>{error}</div>}
+          {error && <div role="alert" className={styles.error}>{error}</div>}
 
           <Input
             label="Full name"
             type="text"
             name="name"
             placeholder="Your full name"
+            autoComplete="name"
             value={formData.name}
             onChange={handleChange}
             required
@@ -97,6 +98,7 @@ export default function RegisterPage() {
             type="email"
             name="email"
             placeholder="you@example.com"
+            autoComplete="email"
             value={formData.email}
             onChange={handleChange}
             required
