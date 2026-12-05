@@ -64,8 +64,11 @@ export class OpenRouterProvider implements AIProvider {
       body.response_format = { type: "json_object" };
     }
 
+    const started = Date.now();
     try {
       const response = await fetch(`${this.baseUrl}/chat/completions`, {
+        signal: AbortSignal.timeout(120000),
+        redirect: "error",
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -101,7 +104,9 @@ export class OpenRouterProvider implements AIProvider {
       }
 
       const data = (await response.json()) as {
+        error?: { message?: string; code?: string | number };
         choices?: Array<{
+          finish_reason?: string;
           message?: {
             content?: string | Array<{ type?: string; text?: string }>;
           };
@@ -115,6 +120,7 @@ export class OpenRouterProvider implements AIProvider {
         };
       };
 
+      if (data.error) throw new Error("API error: " + (data.error.message || "Provider returned an error payload"));
       const choice = data.choices?.[0];
       let content = "";
       const rawContent = choice?.message?.content;
@@ -126,16 +132,22 @@ export class OpenRouterProvider implements AIProvider {
             typeof part?.text === "string" ? part.text : "",
           )
           .join("");
-      } else if (typeof choice?.text === "string") {
+      }
+      if (!content.trim() && typeof choice?.text === "string") {
         content = choice.text;
-      } else if (typeof data.output_text === "string") {
+      }
+      if (!content.trim() && typeof data.output_text === "string") {
         content = data.output_text;
       }
 
       if (!content.trim()) {
-        throw new Error(
-          "API returned an empty model response. Try another model on the Agents page.",
-        );
+        const reason = String(choice?.finish_reason ?? "unknown").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 40);
+        console.warn(`[ai] provider=${this.name} outcome=empty finish=${reason} elapsedMs=${Date.now() - started}`);
+        throw new Error("API returned an empty model response (finish reason: " + reason + ").");
+      }
+      if (choice?.finish_reason === "length") {
+        console.warn(`[ai] provider=${this.name} outcome=truncated elapsedMs=${Date.now() - started}`);
+        throw new Error("AI output was truncated before the document was complete.");
       }
 
       const usage = data.usage
@@ -152,6 +164,7 @@ export class OpenRouterProvider implements AIProvider {
         throw e;
       }
       const errorMsg = e instanceof Error ? e.message : String(e);
+      if (e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError")) throw new Error("AI provider request timed out after 120 seconds.");
       throw new Error(`Request failed: ${errorMsg}`);
     }
   }
