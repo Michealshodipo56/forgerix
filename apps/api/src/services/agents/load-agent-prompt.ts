@@ -1,52 +1,27 @@
 import fs from "fs";
 import path from "path";
 
-function findAgentPromptDir(): string | null {
-  const candidates = new Set<string>();
-
-  candidates.add(process.cwd());
-  candidates.add(path.resolve(process.cwd(), ".."));
-  candidates.add(path.resolve(process.cwd(), "../.."));
-  candidates.add(path.resolve(process.cwd(), "../../.."));
-
-  candidates.add(__dirname);
-  candidates.add(path.resolve(__dirname, ".."));
-  candidates.add(path.resolve(__dirname, "../.."));
-  candidates.add(path.resolve(__dirname, "../../.."));
-  candidates.add(path.resolve(__dirname, "../../../.."));
-  candidates.add(path.resolve(__dirname, "../../../../.."));
-  candidates.add(path.resolve(__dirname, "../../../../../.."));
-
-  for (const base of candidates) {
-    const promptDir = path.join(base, "AgentPrompt");
-    if (fs.existsSync(promptDir) && fs.statSync(promptDir).isDirectory()) {
-      return promptDir;
-    }
-  }
-
-  return null;
-}
-
-/**
- * Load an agent system prompt from the repo-level AgentPrompt folder.
- * Accepts the filename with or without its extension — tries an exact
- * match first, then falls back to appending ".md".
- */
 export function loadAgentPrompt(fileName: string): string | null {
-  const promptDir = findAgentPromptDir();
-  if (!promptDir) return null;
-
-  const candidates = [fileName];
-  if (!path.extname(fileName)) {
-    candidates.push(`${fileName}.md`);
-  }
-
-  for (const candidate of candidates) {
-    const promptPath = path.join(promptDir, candidate);
-    if (fs.existsSync(promptPath)) {
-      return fs.readFileSync(promptPath, "utf-8");
+  const bases = new Set<string>();
+  // Compiled services live inside the active release. Prefer that release
+  // over the service working directory, which may contain old prompt files.
+  for (const origin of [__dirname, process.cwd()]) {
+    let dir = origin;
+    for (let depth = 0; depth <= 7; depth++) {
+      bases.add(dir);
+      const parent = path.dirname(dir);
+      if (parent === dir) break;
+      dir = parent;
     }
   }
-
+  const names = path.extname(fileName) ? [fileName] : [fileName, fileName + ".md"];
+  for (const base of bases) {
+    for (const name of names) {
+      const candidate = path.join(base, "AgentPrompt", name);
+      if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
+        return fs.readFileSync(candidate, "utf-8");
+      }
+    }
+  }
   return null;
 }
