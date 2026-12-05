@@ -174,6 +174,7 @@ export class PipelineOrchestrator {
 
       let context = job.context as ProjectContext;
       let lastAgentError = "";
+      const resolvedModels = new Map<string, Awaited<ReturnType<typeof resolveModelSelection>>>();
 
       // Execute agents sequentially
       while (true) {
@@ -245,7 +246,7 @@ export class PipelineOrchestrator {
         this.emitProgress(jobId, "agent_started", `Starting ${agentScheduler.getAgentDisplayName(nextAgent)}`);
 
         // Execute agent
-        const result = await this.executeAgent(jobId, context, nextAgent);
+        const result = await this.executeAgent(jobId, context, nextAgent, resolvedModels);
 
         if (result.success) {
           // Update context with result
@@ -335,7 +336,8 @@ export class PipelineOrchestrator {
   private async executeAgent(
     jobId: string,
     context: ProjectContext,
-    agentType: AgentType
+    agentType: AgentType,
+    resolvedModels: Map<string, Awaited<ReturnType<typeof resolveModelSelection>>> = new Map()
   ): Promise<AgentOutput> {
     let retryCount = 0;
 
@@ -347,7 +349,14 @@ export class PipelineOrchestrator {
         const jobKey = this.jobApiKeys.get(jobId);
         const resolved = jobKey && !selection?.match(/^(account|server):/)
           ? { aiProvider: getAIProvider(context.aiProvider, jobKey), model: selection, provider: context.aiProvider }
-          : await resolveModelSelection(context.userId, selection);
+          : await (async () => {
+              const key = selection ?? "";
+              const cached = resolvedModels.get(key);
+              if (cached) return cached;
+              const resolved = await resolveModelSelection(context.userId, selection);
+              resolvedModels.set(key, resolved);
+              return resolved;
+            })();
         const agentModel = resolved.model;
         const execution = await agentExecutionTracker.createExecution({
           jobId,
