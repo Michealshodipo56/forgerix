@@ -142,11 +142,11 @@ export class OpenRouterProvider implements AIProvider {
 
       if (!content.trim()) {
         const reason = String(choice?.finish_reason ?? "unknown").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 40);
-        console.warn(`[ai] provider=${this.name} outcome=empty finish=${reason} elapsedMs=${Date.now() - started}`);
+        console.warn(`[ai] provider=${this.name} outcome=empty finish=${reason} maxTokens=${body.max_tokens ?? "default"} completionTokens=${data.usage?.completion_tokens ?? "unknown"} elapsedMs=${Date.now() - started}`);
         throw new Error("API returned an empty model response (finish reason: " + reason + ").");
       }
       if (choice?.finish_reason === "length") {
-        console.warn(`[ai] provider=${this.name} outcome=truncated elapsedMs=${Date.now() - started}`);
+        console.warn(`[ai] provider=${this.name} outcome=truncated maxTokens=${body.max_tokens ?? "default"} completionTokens=${data.usage?.completion_tokens ?? "unknown"} elapsedMs=${Date.now() - started}`);
         throw new Error("AI output was truncated before the document was complete.");
       }
 

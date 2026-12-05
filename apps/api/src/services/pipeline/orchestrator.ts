@@ -340,6 +340,7 @@ export class PipelineOrchestrator {
     resolvedModels: Map<string, Awaited<ReturnType<typeof resolveModelSelection>>> = new Map()
   ): Promise<AgentOutput> {
     let retryCount = 0;
+    let retryAfterLength = false;
 
     while (retryCount < MAX_RETRY_COUNT) {
       let executionId: string | undefined;
@@ -389,7 +390,9 @@ export class PipelineOrchestrator {
             { role: "user", content: retryCount > 0
               ? "The previous attempt did not complete successfully. Produce a concise, complete answer in the exact required format. Include every mandatory heading and field. Prioritize coverage over elaboration; use short bullets and avoid repetition. Do not repeat the source documents." 
               : "Be precise and economical. Include every required section and field, use concise concrete bullets, and avoid repeating upstream material." },
-          ], options),
+          ], retryAfterLength && options?.maxTokens
+            ? { ...options, maxTokens: Math.max(options.maxTokens, Math.min(options.maxTokens * 2, 16384)) }
+            : options),
         };
 
         // Execute agent based on type
@@ -1047,7 +1050,8 @@ export class PipelineOrchestrator {
         retryCount++;
         const rawMessage = error instanceof Error ? error.message : "Unknown error";
         // Log a bounded, redacted diagnostic, not prompts or credentials.
-        const category = /truncat|length/i.test(rawMessage) ? "truncated" : /empty model response/i.test(rawMessage) ? "empty" : /validation|parse|missing or empty section|document must contain/i.test(rawMessage) ? "format" : /timeout|timed out/i.test(rawMessage) ? "timeout" : /429|rate limit/i.test(rawMessage) ? "rate-limit" : "other";
+        retryAfterLength = /truncat|finish reason: length/i.test(rawMessage);
+        const category = /Required prompt rules unavailable/i.test(rawMessage) ? "missing-rules" : /HTTP (401|403|404)\b|Invalid Key/i.test(rawMessage) ? "credential-or-model" : /no credits|credits remaining|insufficient[_ ]quota|billing/i.test(rawMessage) ? "credits" : /truncat|length/i.test(rawMessage) ? "truncated" : /empty model response/i.test(rawMessage) ? "empty" : /validation|parse|missing or empty section|document must contain/i.test(rawMessage) ? "format" : /timeout|timed out/i.test(rawMessage) ? "timeout" : /429|rate limit/i.test(rawMessage) ? "rate-limit" : "other";
         console.warn(`[generation] job=${jobId} agent=${agentType} category=${category}`);
         const message = toUserFacingAIError(error);
         // Bad credentials, denied model access, and unsupported providers will
