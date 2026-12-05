@@ -2,7 +2,7 @@ import type { AIGenerateResponse, AIProvider } from "../ai/types";
 import type { ProjectContext } from "../pipeline/types";
 import { AGENT_EXECUTION_ORDER } from "../pipeline/types";
 
-import { requireDocumentRules, validateReviewDocument, type ReviewDocumentAgentType } from "./document-rules";
+import { requireDocumentRules, validateReviewDocument, REVIEW_DOCUMENT_SECTIONS, REVIEW_DOCUMENT_TITLES, type ReviewDocumentAgentType } from "./document-rules";
 
 export interface ReviewDocumentOutput {
   rawMarkdown: string;
@@ -45,7 +45,7 @@ ${JSON.stringify({
   documents,
 }, null, 2)}
 
-Write only the requested document using the complete supplied documents and their downstream handoffs. Missing upstream documents were not generated or selected: explicitly state those limitations and label assumptions. Do not fabricate their decisions, expand the product scope, or produce replacement documents. Follow every section and output rule in the system prompt.`,
+Write only the requested document using the complete supplied documents and their downstream handoffs. Missing upstream documents were not generated or selected: explicitly state those limitations and label assumptions. Do not fabricate their decisions, expand the product scope, or produce replacement documents. Follow every section and output rule in the system prompt. Use concise, evidence-based bullets instead of repeating the supplied documents. Start with the exact title and write all required headings, even when a section is not applicable. Allocate space for the final handoff before elaborating on earlier sections.\n\nEXACT OUTPUT HEADINGS:\n# ${REVIEW_DOCUMENT_TITLES[this.agentType]}\n${REVIEW_DOCUMENT_SECTIONS[this.agentType].map((heading, i) => "## " + (i + 1) + ". " + heading).join("\n")}\n## Key Inputs for Downstream Planning`,
       },
     ], { model: context?.aiModel, temperature: 0.4, maxTokens: 8192 });
 
