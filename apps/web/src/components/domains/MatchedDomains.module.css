@@ -231,3 +231,5 @@
     flex-wrap: wrap;
   }
 }
+
+.layout{grid-template-columns:minmax(0,1fr) minmax(200px,260px)}.list,.sideCard{background:#fff;border:1px solid #e1e4eb;border-radius:9px;box-shadow:none;min-width:0}.row{padding:13px 15px;border-color:#e8e9ef}.nameGroup{flex-wrap:wrap}.name{overflow-wrap:anywhere}.unavailable{opacity:1}.unavailable .name{color:#687080}.refreshBtn,.register,.sideBtn{border-radius:6px}.count,.taken,.unverified,.availableBadge{border-radius:4px}.right{flex-wrap:wrap}.price{font-variant-numeric:tabular-nums}.header{flex-wrap:wrap}.sideIcon{border-radius:8px}.register:focus-visible,.sideBtn:focus-visible,.refreshBtn:focus-visible{outline:2px solid #5b42f3;outline-offset:3px}@media(max-width:850px){.layout{grid-template-columns:1fr}}@media(max-width:420px){.row{align-items:flex-start;gap:8px}.right{width:100%;justify-content:space-between}}@media(prefers-reduced-motion:reduce){.spin{animation:none}}
