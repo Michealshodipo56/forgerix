@@ -25,3 +25,5 @@
 .spin { animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (max-width: 520px) { .providers, .visibilityOptions { grid-template-columns: 1fr; display: grid; } .actions { flex-direction: column-reverse; } .actions button { width: 100%; } }
+
+.content{gap:18px;min-width:0;max-height:75dvh;overflow-y:auto;overscroll-behavior:contain}.fieldset{min-width:0}.provider,.providerActive,.input,.visibilityOptions label,.primaryButton,.secondaryButton{border-radius:7px}.providerActive{box-shadow:none}.input{box-sizing:border-box}.visibilityOptions label{min-width:0}.tokenField button:focus-visible,.provider:focus-visible,.providerActive:focus-visible,.primaryButton:focus-visible,.secondaryButton:focus-visible{outline:2px solid #5b42f3;outline-offset:2px}.success{overflow-wrap:anywhere}.actions{flex-wrap:wrap}@media(max-width:520px){.content{padding:16px}.actions>*{width:100%}}
