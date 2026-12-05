@@ -364,13 +364,14 @@ function NewProjectPageInner() {
   const [idea, setIdea] = useState("");
   const { models: catalog, loading: catalogLoading, error: catalogError } = useAvailableModels();
   const [selectedModel, setSelectedModel] = useState("");
+  const [useAgentOverrides, setUseAgentOverrides] = useState(false);
   useEffect(() => {
     if (catalogLoading) return;
     setSelectedModel(current => {
       if (catalog.some(model => model.id === current)) return current;
       const platform = catalog.filter(model => model.source === "server");
       const choices = platform.length ? platform : catalog;
-      const economical = choices.find(model => /deepseek.*flash/i.test(`${model.modelId ?? model.id} ${model.name}`));
+      const economical = choices.find(model => /gpt[-\s]?6[-\s]?luna/i.test(`${model.modelId ?? model.id} ${model.name}`)) ?? choices.find(model => /deepseek.*flash/i.test(`${model.modelId ?? model.id} ${model.name}`));
       return economical?.id ?? choices[0]?.id ?? "";
     });
   }, [catalog, catalogLoading]);
@@ -475,7 +476,7 @@ function NewProjectPageInner() {
         aiProvider: model.provider || genOptions.aiProvider,
         aiModel: model.id,
         enabledAgents: genOptions.enabledAgents,
-        agentModels: Object.fromEntries(Object.entries(genOptions.agentModels).filter(([, id]) => catalog.some(model => model.id === id))),
+        agentModels: useAgentOverrides ? Object.fromEntries(Object.entries(genOptions.agentModels).filter(([, id]) => catalog.some(model => model.id === id))) : {},
         apiKey: genOptions.apiKey,
       });
 
@@ -487,7 +488,7 @@ function NewProjectPageInner() {
         enabledAgents: genOptions.enabledAgents.length === 1 && genOptions.enabledAgents[0] !== "analyzer"
           ? ["analyzer", ...genOptions.enabledAgents]
           : genOptions.enabledAgents,
-        agentModels: Object.fromEntries(Object.entries(genOptions.agentModels).filter(([, id]) => catalog.some(model => model.id === id))),
+        agentModels: useAgentOverrides ? Object.fromEntries(Object.entries(genOptions.agentModels).filter(([, id]) => catalog.some(model => model.id === id))) : {},
       });
 
       addProjectLocal({
@@ -704,7 +705,7 @@ function NewProjectPageInner() {
             </button>
           </div>
         </motion.div>
-        <aside className={styles.creationConfig}><h2>Generation settings</h2><p>Platform models are available without a personal API key. Choose a model for this run; valid individual agent assignments remain in effect.</p><label htmlFor="generation-model">Default AI model</label><select id="generation-model" value={selectedModel} onChange={e => setSelectedModel(e.target.value)} disabled={catalogLoading || isGenerating}><option value="">{catalogLoading ? "Loading models…" : "Choose a model"}</option>{catalog.map(model => <option key={model.id} value={model.id}>{model.name}</option>)}</select>{catalogError && <p role="status">{catalogError}</p>}<Link href="/dashboard/agents">Configure agents and API credentials <ArrowUpRight size={14}/></Link><hr/><h3>From brief to blueprint</h3><ol><li>Analyze the project requirements</li><li>Run your enabled document agents</li><li>Review and export generated documents</li></ol></aside>
+        <aside className={styles.creationConfig}><h2>Generation settings</h2><p>Platform models are available without a personal API key. Choose one model for this run, or explicitly enable individual agent assignments.</p><label htmlFor="generation-model">Default AI model</label><select id="generation-model" value={selectedModel} onChange={e => setSelectedModel(e.target.value)} disabled={catalogLoading || isGenerating}><option value="">{catalogLoading ? "Loading models…" : "Choose a model"}</option>{catalog.map(model => <option key={model.id} value={model.id}>{model.name}</option>)}</select>{catalogError && <p role="status">{catalogError}</p>}<label className={styles.overrideChoice}><input type="checkbox" checked={useAgentOverrides} onChange={e => setUseAgentOverrides(e.target.checked)} disabled={isGenerating}/> Use saved per-agent model assignments</label><Link href="/dashboard/agents">Configure agents and API credentials <ArrowUpRight size={14}/></Link><hr/><h3>From brief to blueprint</h3><ol><li>Analyze the project requirements</li><li>Run your enabled document agents</li><li>Review and export generated documents</li></ol></aside>
         </div>
       </div>
 
