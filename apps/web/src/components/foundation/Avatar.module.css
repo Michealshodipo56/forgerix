@@ -44,3 +44,5 @@
 .initials {
   line-height: 1;
 }
+
+.avatar{box-sizing:border-box;background:var(--primary-100,#eeebff);color:var(--primary-800,#4933d4);border:1px solid var(--border-subtle,#e1e4eb);font-variant-numeric:tabular-nums}.initials{letter-spacing:-.025em}.image{display:block}:global(html.dark) .avatar{background:var(--primary-900,#30265e);color:var(--primary-100,#eeebff)}
