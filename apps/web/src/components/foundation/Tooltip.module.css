@@ -23,3 +23,5 @@
   opacity: 1;
   transform: translateX(-50%) scale(1);
 }
+
+.group{max-width:100%}.tooltip{max-width:min(240px,calc(100vw - 32px));white-space:normal;overflow-wrap:anywhere;line-height:1.4;text-align:center;padding:6px 9px;border-radius:5px;transition:opacity .15s ease,transform .15s ease}.group:focus-within .tooltip{opacity:1;transform:translateX(-50%) scale(1)}@media(prefers-reduced-motion:reduce){.tooltip{transition:none}}
