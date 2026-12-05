@@ -84,7 +84,7 @@ export class PipelineOrchestrator {
    * Start a new generation pipeline
    */
   async startGeneration(input: StartGenerationInput): Promise<string> {
-    // Fail closed: a denied or unavailable billing check must not start a paid job.
+    // The open-access plan currently permits unlimited generation; usage remains tracked.
     const limitCheck = await billingService.checkPlanLimits(input.userId, "generation");
     if (!limitCheck.allowed) {
       throw new Error(limitCheck.reason || "Generation not allowed by plan limits");

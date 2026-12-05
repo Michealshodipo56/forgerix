@@ -129,7 +129,7 @@ describe('BillingService', () => {
       expect(result.allowed).toBe(true);
     });
 
-    it('should deny generation when limit exceeded', async () => {
+    it('should allow generation even after the former monthly limit', async () => {
       const mockUsage = {
         generationsCount: 5,
         tokensUsed: BigInt(10000),
@@ -149,8 +149,8 @@ describe('BillingService', () => {
       vi.spyOn(billingService, 'getUserUsage').mockResolvedValue(mockUsage as any);
 
       const result = await billingService.checkPlanLimits('user-123', 'generation');
-      expect(result.allowed).toBe(false);
-      expect(result.reason).toContain('limit reached');
+      expect(result.allowed).toBe(true);
+      expect(result.reason).toBeUndefined();
     });
   });
 });

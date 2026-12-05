@@ -461,41 +461,7 @@ export class BillingService {
     allowed: boolean;
     reason?: string;
   }> {
-    const subscription = await this.getUserSubscription(userId);
-    
-    // If no subscription, assume free plan limits
-    if (!subscription?.plan) {
-      const usage = await this.getUserUsage(userId);
-      const generationsUsed = usage?.generationsCount || 0;
-      
-      if (action === "generation" && generationsUsed >= 5) {
-        return {
-          allowed: false,
-          reason: "Monthly generation limit reached. Upgrade your plan to continue.",
-        };
-      }
-      
-      return { allowed: true };
-    }
-
-    const limits = subscription.plan.limits;
-    const usage = await this.getUserUsage(userId);
-
-    if (action === "generation") {
-      const generationsUsed = usage?.generationsCount || 0;
-      if (limits.monthly_generations > 0 && generationsUsed >= limits.monthly_generations) {
-        return {
-          allowed: false,
-          reason: "Monthly generation limit reached.",
-        };
-      }
-    }
-
-    if (action === "project") {
-      // Check project count from projects table would go here
-      // For now, just return allowed
-    }
-
+    // Temporary open access: no monthly generation quota. Usage is still recorded.
     return { allowed: true };
   }
 
