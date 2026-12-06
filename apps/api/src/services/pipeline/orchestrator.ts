@@ -317,16 +317,20 @@ export class PipelineOrchestrator {
       }
     } catch (error) {
       this.jobApiKeys.delete(jobId);
+      // Drizzle wraps PostgreSQL errors with SQL statements and parameters.
+      // Never persist or stream those details to a user's browser.
+      const failure = error as { message?: string; code?: string; cause?: { code?: string; message?: string } };
+      const code = failure?.cause?.code ?? failure?.code;
+      const missingEnum = code === "22P02" && /enum/i.test(failure?.cause?.message ?? failure?.message ?? "");
+      const message = missingEnum
+        ? "The database schema does not support this agent yet. The administrator must apply the pending database migration. Completed documents are retained."
+        : "Generation stopped due to an internal processing error. Completed documents are retained. Retry the unfinished documents.";
+      console.warn("[generation] internal failure", { jobId, code: code ?? "unknown", missingEnum });
       const job = await queueManager.getJob(jobId);
       if (job) {
-        await queueManager.failJob(
-          jobId,
-          job.projectId,
-          error instanceof Error ? error.message : "Unknown error"
-        );
+        await queueManager.failJob(jobId, job.projectId, message);
       }
-      this.emitProgress(jobId, "failed", error instanceof Error ? error.message : "Unknown error");
-      throw error;
+      await this.emitProgress(jobId, "failed", message);
     }
   }
 
