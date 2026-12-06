@@ -482,3 +482,6 @@
 .left,.right { min-width: 0; }
 .notifDropdown,.dropdown { background: white; backdrop-filter: none; border: 1px solid #e1e4eb; border-radius: 10px; box-shadow: 0 12px 32px rgb(20 24 40 / 12%); }
 @media(max-width: 480px) { .navbar { gap: 8px; } .left,.right { gap: 8px; } .notifDropdown,.dropdown { max-width: calc(100vw - 24px); } }
+
+/* Header is a non-scrolling flex sibling of the workspace content. */
+.navbar{position:relative;top:auto;flex:0 0 auto;height:auto;min-height:calc(64px + env(safe-area-inset-top,0px));padding-top:env(safe-area-inset-top,0px);-webkit-backdrop-filter:none;z-index:100}.notifDropdown,.dropdown{max-height:calc(100dvh - 96px);overflow-y:auto;overscroll-behavior:contain}@media(max-width:1024px){.mobileMenuBtn{display:flex}}@media(max-width:640px){.navbar{min-height:calc(60px + env(safe-area-inset-top,0px));padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px))}.mobileMenuBtn,.iconBtn{width:40px;height:40px}.notifDropdown{position:fixed;top:calc(66px + env(safe-area-inset-top,0px));right:12px;left:12px;width:auto;max-width:none}}

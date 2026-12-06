@@ -25,7 +25,7 @@ export default function DashboardLayout({
 
   return (
     <ProtectedRoute>
-      <div className={styles.layout}>
+      <div className={styles.layout} data-workspace>
         <Sidebar
           isOpen={sidebarOpen}
           onClose={() => setSidebarOpen(false)}
@@ -35,9 +35,11 @@ export default function DashboardLayout({
         />
         <div className={styles.mainWrapper}>
           <Navbar onMenuClick={() => setSidebarOpen(!sidebarOpen)} />
-          <main id="main-content" className={styles.content}>
-            {children}
-          </main>
+          <div className={styles.scrollRegion}>
+            <main id="main-content" className={styles.content}>
+              {children}
+            </main>
+          </div>
         </div>
       </div>
     </ProtectedRoute>
