@@ -1,6 +1,7 @@
 /** Normalize both new and previously stored provider errors before they reach
  * the generation UI. */
 export function formatGenerationError(message: string): string {
+  if (/failed query:|params:.*generation_jobs/i.test(message)) return "Generation stopped due to an internal processing error. Completed documents are retained. Retry the unfinished documents.";
   const provider = /anthropic/i.test(message)
     ? "Anthropic"
     : /openrouter/i.test(message)

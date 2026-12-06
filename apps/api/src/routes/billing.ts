@@ -249,8 +249,9 @@ export default async function billingRoutes(server: FastifyInstance) {
         return reply.send({
           success: true,
           data: {
-            usage,
-            limits: subscription?.plan?.limits || null,
+            // JSON cannot serialize native bigint values; preserve token precision.
+            usage: usage ? { ...usage, tokensUsed: String(usage.tokensUsed) } : null,
+            limits: subscription?.plan?.limits ? { ...subscription.plan.limits, monthly_generations: 0 } : null,
           },
         });
       } catch (error) {
