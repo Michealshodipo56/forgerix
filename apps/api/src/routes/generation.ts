@@ -1,8 +1,8 @@
-import { eq } from "drizzle-orm";
+import { and, desc, eq, gte, sql } from "drizzle-orm";
 import type { FastifyInstance, FastifyRequest, FastifyReply } from "fastify";
 
 import { db } from "../db";
-import { projects } from "../db/schema";
+import { agentExecutions, generationJobs, projects } from "../db/schema";
 import { verifyNeonAuthToken } from "../lib/auth/neon-auth";
 import { agentExecutionTracker } from "../services/pipeline/agent-execution-tracker";
 import { agentScheduler } from "../services/pipeline/agent-scheduler";
@@ -59,6 +59,49 @@ function sendJobError(reply: FastifyReply, error: unknown): FastifyReply {
 }
 
 export default async function generationRoutes(server: FastifyInstance) {
+
+  // Account-wide execution history. All rows are scoped to the authenticated project owner.
+  await server.get("/generation/activity", async (request: FastifyRequest, reply: FastifyReply) => {
+    try {
+      const user = await requireAuth(request);
+      const { period = "week" } = request.query as { period?: string };
+      if (!["week", "month", "year"].includes(period)) {
+        return reply.code(400).send({ success: false, error: "Invalid activity period" });
+      }
+      const now = new Date();
+      const since = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+      if (period === "year") { since.setUTCDate(1); since.setUTCMonth(since.getUTCMonth() - 11); }
+      else since.setUTCDate(since.getUTCDate() - (period === "month" ? 29 : 6));
+      const where = and(eq(projects.userId, user.sub), gte(agentExecutions.createdAt, since));
+      const status = sql<string>`case when ${agentExecutions.status} in ('completed','failed') then ${agentExecutions.status}::text when ${generationJobs.status} in ('completed','failed','cancelled') then 'interrupted' else ${agentExecutions.status}::text end`;
+      const day = sql<string>`to_char(${agentExecutions.createdAt} at time zone 'UTC', 'YYYY-MM-DD')`;
+      const tokens = sql<number>`coalesce(sum(${agentExecutions.tokensUsed}),0)`.mapWith(Number);
+      const count = sql<number>`count(*)`.mapWith(Number);
+      const tasks = sql<number>`count(*) filter (where ${agentExecutions.status} = 'completed')`.mapWith(Number);
+      const duration = sql<number | null>`avg(extract(epoch from (${agentExecutions.completedAt} - ${agentExecutions.startedAt})) * 1000) filter (where ${agentExecutions.status} = 'completed' and ${agentExecutions.completedAt} >= ${agentExecutions.startedAt})`;
+      const [daily, breakdown, recent, totals] = await Promise.all([
+        db.select({ date: day, tokens, tasks }).from(agentExecutions)
+          .innerJoin(generationJobs, eq(agentExecutions.jobId, generationJobs.id))
+          .innerJoin(projects, eq(generationJobs.projectId, projects.id)).where(where).groupBy(day).orderBy(day),
+        db.select({ agent: agentExecutions.agentType, status, count, tokens }).from(agentExecutions)
+          .innerJoin(generationJobs, eq(agentExecutions.jobId, generationJobs.id))
+          .innerJoin(projects, eq(generationJobs.projectId, projects.id)).where(where).groupBy(agentExecutions.agentType, status),
+        db.select({ id: agentExecutions.id, projectId: projects.id, projectName: projects.name, agent: agentExecutions.agentType, status, model: agentExecutions.aiModel, provider: agentExecutions.aiProvider, tokens: agentExecutions.tokensUsed, startedAt: agentExecutions.startedAt, completedAt: agentExecutions.completedAt, createdAt: agentExecutions.createdAt }).from(agentExecutions)
+          .innerJoin(generationJobs, eq(agentExecutions.jobId, generationJobs.id))
+          .innerJoin(projects, eq(generationJobs.projectId, projects.id)).where(where).orderBy(desc(agentExecutions.createdAt)).limit(50),
+        db.select({ count, tokens, tasks, averageDurationMs: duration }).from(agentExecutions)
+          .innerJoin(generationJobs, eq(agentExecutions.jobId, generationJobs.id))
+          .innerJoin(projects, eq(generationJobs.projectId, projects.id)).where(where),
+      ]);
+      reply.header("Cache-Control", "private, no-store");
+      return reply.send({ success: true, data: { since: since.toISOString(), asOf: now.toISOString(), daily, breakdown: breakdown.map(row => ({ ...row, name: agentScheduler.getAgentDisplayName(row.agent) })), recent: recent.map(row => ({ ...row, name: agentScheduler.getAgentDisplayName(row.agent) })), totals: { ...totals[0], averageDurationMs: totals[0]?.averageDurationMs == null ? null : Number(totals[0].averageDurationMs) } } });
+    } catch (error) {
+      if (error instanceof AuthError) return reply.code(401).send({ success: false, error: "Unauthorized" });
+      server.log.error({ code: (error as { code?: string })?.code }, "Could not load agent activity");
+      return reply.code(500).send({ success: false, error: "Unable to load agent activity" });
+    }
+  });
+
   // All routes here operate on a generation job and require the caller to
   // own the job's parent project. Auth is applied per-route (not via a
   // shared preValidation hook) because the SSE progress route can't carry
