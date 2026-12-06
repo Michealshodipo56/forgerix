@@ -36,8 +36,6 @@ import {
 import React, { useState, useCallback, useMemo, useEffect, useRef } from "react";
 
 import { useToast } from "@/components/feedback/Toast";
-import { useProjects } from "@/context/ProjectsContext";
-import { useUsage } from "@/context/UsageContext";
 import {
   pickDefaultModel,
   providerForModel,
@@ -54,17 +52,7 @@ import {
   type KeySlot,
 } from "@/lib/accountAiKey";
 import { modelsApi } from "@/lib/api/models";
-import {
-  activityPercent,
-  buildActivitySlices,
-  formatActivityCount,
-} from "@/lib/activityStats";
-import { CHART_PERIOD_LABELS, type ChartPeriod } from "@/lib/tier";
-import {
-  buildChartSvg,
-  buildPerformanceSeries,
-  formatTokenCount,
-} from "@/lib/usageStats";
+import AgentActivity from "./AgentActivity";
 
 import styles from "./page.module.css";
 
@@ -259,7 +247,6 @@ function providerLabel(providerId?: string): string {
 }
 
 const CATEGORIES = ["Planning", "Architecture", "Implementation", "Quality", "Infrastructure"];
-const PERIODS: ChartPeriod[] = ["week", "month", "year"];
 
 function loadPersistedAgents(): AgentConfig[] {
   try {
@@ -346,17 +333,6 @@ function StatusPill({ status }: { status: ConnectionStatus }) {
 // ── Component ─────────────────────────────────────────────────────────────────
 export default function AgentsPage() {
   const { toast } = useToast();
-  const { projects, isLoaded } = useProjects();
-  const {
-    tokensUsed,
-    tokensLimit,
-    tokensRemaining,
-    usagePercent,
-    planName,
-    resetDateLabel,
-    daily,
-    isLoaded: usageLoaded,
-  } = useUsage();
 
   const [agents, setAgents] = useState<AgentConfig[]>(INITIAL_AGENTS);
   const [apiKeys, setApiKeys] = useState<ApiKey[]>(INITIAL_KEYS);
@@ -367,11 +343,7 @@ export default function AgentsPage() {
   const [expandedKey, setExpandedKey] = useState<KeyProvider | null>(null);
   const [visibleKeys, setVisibleKeys] = useState<Set<KeyProvider>>(new Set());
   const [editingKey, setEditingKey] = useState<Partial<Record<KeyProvider, string>>>({});
-  const [chartPeriod, setChartPeriod] = useState<ChartPeriod>("week");
-  const [periodOpen, setPeriodOpen] = useState(false);
-  const periodRef = useRef<HTMLDivElement>(null);
   const [savedKeys, setSavedKeys] = useState<Set<KeyProvider>>(new Set());
-  const [activeSlice, setActiveSlice] = useState<string | null>(null);
   const { models: dynamicModels, loading: catalogLoading, refresh: refreshCatalog } = useAvailableModels();
   const [savingKeys, setSavingKeys] = useState<Set<KeyProvider>>(new Set());
   const apiKeysRef = useRef(apiKeys);
@@ -504,13 +476,6 @@ export default function AgentsPage() {
     persistAgents(agents);
   }, [agents, hydrated]);
 
-  useEffect(() => {
-    const onDocClick = (e: MouseEvent) => {
-      if (!periodRef.current?.contains(e.target as Node)) setPeriodOpen(false);
-    };
-    document.addEventListener("mousedown", onDocClick);
-    return () => document.removeEventListener("mousedown", onDocClick);
-  }, []);
 
   const availableModels = useMemo(
     () => dynamicModels.map((model) => model.id),
@@ -545,43 +510,7 @@ export default function AgentsPage() {
     });
   }, [availableModels, hydrated, catalogLoading]);
 
-  const { slices: activitySlices, total: activityTotal } = useMemo(
-    () => buildActivitySlices(projects),
-    [projects],
-  );
-
-  const donutGeometry = useMemo(() => {
-    const radius = 60;
-    const circumference = 2 * Math.PI * radius;
-    let offset = 0;
-
-    return activitySlices.map((slice) => {
-      const fraction = activityTotal > 0 ? slice.count / activityTotal : 0;
-      const length = fraction * circumference;
-      const segment = {
-        ...slice,
-        percent: activityPercent(slice.count, activityTotal),
-        dashArray: `${length} ${circumference}`,
-        dashOffset: -offset,
-        circumference,
-      };
-      offset += length;
-      return segment;
-    });
-  }, [activitySlices, activityTotal]);
-
-  const chartPoints = useMemo(
-    () => buildPerformanceSeries(daily, chartPeriod),
-    [daily, chartPeriod],
-  );
-  const chartSvg = useMemo(
-    () => buildChartSvg(chartPoints, chartPeriod),
-    [chartPoints, chartPeriod],
-  );
-
-  const pct = usagePercent;
-  const activeAgents = agents.filter((a) => a.active).length;
-  const resetDate = resetDateLabel;
+  const activeAgents = agents.filter(a => a.active).length;
 
   // Agent toggle
   const toggleAgent = useCallback((id: string) => {
@@ -793,361 +722,7 @@ export default function AgentsPage() {
       </motion.div>
 
       <div className={styles.consoleTabs} aria-label="Agent management sections">{(["agents", "keys", "usage"] as const).map(view => <button type="button" key={view} aria-pressed={sectionView === view} onClick={() => setSectionView(view)}>{view === "agents" ? "Agent configuration" : view === "keys" ? "API credentials" : "Usage & activity"}</button>)}</div>
-      {sectionView === "usage" && <>
-      {/* ── Top Charts Grid ────────────────────────────────────────────── */}
-      <motion.div
-        className={styles.topChartsGrid}
-        variants={containerVariants}
-        initial="hidden"
-        animate="visible"
-      >
-        {/* Card 1: Performance Overview */}
-        <motion.div className={styles.performanceCard} variants={itemVariants}>
-          <div className={styles.perfHeader}>
-            <p className={styles.perfLabel}>Performance Overview</p>
-            <div className={styles.perfPeriodWrap} ref={periodRef}>
-              <button
-                type="button"
-                className={styles.perfPeriodPicker}
-                onClick={() => setPeriodOpen((o) => !o)}
-                aria-haspopup="listbox"
-                aria-expanded={periodOpen}
-              >
-                <span>{CHART_PERIOD_LABELS[chartPeriod]}</span>
-                <ChevronDown size={14} />
-              </button>
-              {periodOpen && (
-                <ul className={styles.perfPeriodMenu} role="listbox">
-                  {PERIODS.map((p) => (
-                    <li key={p}>
-                      <button
-                        type="button"
-                        role="option"
-                        aria-selected={chartPeriod === p}
-                        className={`${styles.perfPeriodOption} ${
-                          chartPeriod === p ? styles.perfPeriodOptionActive : ""
-                        }`}
-                        onClick={() => {
-                          setChartPeriod(p);
-                          setPeriodOpen(false);
-                        }}
-                      >
-                        {CHART_PERIOD_LABELS[p]}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          </div>
-          <div className={styles.perfLegends}>
-            <div className={styles.perfLegendItem}>
-              <span className={styles.perfDotGreen} />
-              <span className={styles.perfLegendLabel}>Tasks Completed</span>
-            </div>
-            <div className={styles.perfLegendItem}>
-              <span className={styles.perfDotBlue} />
-              <span className={styles.perfLegendLabel}>Token Consumption</span>
-            </div>
-          </div>
-
-          <div className={styles.perfChartSvgWrap}>
-            <svg viewBox="0 0 1000 240" preserveAspectRatio="none" className={styles.perfChartSvg}>
-              <defs>
-                <linearGradient id="blueAreaGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#4f46e5" stopOpacity="0.2" />
-                  <stop offset="100%" stopColor="#4f46e5" stopOpacity="0.0" />
-                </linearGradient>
-                <linearGradient id="greenAreaGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#10b981" stopOpacity="0.15" />
-                  <stop offset="100%" stopColor="#10b981" stopOpacity="0.0" />
-                </linearGradient>
-              </defs>
-
-              {[40, 90, 140, 190, 240].map((y) => (
-                <line key={y} x1="50" y1={y} x2="950" y2={y} stroke="rgba(10,10,10,0.05)" strokeWidth="1" />
-              ))}
-
-              {/* Left axis = tokens */}
-              {chartSvg.leftAxis.map((label, i) => (
-                <text
-                  key={`l-${i}`}
-                  x="40"
-                  y={[45, 95, 145, 195, 240][i]}
-                  textAnchor="end"
-                  className={styles.axisLabel}
-                >
-                  {label}
-                </text>
-              ))}
-
-              {/* Right axis = tasks */}
-              {chartSvg.rightAxis.map((label, i) => (
-                <text
-                  key={`r-${i}`}
-                  x="960"
-                  y={[45, 95, 145, 195, 240][i]}
-                  textAnchor="start"
-                  className={styles.axisLabel}
-                >
-                  {label}
-                </text>
-              ))}
-
-              {chartSvg.taskArea && (
-                <path
-                  d={chartSvg.taskArea}
-                  fill="url(#greenAreaGrad)"
-                  className={styles.perfAreaGreen}
-                />
-              )}
-              <path
-                d={chartSvg.taskPath}
-                fill="none"
-                stroke="#10b981"
-                strokeWidth="3"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className={styles.perfLineGreen}
-              />
-              {chartSvg.taskDots.map((pt, i) => (
-                <circle
-                  key={`tg-${i}`}
-                  cx={pt.x}
-                  cy={pt.y}
-                  r="5"
-                  fill="#10b981"
-                  stroke="#ffffff"
-                  strokeWidth="2"
-                  className={styles.perfDot}
-                  style={{ animationDelay: `${i * 0.1 + 0.5}s` }}
-                />
-              ))}
-
-              {chartSvg.tokenArea && (
-                <path
-                  d={chartSvg.tokenArea}
-                  fill="url(#blueAreaGrad)"
-                  className={styles.perfAreaBlue}
-                />
-              )}
-              <path
-                d={chartSvg.tokenPath}
-                fill="none"
-                stroke="#4f46e5"
-                strokeWidth="3"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className={styles.perfLineBlue}
-              />
-              {chartSvg.tokenDots.map((pt, i) => (
-                <circle
-                  key={`tb-${i}`}
-                  cx={pt.x}
-                  cy={pt.y}
-                  r="5"
-                  fill="#4f46e5"
-                  stroke="#ffffff"
-                  strokeWidth="2"
-                  className={styles.perfDot}
-                  style={{ animationDelay: `${i * 0.1 + 0.5}s` }}
-                />
-              ))}
-            </svg>
-          </div>
-
-          <div className={styles.perfXAxis}>
-            {chartSvg.labels.map((l, i) => (
-              <span key={`${l}-${i}`} className={styles.perfXLabel}>{l}</span>
-            ))}
-          </div>
-        </motion.div>
-
-        {/* Card 2: Workspace activity (Donut) */}
-        <motion.div className={styles.donutCard} variants={itemVariants}>
-          <div className={styles.perfHeader}>
-            <p className={styles.perfLabel}>Workspace activity</p>
-          </div>
-
-          <div className={styles.donutContent}>
-            <div className={styles.donutChartWrap}>
-              <svg
-                viewBox="0 0 160 160"
-                className={styles.donutSvg}
-                role="img"
-                aria-label={`Workspace activity total ${formatActivityCount(activityTotal)}`}
-              >
-                {/* Default track — always visible */}
-                <circle
-                  cx="80"
-                  cy="80"
-                  r="60"
-                  fill="none"
-                  stroke="#c7d2fe"
-                  strokeWidth="24"
-                  className={styles.donutTrack}
-                />
-                {isLoaded && activityTotal === 0 && (
-                  <circle
-                    cx="80"
-                    cy="80"
-                    r="60"
-                    fill="none"
-                    stroke="#818cf8"
-                    strokeWidth="24"
-                    className={styles.donutDefaultRing}
-                  />
-                )}
-                {isLoaded &&
-                  activityTotal > 0 &&
-                  donutGeometry.map((seg) => (
-                    <circle
-                      key={seg.id}
-                      cx="80"
-                      cy="80"
-                      r="60"
-                      fill="none"
-                      stroke={seg.color}
-                      strokeWidth={activeSlice === seg.id ? 28 : 24}
-                      strokeDasharray={seg.dashArray}
-                      strokeDashoffset={seg.dashOffset}
-                      strokeLinecap="butt"
-                      className={`${styles.donutSegment} ${
-                        activeSlice && activeSlice !== seg.id
-                          ? styles.donutSegmentDim
-                          : ""
-                      }`}
-                      onMouseEnter={() => setActiveSlice(seg.id)}
-                      onMouseLeave={() => setActiveSlice(null)}
-                      onFocus={() => setActiveSlice(seg.id)}
-                      onBlur={() => setActiveSlice(null)}
-                      tabIndex={0}
-                      aria-label={`${seg.label}: ${formatActivityCount(seg.count)} (${seg.percent}%)`}
-                    />
-                  ))}
-              </svg>
-              <div className={styles.donutCenterLabel}>
-                <span className={styles.donutTotal}>
-                  {isLoaded ? formatActivityCount(activityTotal) : "—"}
-                </span>
-                <span className={styles.donutTotalLabel}>Total</span>
-              </div>
-            </div>
-
-            <div className={styles.donutLegend}>
-              {donutGeometry.map((item) => (
-                <div
-                  key={item.id}
-                  className={`${styles.donutLegendItem} ${
-                    activeSlice === item.id ? styles.donutLegendItemActive : ""
-                  }`}
-                  onMouseEnter={() => setActiveSlice(item.id)}
-                  onMouseLeave={() => setActiveSlice(null)}
-                >
-                  <div className={styles.donutLegendLeft}>
-                    <span
-                      className={styles.donutLegendDot}
-                      style={{ background: item.color }}
-                    />
-                    <span className={styles.donutLegendLabel}>{item.label}</span>
-                  </div>
-                  <span className={styles.donutLegendVal}>
-                    {isLoaded
-                      ? activityTotal > 0
-                        ? `${item.percent}%`
-                        : "0%"
-                      : "—"}
-                    <span className={styles.donutLegendCount}>
-                      {isLoaded ? formatActivityCount(item.count) : ""}
-                    </span>
-                  </span>
-                </div>
-              ))}
-              {isLoaded && activityTotal === 0 && (
-                <p className={styles.donutEmptyHint}>
-                  Create a project to see live activity here.
-                </p>
-              )}
-            </div>
-          </div>
-        </motion.div>
-      </motion.div>
-
-      {/* ── Usage Section ────────────────────────────────────── */}
-      <motion.section
-        className={styles.section}
-        variants={containerVariants}
-        initial="hidden"
-        animate="visible"
-      >
-        <div className={styles.sectionTitleRow}>
-          <h2 className={styles.sectionTitle}>
-            <Zap size={15} className={styles.sectionIcon} /> Quota & Usage
-          </h2>
-          <span className={styles.sectionMeta}>Resets {resetDate}</span>
-        </div>
-
-        <div className={styles.usageGrid}>
-          <motion.div className={`${styles.statCard} ${styles.statCardWide}`} variants={itemVariants}>
-            <div className={styles.statHeader}>
-              <span className={styles.statLabel}>Tokens Used</span>
-              <span className={styles.statBadge}>
-                {usageLoaded ? `${pct}% of plan` : "…"}
-              </span>
-            </div>
-            <div className={styles.statValueRow}>
-              <span className={styles.statValue}>
-                {usageLoaded ? formatTokenCount(tokensUsed) : "—"}
-              </span>
-              <span className={styles.statMeta}>
-                of {formatTokenCount(tokensLimit)} tokens
-              </span>
-            </div>
-            <div className={styles.usageBar}>
-              <motion.div
-                className={styles.usageBarFill}
-                initial={{ width: 0 }}
-                animate={{ width: `${usageLoaded ? pct : 0}%` }}
-                transition={{ duration: 1.2, ease: "easeOut", delay: 0.3 }}
-              />
-            </div>
-            <div className={styles.usageBarLabels}>
-              <span>0</span>
-              <span>{formatTokenCount(tokensLimit)}</span>
-            </div>
-          </motion.div>
-
-          <motion.div className={styles.statCard} variants={itemVariants}>
-            <div className={styles.statHeader}>
-              <span className={styles.statLabel}>Remaining</span>
-            </div>
-            <span className={styles.statValue}>
-              {usageLoaded ? formatTokenCount(tokensRemaining) : "—"}
-            </span>
-            <span className={styles.statMeta}>Tokens left this cycle</span>
-          </motion.div>
-
-          <motion.div className={styles.statCard} variants={itemVariants}>
-            <div className={styles.statHeader}>
-              <span className={styles.statLabel}>Active Agents</span>
-            </div>
-            <span className={styles.statValue}>{activeAgents}</span>
-            <span className={styles.statMeta}>of {agents.length} total agents</span>
-          </motion.div>
-
-          <motion.div className={styles.statCard} variants={itemVariants}>
-            <div className={styles.statHeader}>
-              <span className={styles.statLabel}>Billing Cycle</span>
-            </div>
-            <span className={styles.statValue} style={{ fontSize: 18 }}>{planName}</span>
-            <span className={`${styles.statMeta} ${styles.statReset}`}>
-              <RefreshCcw size={11} /> Resets {resetDate}
-            </span>
-          </motion.div>
-        </div>
-      </motion.section>
-
-      </>}
+      {sectionView === "usage" && <AgentActivity activeAgents={activeAgents}/>}
       {sectionView === "agents" && <>
       {/* ── Agents List ──────────────────────────────────────── */}
       <motion.section

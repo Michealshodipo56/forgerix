@@ -86,7 +86,7 @@ export default async function generationRoutes(server: FastifyInstance) {
         db.select({ agent: agentExecutions.agentType, status, count, tokens }).from(agentExecutions)
           .innerJoin(generationJobs, eq(agentExecutions.jobId, generationJobs.id))
           .innerJoin(projects, eq(generationJobs.projectId, projects.id)).where(where).groupBy(agentExecutions.agentType, status),
-        db.select({ id: agentExecutions.id, projectId: projects.id, projectName: projects.name, agent: agentExecutions.agentType, status, model: agentExecutions.aiModel, provider: agentExecutions.aiProvider, tokens: agentExecutions.tokensUsed, startedAt: agentExecutions.startedAt, completedAt: agentExecutions.completedAt, createdAt: agentExecutions.createdAt }).from(agentExecutions)
+        db.select({ id: agentExecutions.id, projectId: projects.id, projectName: projects.title, agent: agentExecutions.agentType, status, model: agentExecutions.aiModel, provider: agentExecutions.aiProvider, tokens: agentExecutions.tokensUsed, startedAt: agentExecutions.startedAt, completedAt: agentExecutions.completedAt, createdAt: agentExecutions.createdAt }).from(agentExecutions)
           .innerJoin(generationJobs, eq(agentExecutions.jobId, generationJobs.id))
           .innerJoin(projects, eq(generationJobs.projectId, projects.id)).where(where).orderBy(desc(agentExecutions.createdAt)).limit(50),
         db.select({ count, tokens, tasks, averageDurationMs: duration }).from(agentExecutions)
