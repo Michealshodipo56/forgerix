@@ -30,7 +30,7 @@ export default function AgentActivity({ activeAgents }: { activeAgents: number }
     let alive = true, pending = false;
     const controller = new AbortController();
     setData(null); setLoading(true); setError("");
-    const load = async () => {
+    const load = async (): Promise<void> => {
       if (!alive || pending || document.visibilityState === "hidden") return;
       pending = true;
       try {
@@ -41,10 +41,10 @@ export default function AgentActivity({ activeAgents }: { activeAgents: number }
       } finally { pending=false; if(alive)setLoading(false); }
     };
     void load();
-    const timer = window.setInterval(() => void load(),15000);
-    const onVisible = () => { if(document.visibilityState==="visible") void load(); };
+    const timer = window.setInterval((): void => { void load(); },15000);
+    const onVisible = (): void => { if(document.visibilityState==="visible") void load(); };
     document.addEventListener("visibilitychange",onVisible);
-    return () => {alive=false;controller.abort();window.clearInterval(timer);document.removeEventListener("visibilitychange",onVisible);};
+    return (): void => {alive=false;controller.abort();window.clearInterval(timer);document.removeEventListener("visibilitychange",onVisible);};
   },[period,revision]);
   const points = useMemo(() => buildPerformanceSeries(data?.daily ?? [],period,data ? new Date(data.asOf) : new Date()),[data,period]);
   const max = Math.max(1,...points.map(p=>p[metric]));
