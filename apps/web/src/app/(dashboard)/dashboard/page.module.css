@@ -774,3 +774,7 @@
 .projectsList .cardDesc,.projectsList .techRow,.projectsList .openBtnHint { display:none; }
 .projectsList .cardFooter { border:0;padding:0;margin:0; }.projectsList .deleteProject { top:50%;right:12px;transform:translateY(-50%); }
 @media(max-width:700px){.listHeading{display:none}.projectsList{border-radius:10px}.projectsList .projectCard{grid-template-columns:minmax(0,1fr);gap:12px;padding:16px 44px 16px 16px}.projectsList .cardFooter{justify-content:flex-start}.viewToolbar{flex-wrap:wrap}.heroBanner{padding:20px}}
+
+/* The redesigned hero is a white workspace surface, not the old dark banner. */
+.heroHeadline,.metrics dd{color:#181b28}.heroHeadline em{color:#4933d4}.heroSubtitle,.metrics dt{color:#52596b}.metrics{border-top-color:#e1e4eb}.metrics>div+div{border-left-color:#e1e4eb}.heroSecondaryBtn{color:#4933d4}.heroSecondaryBtn:hover{color:#3925b1}.heroBanner :is(a,button):focus-visible{outline-color:#5b42f3}
+@media(max-width:600px){.metrics{grid-template-columns:repeat(3,minmax(0,1fr));gap:0}.metrics>div{padding-inline:8px}.metrics>div:first-child{padding-left:0}.metrics dd{font-size:20px}.metrics dt{font-size:11px}.heroBanner{gap:18px}}
