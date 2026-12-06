@@ -346,3 +346,6 @@ html.theme-transition *::after {
   white-space: nowrap;
   border-width: 0;
 }
+
+/* The workspace owns scrolling; marketing and authentication retain document scrolling. */
+html:has([data-workspace]),body:has([data-workspace]){height:100%;min-height:0;overflow:hidden;background:#f6f7fa;overscroll-behavior:none;}

@@ -13,7 +13,7 @@
 }
 .mainWrapper { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
 .scrollRegion { flex:1; min-height:0; min-width:0; overflow-y:auto; overflow-x:hidden; overscroll-behavior-y:contain; -webkit-overflow-scrolling:touch; scroll-padding-top:16px; }
-:global(html:has(body [data-workspace])),:global(body:has([data-workspace])){height:100%;overflow:hidden;background:#f6f7fa;overscroll-behavior:none;}
+
 .content { flex: 1; width: 100%; min-width: 0; max-width: 1600px; margin: 0 auto; padding: 32px clamp(16px, 3vw, 44px) 56px; }
 .content :where(h1,h2,h3,p) { overflow-wrap: anywhere; }
 .content :where(input,textarea,select) { max-width: 100%; }
