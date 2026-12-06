@@ -22,6 +22,7 @@ export function isModelAllowed(model: string, availableModels: string[]): boolea
 }
 
 const DEFAULT_MODEL_PATTERNS = [
+  /gpt[-\s]?6[-\s]?luna/i,
   /deepseek.*v4.*flash/i,
   /deepseek-v4-flash/i,
   /deepseek\/deepseek-v4/i,
@@ -30,7 +31,7 @@ const DEFAULT_MODEL_PATTERNS = [
   /deepseek-chat/i,
 ];
 
-/** Prefer the weakest DeepSeek model available on the user's key. */
+/** Prefer Luna when available, then DeepSeek Flash; retain saved assignments. */
 export function pickDefaultModel(models: string[]): string {
   if (models.length === 0) return SOLE_MODEL_ID;
 

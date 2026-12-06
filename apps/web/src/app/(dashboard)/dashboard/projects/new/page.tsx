@@ -40,7 +40,7 @@ import GenerationProgress from "@/components/GenerationProgress";
 import { useGeneration } from "@/context/GenerationContext";
 import { useProjects, ProjectLimitError } from "@/context/ProjectsContext";
 import { useAvailableModels } from "@/hooks/useAvailableModels";
-import { readAgentGenerationOptions } from "@/lib/agentPipeline";
+import { resolveGenerationModels } from "@/lib/agentPipeline";
 import { namingApi } from "@/lib/api/naming";
 import { matchedDomainsFromCandidates } from "@/lib/brandDomains";
 import type { Domain } from "@/lib/domainDecoration";
@@ -363,17 +363,6 @@ function NewProjectPageInner() {
   const { getSession, startSession, attachProject } = useGeneration();
   const [idea, setIdea] = useState("");
   const { models: catalog, loading: catalogLoading, error: catalogError } = useAvailableModels();
-  const [selectedModel, setSelectedModel] = useState("");
-  useEffect(() => {
-    if (catalogLoading) return;
-    setSelectedModel(current => {
-      if (catalog.some(model => model.id === current)) return current;
-      const platform = catalog.filter(model => model.source === "server");
-      const choices = platform.length ? platform : catalog;
-      const economical = choices.find(model => /deepseek.*flash/i.test(`${model.modelId ?? model.id} ${model.name}`));
-      return economical?.id ?? choices[0]?.id ?? "";
-    });
-  }, [catalog, catalogLoading]);
   const [isStarting, setIsStarting] = useState(false);
   const [activeProjectId, setActiveProjectId] = useState<string | null>(searchParams.get("project"));
   const [isRefreshingDomains, setIsRefreshingDomains] = useState(false);
@@ -457,9 +446,8 @@ function NewProjectPageInner() {
 
     try {
       const title = fallbackProjectTitle(idea);
-      const genOptions = readAgentGenerationOptions();
-      const model = catalog.find(item => item.id === selectedModel);
-      if (!model) throw new Error("Select an available generation model.");
+      const genOptions = resolveGenerationModels(catalog);
+      if (!genOptions.aiModel) throw new Error("No available AI model. Configure your agents in Agents / API.");
 
       if (genOptions.configurationError) {
         throw new Error(genOptions.configurationError);
@@ -472,10 +460,10 @@ function NewProjectPageInner() {
       });
 
       const { jobId } = await projectsAPI.startGeneration(project.id, {
-        aiProvider: model.provider || genOptions.aiProvider,
-        aiModel: model.id,
+        aiProvider: genOptions.aiProvider,
+        aiModel: genOptions.aiModel,
         enabledAgents: genOptions.enabledAgents,
-        agentModels: Object.fromEntries(Object.entries(genOptions.agentModels).filter(([, id]) => catalog.some(model => model.id === id))),
+        agentModels: Object.fromEntries(genOptions.enabledAgents.map(agent => [agent, genOptions.agentModels[agent] || genOptions.aiModel!])),
         apiKey: genOptions.apiKey,
       });
 
@@ -487,7 +475,7 @@ function NewProjectPageInner() {
         enabledAgents: genOptions.enabledAgents.length === 1 && genOptions.enabledAgents[0] !== "analyzer"
           ? ["analyzer", ...genOptions.enabledAgents]
           : genOptions.enabledAgents,
-        agentModels: Object.fromEntries(Object.entries(genOptions.agentModels).filter(([, id]) => catalog.some(model => model.id === id))),
+        agentModels: Object.fromEntries(genOptions.enabledAgents.map(agent => [agent, genOptions.agentModels[agent] || genOptions.aiModel!])),
       });
 
       addProjectLocal({
@@ -515,8 +503,8 @@ function NewProjectPageInner() {
 
   const handleRetry = async () => {
     if (!session || isGenerating || session.status !== "failed") return;
-    const model = catalog.find(item => item.id === selectedModel);
-    if (!model) { setGenerationError("Choose an available model before retrying."); return; }
+    const genOptions = resolveGenerationModels(catalog);
+    if (!genOptions.aiModel) { setGenerationError("No available AI model. Configure your agents in Agents / API."); return; }
     const ready = new Set(session.documents.filter(doc => doc.status === "ready").map(doc => doc.agentType));
     const remaining = session.enabledAgents.filter(agent => !ready.has(agent) && !session.completedAgents.includes(agent));
     if (!remaining.length) { setGenerationError("No unfinished documents to retry."); return; }
@@ -524,9 +512,10 @@ function NewProjectPageInner() {
     setGenerationError(null);
     try {
       const { jobId } = await projectsAPI.startGeneration(session.projectId, {
-        aiProvider: model.provider, aiModel: model.id, enabledAgents: remaining,
+        aiProvider: genOptions.aiProvider, aiModel: genOptions.aiModel, enabledAgents: remaining,
+        agentModels: Object.fromEntries(remaining.map(agent => [agent, genOptions.agentModels[agent] || genOptions.aiModel!])),
       });
-      startSession({ projectId: session.projectId, jobId, idea: session.idea, title: session.title, enabledAgents: remaining, agentModels: {}, skipNaming: true });
+      startSession({ projectId: session.projectId, jobId, idea: session.idea, title: session.title, enabledAgents: remaining, agentModels: Object.fromEntries(remaining.map(agent => [agent, genOptions.agentModels[agent] || genOptions.aiModel!])), skipNaming: true });
     } catch (error) {
       setGenerationError(error instanceof Error ? error.message : "Unable to retry generation.");
     } finally { setIsStarting(false); }
@@ -550,7 +539,7 @@ function NewProjectPageInner() {
     if (isRefreshingDomains) return;
     setIsRefreshingDomains(true);
     try {
-      const { data } = await namingApi.suggest({ idea, candidateCount: 8, aiModel: selectedModel || undefined });
+      const { data } = await namingApi.suggest({ idea, candidateCount: 8, aiModel: resolveGenerationModels(catalog).aiModel });
       const next = matchedDomainsFromCandidates(data.candidates, idea);
       if (next.length > 0) setDomainOverride(next);
     } catch (err) {
@@ -707,7 +696,7 @@ function NewProjectPageInner() {
               id="generate-blueprint-btn"
               className={`${styles.generateBtn} ${isGenerating ? styles.generateBtnLoading : ""}`}
               onClick={handleGenerate}
-              disabled={!idea.trim() || isGenerating || projectLimitReached || !catalog.some(model => model.id === selectedModel)}
+              disabled={!idea.trim() || isGenerating || projectLimitReached || catalogLoading || catalog.length === 0}
             >
               {isGenerating ? (
                 <>
@@ -723,7 +712,7 @@ function NewProjectPageInner() {
             </button>
           </div>
         </motion.div>
-        <aside className={styles.creationConfig}><h2>Generation settings</h2><p>Platform models are available without a personal API key. Choose a model for this run; valid individual agent assignments remain in effect.</p><label htmlFor="generation-model">Default AI model</label><select id="generation-model" value={selectedModel} onChange={e => setSelectedModel(e.target.value)} disabled={catalogLoading || isGenerating}><option value="">{catalogLoading ? "Loading models…" : "Choose a model"}</option>{catalog.map(model => <option key={model.id} value={model.id}>{model.name}</option>)}</select>{catalogError && <p role="status">{catalogError}</p>}<Link href="/dashboard/agents">Configure agents and API credentials <ArrowUpRight size={14}/></Link><hr/><h3>From brief to blueprint</h3><ol><li>Analyze the project requirements</li><li>Run your enabled document agents</li><li>Review and export generated documents</li></ol></aside>
+        <aside className={styles.creationConfig}><h2>Document agents</h2><p>Generation uses the enabled agents and their saved model assignments. Platform models are available without a personal API key.</p>{catalogLoading && <p role="status">Checking available models…</p>}{!catalogLoading && !catalog.length && <p role="alert">{catalogError || "No AI models available. Configure a provider in Agents / API."}</p>}<Link href="/dashboard/agents">Manage agents and models <ArrowUpRight size={14}/></Link><hr/><h3>From brief to blueprint</h3><ol><li>Analyze the project requirements</li><li>Run your enabled document agents</li><li>Review and export generated documents</li></ol></aside>
         </div>
       </div>
 
@@ -758,7 +747,7 @@ function NewProjectPageInner() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.4 }}
           >
-            {session.status === "failed" && !isGenerating && <div className={styles.retryPanel} role="status"><div><strong>Generation paused</strong><p>{generationError || session.error || "Some documents could not be generated."}</p><p>Choose another model above if needed. Completed documents are retained.</p></div><button type="button" className={styles.generateBtn} onClick={() => void handleRetry()} disabled={catalogLoading || !selectedModel}><RefreshCw size={14}/> Retry unfinished documents</button></div>}
+            {session.status === "failed" && !isGenerating && <div className={styles.retryPanel} role="status"><div><strong>Generation paused</strong><p>{formatGenerationError(generationError || session.error || "Some documents could not be generated.")}</p><p>Change model assignments in Agents / API if needed. Completed documents are retained.</p></div><button type="button" className={styles.generateBtn} onClick={() => void handleRetry()} disabled={catalogLoading || catalog.length === 0}><RefreshCw size={14}/> Retry unfinished documents</button></div>}
             <GenerationProgress
               jobId={session.jobId}
               onOpenDocument={(doc) => {

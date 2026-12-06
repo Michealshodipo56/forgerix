@@ -129,3 +129,14 @@ export function readAgentGenerationOptions(): AgentGenerationOptions {
     configurationError,
   };
 }
+
+/** Resolve the saved assignments against the current provider catalog. */
+export function resolveGenerationModels(catalog: import("./api/models").AvailableModel[], options = readAgentGenerationOptions()) {
+  const available = new Set(catalog.map(model => model.id));
+  const assigned = Object.fromEntries(Object.entries(options.agentModels).filter((entry): entry is [string, string] => typeof entry[1] === "string" && available.has(entry[1])));
+  const platform = catalog.filter(model => model.source === "server");
+  const candidates = platform.length ? platform : catalog;
+  const fallback = candidates.find(model => /gpt[-\s]?6[-\s]?luna/i.test(model.modelId || model.id)) ?? candidates.find(model => /deepseek.*flash/i.test(model.modelId || model.id)) ?? candidates[0];
+  const preferred = catalog.find(model => model.id === options.aiModel) ?? fallback;
+  return { ...options, aiProvider: preferred?.provider || options.aiProvider, aiModel: preferred?.id, agentModels: assigned };
+}
