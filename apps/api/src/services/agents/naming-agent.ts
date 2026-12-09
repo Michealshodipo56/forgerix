@@ -1,6 +1,5 @@
 import type { AIProvider } from "../ai/types";
 
-import { loadAgentPrompt } from "./load-agent-prompt";
 import { polishCandidates } from "./name-quality";
 
 export type NameStyle =
@@ -67,42 +66,23 @@ const RANDOMNESS_TEMPERATURE: Record<Randomness, number> = {
   High: 1.15,
 };
 
-/**
- * Loads the Domain & Name Discovery Agent's rules from
- * AgentPrompt/Domain_naming_agent_prompt.md. Falls back to a condensed
- * inline version (same core rules) if the file isn't reachable.
- */
-function loadSystemPromptRule(): string {
-  const fromFile = loadAgentPrompt("Domain_naming_agent_prompt");
-  if (fromFile?.trim()) {
-    return fromFile.trim();
-  }
-
-  return `You are PromptForge's Domain & Name Discovery Agent. Generate distinctive, brandable project name candidates grounded specifically in the user's idea — never generic startup-name-generator output, never dominated by suffixes like Hub/Flow/ly/ify/Labs/AI/App/Get_/My_. Use a mixture of naming styles (invented, compound, metaphorical, descriptive, abstract) and prefer short, pronounceable, one-word names under 12 characters where possible. For each strong candidate, propose a small set of realistic domain variations (prioritizing .com, .co, .io, .app) — plain domain strings only, since you have no live availability-lookup capability and must never fabricate availability or pricing. Return the strongest candidates first.`;
-}
+const NAMING_RULES = `Suggest distinctive, pronounceable brand names grounded in the user's brief. Prefer short names and vary the underlying concepts; don't glue together the brief or rely on generic Hub, Flow, App, or AI suffixes. Keep each rationale to one short sentence. Do not suggest availability, prices or trademarks. The app constructs domains and checks registry availability independently.`;
 
 function buildOutputContract(candidateCount: number): string {
-  return `---
-APPLICATION OUTPUT CONTRACT
-
-You are being called programmatically by the PromptForge web application. This app has NO live domain-availability lookup capability, so per your own rules (never fabricate a lookup result) you must NOT include any availability or price field — domain candidates are plain strings only.
-
-Respond with STRICT JSON only — no markdown code fences, no preamble, no text outside the JSON object — matching exactly this shape:
-
-{
-  "candidates": [
-    {
-      "name": "Example",
-      "style": "Invented | Compound | Metaphorical | Descriptive | Abstract",
-      "rationale": "One short sentence tied specifically to this project.",
-      "domains": ["example.com", "example.co", "example.io", "example.app"]
-    }
-  ]
+  return `Return only a JSON object in this shape, with up to ${candidateCount} distinct names, best first: {"candidates":[{"name":"Example","style":"Compound","rationale":"One short sentence."}]}. Do not include domains or extra keys.`;
 }
 
-Return exactly ${candidateCount} candidates, ordered strongest to weakest. Each candidate needs 3-4 domains for THAT name only (.com, .co, .io, .app).
+export class UnusableNamingOutputError extends Error {
+  constructor() {
+    super("The model did not return usable name suggestions.");
+    this.name = "UnusableNamingOutputError";
+  }
+}
 
-The domain label must be the brand itself. Never concatenate the user's idea into a domain. Never return names or domains like "voice-firstassistant", "get[idea]", "try[idea]", or "[idea]app". If you cannot check live availability, still return the domain strings and omit status and price.`;
+function isRecoverableOutputError(error: unknown): boolean {
+  return error instanceof UnusableNamingOutputError ||
+    (error instanceof Error &&
+      /empty (?:model )?response|output was truncated|response_format.*(?:unsupported|not supported)|(?:unsupported|not supported).*response_format/i.test(error.message));
 }
 
 function clampCandidateCount(count: number | undefined): number {
@@ -136,69 +116,97 @@ export class NamingAgent {
     input: NamingInput,
     aiModel?: string,
   ): Promise<NamingOutput> {
-    const first = await this.generateOnce(aiProvider, input, aiModel);
-    if (first.candidates.length >= 3) return first;
+    const requested = clampCandidateCount(input.candidateCount);
+    let first: NameCandidate[] = [];
+    try {
+      const output = await this.generateOnce(aiProvider, input, aiModel, false);
+      if (output.candidates.length >= Math.min(3, requested)) return output;
+      first = output.candidates;
+    } catch (error) {
+      if (!isRecoverableOutputError(error)) throw error;
+    }
 
+    // Some OpenAI-compatible models accept JSON instructions but return empty
+    // output in JSON mode. Retry only output failures, on the same chosen model
+    // and provider, with fewer candidates and no structured-response flag.
     try {
       const retry = await this.generateOnce(
         aiProvider,
-        input,
+        { ...input, candidateCount: Math.min(requested, 6) },
         aiModel,
-        "The previous names were rejected. They concatenated the idea or used get/try/app formulas. Return short coined or compound brand names only, each with its own .com .co .io .app domains.",
+        true,
       );
-      if (retry.candidates.length > 0) return retry;
+      const combined = [...first, ...retry.candidates];
+      const seen = new Set<string>();
+      const candidates = combined.filter(({ name }) => {
+        const key = name.toLowerCase().replace(/[^a-z0-9]/g, "");
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      }).slice(0, requested);
+      if (candidates.length) return { candidates };
     } catch (error) {
-      if (first.candidates.length > 0) return first;
-      throw error;
+      if (first.length) return { candidates: first };
+      if (!isRecoverableOutputError(error)) throw error;
     }
-
-    if (first.candidates.length > 0) return first;
-    throw new Error("Naming Agent output validation failed: no brandable name candidates returned");
+    throw new UnusableNamingOutputError();
   }
 
   private async generateOnce(
     aiProvider: AIProvider,
     input: NamingInput,
-    aiModel?: string,
-    correction?: string,
+    aiModel: string | undefined,
+    retry: boolean,
   ): Promise<NamingOutput> {
     const candidateCount = clampCandidateCount(input.candidateCount);
     const response = await aiProvider.generate(
       [
-        { role: "system", content: loadSystemPromptRule() },
-        {
-          role: "user",
-          content: correction ? `${buildUserPrompt(input)}\n\nCORRECTION:\n${correction}` : buildUserPrompt(input),
-        },
+        { role: "system", content: NAMING_RULES },
+        { role: "user", content: buildUserPrompt(input) },
       ],
       {
         model: aiModel,
-        temperature: RANDOMNESS_TEMPERATURE[input.randomness || "Medium"],
-        maxTokens: 1400 + candidateCount * 180,
-        responseFormat: "json",
+        temperature: retry ? 0.55 : RANDOMNESS_TEMPERATURE[input.randomness || "Medium"],
+        maxTokens: Math.max(3_200, 1_600 + candidateCount * 180),
+        responseFormat: retry ? "text" : "json",
       },
     );
 
-    return this.parseOutput(response.content, input.idea);
+    return { candidates: this.parseOutput(response.content, input.idea).slice(0, candidateCount) };
   }
 
-  private parseOutput(content: string, idea: string): NamingOutput {
+  private parseOutput(content: string, idea: string): NameCandidate[] {
     let jsonText = content.trim();
-    const codeBlockMatch = jsonText.match(/```(?:json)?\s*([\s\S]*?)\s*```/);
-    if (codeBlockMatch?.[1]) jsonText = codeBlockMatch[1];
-    const jsonMatch = jsonText.match(/\{[\s\S]*\}/);
-    if (jsonMatch?.[0]) jsonText = jsonMatch[0];
+    const fenced = jsonText.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
+    if (fenced?.[1]) jsonText = fenced[1];
+    const jsonObject = jsonText.match(/\{[\s\S]*\}/);
+    if (jsonObject?.[0]) jsonText = jsonObject[0];
 
-    let parsed;
+    let parsed: unknown;
     try {
-      parsed = JSON.parse(jsonText);
-    } catch (error) {
-      throw new Error(
-        `Failed to parse Naming Agent output: ${error instanceof Error ? error.message : "Unknown error"}`,
-      );
+      parsed = JSON.parse(jsonText) as unknown;
+    } catch {
+      throw new UnusableNamingOutputError();
+    }
+    if (!parsed || typeof parsed !== "object" || !("candidates" in parsed)) {
+      throw new UnusableNamingOutputError();
     }
 
-    return { candidates: polishCandidates(parsed?.candidates, idea) };
+    // The model decides the name. Only the app decides which domains to check.
+    const records = Array.isArray(parsed.candidates) ? (parsed.candidates as unknown[]) : [];
+    const seen = new Set<string>();
+    return polishCandidates(
+      records.flatMap((entry) => {
+        if (!entry || typeof entry !== "object" || !("name" in entry)) return [];
+        return [{ ...entry, domains: undefined }];
+      }),
+      idea,
+    ).filter(({ domains }) => {
+      const key = domains[0];
+      if (!key || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
   }
 
   getTokenEstimate(input: NamingInput): { input: number; output: number } {

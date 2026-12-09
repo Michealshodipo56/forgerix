@@ -2,7 +2,7 @@ import type { FastifyInstance, FastifyRequest, FastifyReply } from "fastify";
 import { z } from "zod";
 import { generationRateLimit } from "../middleware/rate-limit";
 
-import { namingAgent } from "../services/agents/naming-agent";
+import { namingAgent, UnusableNamingOutputError } from "../services/agents/naming-agent";
 import { resolveModelSelection } from "../services/ai/unified-catalog";
 import { toUserFacingAIError } from "../services/ai/user-facing-error";
 
@@ -69,15 +69,25 @@ export default async function namingRoutes(server: FastifyInstance) {
         if (error instanceof z.ZodError) {
           return reply.code(400).send({
             success: false,
-            error: "Validation error",
+            error: error.errors[0]?.message ?? "Check your brainstorm settings.",
             details: error.errors,
           });
         }
 
         server.log.error(error);
+        if (error instanceof UnusableNamingOutputError) {
+          return reply.code(502).send({
+            success: false,
+            error: "The model didn’t return usable name suggestions. Try again or select another model in Brainstorm settings.",
+          });
+        }
+
+        const message = toUserFacingAIError(error);
         return reply.code(500).send({
           success: false,
-          error: toUserFacingAIError(error),
+          error: message.startsWith("Document generation failed.")
+            ? "Name brainstorming failed. Try again or select another model in Brainstorm settings."
+            : message,
         });
       }
     },

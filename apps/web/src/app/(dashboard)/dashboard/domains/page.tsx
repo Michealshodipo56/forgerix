@@ -198,7 +198,7 @@ export default function DomainsPage() {
   const { models: availableModels } = useAvailableModels();
   const [selectedModel, setSelectedModel] = useState("");
   useEffect(() => { setSelectedModel(current => availableModels.some(m => m.id === current) ? current : availableModels[0]?.id || ""); }, [availableModels]);
-  const [resultCount, setResultCount] = useState(16);
+  const [resultCount, setResultCount] = useState(8);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const settingsRef = useRef<HTMLDivElement>(null);
 
@@ -264,7 +264,7 @@ export default function DomainsPage() {
 
   // ── Brainstorm handlers ──
   const handleBrainstormGenerate = async () => {
-    if (!brainstormIdea.trim() || isBrainstorming) return;
+    if (brainstormIdea.trim().length < 10 || isBrainstorming) return;
     if (!selectedModel) { showToast("No available AI models.", "error"); return; }
 
     setIsBrainstorming(true);
@@ -300,7 +300,10 @@ export default function DomainsPage() {
         }
       }
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Failed to generate names. Please try again.";
+      const raw = err instanceof Error ? err.message : "";
+      const message = raw && !/\bdocument\b/i.test(raw)
+        ? raw
+        : "Couldn’t generate names. Try again or choose another model in Brainstorm settings.";
       setBrainstormError(message);
       showToast(message, "error");
     } finally {
@@ -330,7 +333,7 @@ export default function DomainsPage() {
     setBrainstormError(null);
   };
 
-  const wizardCanAdvance = wizardStep !== "brand" || brainstormIdea.trim().length >= 5;
+  const wizardCanAdvance = wizardStep !== "brand" || brainstormIdea.trim().length >= 10;
 
   const handleWizardNext = () => {
     if (wizardStep === "brand") setWizardStep("style");
@@ -884,13 +887,15 @@ function BrainstormSection({
             <h2 className={styles.wizardHeading}>Describe your brand</h2>
             <textarea
               className={styles.brandTextarea}
+              aria-label="Project idea"
+              aria-describedby="brainstorm-idea-length"
               value={brainstormIdea}
               onChange={(e) => setBrainstormIdea(e.target.value)}
               placeholder="Describe your project idea (e.g. AI writing assistant for marketers that turns bullet points into full drafts)..."
               rows={4}
               maxLength={800}
             />
-            <div className={styles.brandCharCount}>{brainstormIdea.length} / 800</div>
+            <div id="brainstorm-idea-length" className={styles.brandCharCount}>Minimum 10 characters · {brainstormIdea.length} / 800</div>
           </motion.div>
         )}
 
@@ -954,7 +959,7 @@ function BrainstormSection({
         )}
       </AnimatePresence>
 
-      {brainstormError && <p className={styles.wizardError}>{brainstormError}</p>}
+      {brainstormError && <p role="alert" className={styles.wizardError}>{brainstormError}</p>}
 
       <div className={styles.wizardFooter}>
         <button
