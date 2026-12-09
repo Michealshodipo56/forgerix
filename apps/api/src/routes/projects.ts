@@ -19,7 +19,9 @@ import {
   type MemoryFact,
   type ProjectMemory,
 } from "../services/memory/project-memory";
+import { summarizeJobProgress } from "../services/pipeline/job-progress";
 import { orchestrator } from "../services/pipeline/orchestrator";
+import type { AgentType, ProjectContext } from "../services/pipeline/types";
 import { queueManager } from "../services/pipeline/queue-manager";
 
 const memorySchema = z
@@ -110,7 +112,33 @@ export default async function projectRoutes(server: FastifyInstance) {
         .where(eq(projects.userId, user.sub))
         .orderBy(desc(projects.createdAt));
 
-      return reply.send({ projects: userProjects });
+      // A fresh login cannot depend on in-memory/SSE progress saved by the old tab.
+      const generatingIds = userProjects.filter((project) => project.status === "generating").map((project) => project.id);
+      if (!generatingIds.length) return reply.send({ projects: userProjects });
+
+      const jobs = await db.selectDistinctOn([generationJobs.projectId], {
+        projectId: generationJobs.projectId,
+        status: generationJobs.status,
+        completedAgents: generationJobs.completedAgents,
+        context: generationJobs.context,
+      }).from(generationJobs)
+        .where(inArray(generationJobs.projectId, generatingIds))
+        .orderBy(generationJobs.projectId, desc(generationJobs.createdAt), desc(generationJobs.id));
+      const jobsByProject = new Map(jobs.map((job) => [job.projectId, job]));
+
+      return reply.send({
+        projects: userProjects.map((project) => {
+          const job = jobsByProject.get(project.id);
+          if (!job) return project;
+          const enabled = (job.context as ProjectContext | null)?.enabledAgents;
+          const { progress } = summarizeJobProgress((job.completedAgents as AgentType[]) || [], enabled);
+          const status = job.status === "completed" ? "completed"
+            : job.status === "failed" ? "failed"
+            : job.status === "cancelled" ? "draft"
+            : project.status;
+          return { ...project, status, progress };
+        }),
+      });
     } catch (error) {
       server.log.error(error);
       return reply.status(500).send({ error: "Internal server error" });

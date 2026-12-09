@@ -9,11 +9,11 @@ import { fontClassName } from "@/lib/fonts";
 
 export const metadata: Metadata = {
   title: {
-    template: "%s | PromptForge",
-    default: "PromptForge — AI-Powered Project Blueprint Generator",
+    template: "%s | Forgerix",
+    default: "Forgerix (PromptForge) — AI Project Blueprints",
   },
   description:
-    "Describe your project idea and instantly generate PRDs, architecture, database schemas, API designs, user stories, and more. Built for developers, founders, and product managers.",
+    "Describe your project idea and generate PRDs, architecture, database schemas, API designs, user stories, and more. Built for developers, founders, and product managers.",
   keywords: [
     "AI project generator",
     "PRD generator",
@@ -22,7 +22,7 @@ export const metadata: Metadata = {
     "project planning",
     "PromptForge",
   ],
-  authors: [{ name: "PromptForge" }],
+  authors: [{ name: "Forgerix" }],
   metadataBase: new URL(
     process.env.NEXT_PUBLIC_WEB_URL ?? "http://localhost:3000",
   ),
@@ -37,16 +37,16 @@ export const metadata: Metadata = {
   },
   openGraph: {
     type: "website",
-    title: "PromptForge — AI-Powered Project Blueprint Generator",
+    title: "Forgerix (PromptForge) — AI Project Blueprints",
     description:
-      "Describe your idea. Get a complete project blueprint in minutes.",
-    siteName: "PromptForge",
+      "Turn an idea into a project blueprint, with model choices and progress you can follow.",
+    siteName: "Forgerix",
   },
   twitter: {
     card: "summary_large_image",
-    title: "PromptForge — AI-Powered Project Blueprint Generator",
+    title: "Forgerix (PromptForge) — AI Project Blueprints",
     description:
-      "Describe your idea. Get a complete project blueprint in minutes.",
+      "Turn an idea into a project blueprint, with model choices and progress you can follow.",
   },
   robots: {
     index: true,
@@ -111,8 +111,8 @@ export default function RootLayout({
       <body>
         <SkipLink />
         <ErrorBoundary>
-          <ThemeProvider>
-            <AuthProvider>
+          <AuthProvider>
+            <ThemeProvider>
               <MonitoringProvider>
                 <AnalyticsProvider>
                   <AppProviders>
@@ -120,8 +120,8 @@ export default function RootLayout({
                   </AppProviders>
                 </AnalyticsProvider>
               </MonitoringProvider>
-            </AuthProvider>
-          </ThemeProvider>
+            </ThemeProvider>
+          </AuthProvider>
         </ErrorBoundary>
       </body>
     </html>

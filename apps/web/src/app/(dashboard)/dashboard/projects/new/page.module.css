@@ -932,3 +932,5 @@
 .retryPanel{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;background:#fff;border:1px solid #e5c7c7;border-radius:9px;padding:16px;margin-bottom:18px}.retryPanel p{font-size:13px;line-height:1.5;margin:5px 0;color:#596173}.retryPanel button{flex-shrink:0}@media(max-width:520px){.retryPanel button{width:100%}}
 
 .creationConfig h2,.creationConfig h3{color:#181b28}.creationConfig p,.creationConfig ol{color:#52596b}.creationConfig hr{border-color:#e1e4eb}
+
+.genElapsed { font-size: 12px; opacity: 0.78; margin: 8px 0 0; }

@@ -6,6 +6,7 @@ import {
   CheckCheck,
   Globe,
   Mail,
+  RefreshCw,
   Sparkles,
   Trash2,
   ShieldAlert,
@@ -36,6 +37,9 @@ export default function NotificationsPage() {
     markAsRead,
     markAllAsRead,
     clearAll,
+    error,
+    isLoading,
+    refreshNotifications,
   } = useNotifications();
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
 
@@ -50,16 +54,23 @@ export default function NotificationsPage() {
         <div className={styles.heroContent}>
           <h1 className={styles.heroTitle}>Notifications</h1>
           <p className={styles.heroSubtitle}>
-            Project updates, domain alerts, and system messages in one place.
+            Project generation updates saved to your Forgerix account.
           </p>
         </div>
 
         <div className={styles.heroActions}>
+          <button
+            type="button"
+            className={styles.secondaryBtn}
+            onClick={() => void refreshNotifications()}
+          >
+            <RefreshCw size={14} /> Refresh
+          </button>
           {unreadCount > 0 && (
             <button
               type="button"
               className={styles.secondaryBtn}
-              onClick={markAllAsRead}
+              onClick={() => void markAllAsRead()}
             >
               <CheckCheck size={14} />
               Mark all read
@@ -90,15 +101,33 @@ export default function NotificationsPage() {
             <h2>Inbox</h2>
           </div>
           <span className={styles.countPill}>
-            {unreadCount > 0 ? `${unreadCount} unread` : "All caught up"}
+            {isLoading
+              ? "Loading…"
+              : error
+                ? "Check connection"
+                : unreadCount > 0
+                  ? `${unreadCount} unread`
+                  : "All caught up"}
           </span>
         </div>
 
-        {notifications.length === 0 ? (
+        {error && (
+          <p className={styles.emptyState} role="alert">
+            {error}
+          </p>
+        )}
+        {isLoading ? (
+          <p className={styles.emptyState} role="status">
+            Loading notifications…
+          </p>
+        ) : notifications.length === 0 && !error ? (
           <div className={styles.emptyState}>
             <Bell size={28} strokeWidth={1.5} />
             <p>No notifications yet</p>
-            <span>Activity from projects and domains will show up here.</span>
+            <span>
+              Your blueprint results will show up here, including jobs that
+              finish after you leave.
+            </span>
           </div>
         ) : (
           <ul className={styles.list}>
@@ -110,8 +139,9 @@ export default function NotificationsPage() {
                     type="button"
                     className={`${styles.item} ${!item.read ? styles.itemUnread : ""}`}
                     onClick={() => {
-                      markAsRead(item.id);
-                      if (item.link) router.push(item.link);
+                      if (!item.read) void markAsRead(item.id);
+                      if (item.link?.startsWith("/dashboard/"))
+                        router.push(item.link);
                     }}
                   >
                     <span className={styles.itemIcon}>
@@ -121,7 +151,17 @@ export default function NotificationsPage() {
                       <span className={styles.itemTitle}>{item.title}</span>
                       <span className={styles.itemSub}>{item.sub}</span>
                     </span>
-                    <span className={styles.itemTime}>{item.timestamp}</span>
+                    {item.createdAt && (
+                      <time
+                        className={styles.itemTime}
+                        dateTime={item.createdAt}
+                      >
+                        {new Date(item.createdAt).toLocaleString([], {
+                          dateStyle: "medium",
+                          timeStyle: "short",
+                        })}
+                      </time>
+                    )}
                     {!item.read && <span className={styles.unreadDot} />}
                   </button>
                 </li>
@@ -138,7 +178,7 @@ export default function NotificationsPage() {
         confirmLabel="Clear all"
         cancelLabel="Cancel"
         variant="danger"
-        onConfirm={clearAll}
+        onConfirm={() => void clearAll()}
         onCancel={() => setConfirmClearOpen(false)}
       />
     </div>

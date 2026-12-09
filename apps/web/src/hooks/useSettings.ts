@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { settingsApi, type UserSettings } from "@/lib/api/settings";
+import { useAuth } from "@/lib/auth";
 
 const DEFAULT_SETTINGS: UserSettings = {
   theme: "system",
@@ -31,134 +32,126 @@ const DEFAULT_SETTINGS: UserSettings = {
   },
 };
 
+function readDeviceTheme(): UserSettings["theme"] {
+  try {
+    const value = localStorage.getItem("theme");
+    return value === "light" || value === "dark" ? value : "system";
+  } catch {
+    return "system";
+  }
+}
+
 export function useSettings() {
-  const [settings, setSettings] = useState<UserSettings>(DEFAULT_SETTINGS);
-  const [isLoading, setIsLoading] = useState(true);
+  const { user, loading: authLoading } = useAuth();
+  const accountId = authLoading ? null : (user?.id ?? null);
+  const [record, setRecord] = useState<{
+    accountId: string;
+    settings: UserSettings;
+  } | null>(null);
+  const [deviceTheme, setDeviceTheme] =
+    useState<UserSettings["theme"]>("system");
+  const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const accountRequest = useRef<AbortController | null>(null);
+  const settings = useMemo(
+    () =>
+      record && record.accountId === accountId
+        ? record.settings
+        : { ...DEFAULT_SETTINGS, theme: deviceTheme },
+    [record, accountId, deviceTheme],
+  );
 
   const loadSettings = useCallback(async () => {
+    const controller = accountRequest.current;
+    if (!accountId || !controller) return;
+    setIsLoading(true);
+    setError(null);
     try {
-      setIsLoading(true);
-      setError(null);
-
-      const response = await settingsApi.getUserSettings();
-      if (response.success) {
-        setSettings(response.data);
-        
-        // Apply theme immediately
-        if (typeof window !== 'undefined') {
-          applyTheme(response.data.theme);
-        }
+      const response = await settingsApi.getUserSettings(controller.signal);
+      if (!controller.signal.aborted && response.success) {
+        setRecord({ accountId, settings: response.data });
       }
-    } catch (err) {
-      console.error("Failed to load settings:", err);
-      setError(err instanceof Error ? err.message : "Failed to load settings");
-      
-      // Fallback to localStorage (client-side only)
-      if (typeof window !== 'undefined') {
-        const savedSettings = localStorage.getItem("user-preferences");
-        if (savedSettings) {
-          try {
-            const parsed = JSON.parse(savedSettings);
-            const mergedSettings = { ...DEFAULT_SETTINGS, ...parsed };
-            setSettings(mergedSettings);
-            applyTheme(mergedSettings.theme);
-          } catch (parseError) {
-            console.error("Failed to parse localStorage settings:", parseError);
-          }
-        }
-      }
+    } catch {
+      if (!controller.signal.aborted) setError("Failed to load settings");
     } finally {
-      setIsLoading(false);
+      if (!controller.signal.aborted) setIsLoading(false);
     }
-  }, []);
+  }, [accountId]);
 
-  const updateSettings = useCallback(async (updates: Partial<UserSettings>) => {
-    try {
+  useEffect(() => setDeviceTheme(readDeviceTheme()), []);
+
+  useEffect(() => {
+    if (!accountId) {
+      setRecord(null);
+      setIsLoading(false);
       setError(null);
-      
-      const newSettings = { ...settings, ...updates };
-      
-      // Optimistically update UI
-      setSettings(newSettings);
-      
-      // Apply theme change immediately (client-side only)
-      if (updates.theme && typeof window !== 'undefined') {
-        applyTheme(updates.theme);
-      }
+      return;
+    }
+    const controller = new AbortController();
+    accountRequest.current = controller;
+    void loadSettings();
+    return () => {
+      controller.abort();
+      accountRequest.current = null;
+    };
+  }, [accountId, loadSettings]);
 
-      // Save to API
-      const response = await settingsApi.updateUserSettings(updates);
-      if (response.success) {
-        setSettings(response.data);
-      }
-      
-      return true;
-    } catch (err) {
-      console.error("Failed to update settings:", err);
-      setError(err instanceof Error ? err.message : "Failed to update settings");
-      
-      // Fallback to localStorage (client-side only)
-      if (typeof window !== 'undefined') {
+  const updateSettings = useCallback(
+    async (updates: Partial<UserSettings>) => {
+      if (updates.theme) {
+        setDeviceTheme(updates.theme);
         try {
-          const fallbackSettings = { ...settings, ...updates };
-          localStorage.setItem("user-preferences", JSON.stringify(fallbackSettings));
-          setSettings(fallbackSettings);
-          
-          if (updates.theme) {
-            applyTheme(updates.theme);
-          }
-          
-          return true;
-        } catch (fallbackError) {
-          console.error("Failed to save to localStorage:", fallbackError);
-          return false;
+          localStorage.setItem("theme", updates.theme);
+        } catch {
+          /* Device storage is optional. */
         }
       }
-      
-      return false;
-    }
-  }, [settings]);
+      const controller = accountRequest.current;
+      if (!accountId || !controller) return Boolean(updates.theme);
+      const optimistic = { ...settings, ...updates };
+      setRecord({ accountId, settings: optimistic });
+      setError(null);
+      try {
+        const response = await settingsApi.updateUserSettings(
+          updates,
+          controller.signal,
+        );
+        if (!controller.signal.aborted && response.success)
+          setRecord({ accountId, settings: response.data });
+        return response.success;
+      } catch {
+        if (!controller.signal.aborted)
+          setError("Failed to save account settings");
+        return false;
+      }
+    },
+    [accountId, settings],
+  );
 
   const resetSettings = useCallback(async () => {
+    const controller = accountRequest.current;
+    if (!accountId || !controller) return false;
+    setError(null);
     try {
-      setError(null);
-      
-      await settingsApi.resetUserSettings();
-      setSettings(DEFAULT_SETTINGS);
-      applyTheme(DEFAULT_SETTINGS.theme);
-      
+      await settingsApi.resetUserSettings(controller.signal);
+      if (!controller.signal.aborted)
+        setRecord({ accountId, settings: DEFAULT_SETTINGS });
       return true;
-    } catch (err) {
-      console.error("Failed to reset settings:", err);
-      setError(err instanceof Error ? err.message : "Failed to reset settings");
+    } catch {
+      if (!controller.signal.aborted) setError("Failed to reset settings");
       return false;
     }
-  }, []);
+  }, [accountId]);
 
-  const applyTheme = (theme: UserSettings["theme"]) => {
-    if (typeof window === 'undefined') return;
-    
-    if (theme === "system") {
+  useEffect(() => {
+    if (settings.theme === "system")
       document.documentElement.removeAttribute("data-theme");
-    } else {
-      document.documentElement.setAttribute("data-theme", theme);
-    }
-  };
-
-  // Load settings on mount
-  useEffect(() => {
-    loadSettings();
-  }, [loadSettings]);
-
-  // Apply theme on settings change
-  useEffect(() => {
-    applyTheme(settings.theme);
+    else document.documentElement.setAttribute("data-theme", settings.theme);
   }, [settings.theme]);
 
   return {
     settings,
-    isLoading,
+    isLoading: authLoading || isLoading,
     error,
     updateSettings,
     resetSettings,

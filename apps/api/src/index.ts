@@ -21,6 +21,7 @@ import profileRoutes from "./routes/profile";
 import projectRoutes from "./routes/projects";
 import modelsRoutes from "./routes/models";
 import namingRoutes from "./routes/naming";
+import notificationRoutes from "./routes/notifications";
 import promptsRoutes from "./routes/prompts";
 import repositoryExportRoutes from "./routes/repository-export";
 import settingsRoutes from "./routes/settings";
@@ -172,6 +173,7 @@ const start = async () => {
     await server.register(modelsRoutes, { prefix: "/api/v1" });
     await server.register(promptsRoutes, { prefix: "/api/v1" });
     await server.register(namingRoutes, { prefix: "/api/v1" });
+    await server.register(notificationRoutes, { prefix: "/api/v1" });
     await server.register(domainsRoutes, { prefix: "/api/v1" });
     await server.register(teamsRoutes, { prefix: "/api/v1" });
     await server.register(healthRoutes);

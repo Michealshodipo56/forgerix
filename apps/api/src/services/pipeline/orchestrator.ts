@@ -28,6 +28,7 @@ import { agentExecutionTracker } from "./agent-execution-tracker";
 import { planAgents } from "./agent-plan";
 import { agentScheduler } from "./agent-scheduler";
 import { contextBuilder } from "./context-builder";
+import { summarizeJobProgress } from "./job-progress";
 import { queueManager } from "./queue-manager";
 import type { AgentType, AgentOutput, ProjectContext } from "./types";
 import { MAX_RETRY_COUNT, RETRY_DELAY_MS } from "./types";
@@ -69,6 +70,8 @@ export interface ProgressUpdate {
   message?: string;
   error?: string;
   timestamp: string;
+  startedAt?: string;
+  updatedAt?: string;
 }
 
 /**
@@ -1280,7 +1283,7 @@ Respond in JSON format with validation results.`,
     if (!job) return;
 
     const enabledAgents = (job.context as ProjectContext)?.enabledAgents;
-    const completed = ((job.completedAgents as AgentType[]) || []).filter((agent) => !enabledAgents || enabledAgents.includes(agent));
+    const { completed, progress } = summarizeJobProgress((job.completedAgents as AgentType[]) || [], enabledAgents);
     const update: ProgressUpdate = {
       jobId: job.id,
       projectId: job.projectId,
@@ -1289,7 +1292,9 @@ Respond in JSON format with validation results.`,
       completedAgents: completed,
       failedAgents: (job.failedAgents as AgentType[]) || [],
       enabledAgents,
-      progress: enabledAgents?.length ? Math.round(completed.length / enabledAgents.length * 100) : agentScheduler.getProgress(completed),
+      progress,
+      startedAt: job.startedAt?.toISOString(),
+      updatedAt: job.updatedAt?.toISOString(),
       totalTokens: job.totalTokens || 0,
       message,
       timestamp: new Date().toISOString(),
@@ -1317,7 +1322,7 @@ Respond in JSON format with validation results.`,
     if (!job) return null;
 
     const enabledAgents = (job.context as ProjectContext)?.enabledAgents;
-    const completed = ((job.completedAgents as AgentType[]) || []).filter((agent) => !enabledAgents || enabledAgents.includes(agent));
+    const { completed, progress } = summarizeJobProgress((job.completedAgents as AgentType[]) || [], enabledAgents);
     return {
       jobId: job.id,
       projectId: job.projectId,
@@ -1326,7 +1331,9 @@ Respond in JSON format with validation results.`,
       completedAgents: completed,
       failedAgents: (job.failedAgents as AgentType[]) || [],
       enabledAgents,
-      progress: enabledAgents?.length ? Math.round(completed.length / enabledAgents.length * 100) : agentScheduler.getProgress(completed),
+      progress,
+      startedAt: job.startedAt?.toISOString(),
+      updatedAt: job.updatedAt?.toISOString(),
       totalTokens: job.totalTokens || 0,
       error: job.errorMessage || undefined,
       timestamp: new Date().toISOString(),

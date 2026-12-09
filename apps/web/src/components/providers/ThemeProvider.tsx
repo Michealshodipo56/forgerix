@@ -39,8 +39,8 @@ interface ThemeProviderProps {
 export function ThemeProvider({ children }: ThemeProviderProps) {
   const { settings, updateSettings } = useSettings();
 
-  const setTheme = async (theme: UserSettings["theme"]) => {
-    await updateSettings({ theme });
+  const setTheme = (theme: UserSettings["theme"]) => {
+    void updateSettings({ theme });
   };
 
   const getResolvedTheme = (): "light" | "dark" => {
@@ -55,24 +55,16 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
 
   const resolvedTheme = getResolvedTheme();
 
-  // Listen for system theme changes when using system theme
   useEffect(() => {
-    if (settings.theme === "system" && typeof window !== "undefined") {
-      const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
-      
-      const handleChange = () => {
-        // Force a re-render by updating a dummy state or triggering theme application
-        const isDark = mediaQuery.matches;
-        document.documentElement.classList.toggle("dark", isDark);
-      };
-
-      handleChange(); // Apply initially
-      mediaQuery.addEventListener("change", handleChange);
-      
-      return () => {
-        mediaQuery.removeEventListener("change", handleChange);
-      };
-    }
+    const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
+    const apply = () => {
+      const dark = settings.theme === "dark" || (settings.theme === "system" && mediaQuery.matches);
+      document.documentElement.classList.toggle("dark", dark);
+    };
+    apply();
+    if (settings.theme !== "system") return;
+    mediaQuery.addEventListener("change", apply);
+    return () => mediaQuery.removeEventListener("change", apply);
   }, [settings.theme]);
 
   const contextValue: ThemeContextValue = {

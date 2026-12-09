@@ -15,6 +15,7 @@ interface PromptModalProps {
   label: string;
   placeholder?: string;
   type?: string;
+  required?: boolean;
   confirmLabel?: string;
   cancelLabel?: string;
   confirmVariant?: "danger" | "default";
@@ -31,6 +32,7 @@ export function PromptModal({
   label,
   placeholder,
   type = "text",
+  required = true,
   confirmLabel = "Confirm",
   cancelLabel = "Cancel",
   confirmVariant = "default",
@@ -88,7 +90,7 @@ export function PromptModal({
           }}
           disabled={submitting}
           autoFocus
-          required
+          required={required}
         />
         {error && (
           <p className={styles.error} role="alert">

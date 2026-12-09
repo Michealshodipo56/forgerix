@@ -41,9 +41,17 @@ describe("NamingAgent", () => {
     await expect(new NamingAgent().execute(ai, input, "selected")).resolves.toMatchObject({
       candidates: [{ name: "Pagekin" }, { name: "Folio" }, { name: "Lendleaf" }],
     });
-    expect(ai.generate.mock.calls[0]?.[1]).toMatchObject({ model: "selected", responseFormat: "json" });
-    expect(ai.generate.mock.calls[1]?.[1]).toMatchObject({ model: "selected", responseFormat: "text" });
-    expect(ai.generate.mock.calls[1]?.[0][1]?.content).toContain("up to 6 distinct names");
+    expect(ai.generate).toHaveBeenNthCalledWith(
+      1, expect.any(Array), expect.objectContaining({ model: "selected", responseFormat: "json" }),
+    );
+    expect(ai.generate).toHaveBeenNthCalledWith(
+      2,
+      [
+        expect.objectContaining({ role: "system" }),
+        expect.objectContaining({ role: "user", content: expect.stringContaining("up to 6 distinct names") }),
+      ],
+      expect.objectContaining({ model: "selected", responseFormat: "text" }),
+    );
   });
 
   it("does not retry rejected keys", async () => {

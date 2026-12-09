@@ -240,7 +240,7 @@ export default function SettingsPage() {
 
   const handleInviteMember = async (email: string) => {
     try {
-      const { inviteId } = await teamsApi.createInvite({ email: email || undefined, role: "editor" });
+      const { inviteId } = await teamsApi.createInvite({ email: email.trim() || undefined, role: "editor" });
       const inviteUrl = `${window.location.origin}/invite/${inviteId}`;
       setInviteModalOpen(false);
       await loadTeam();
@@ -783,6 +783,7 @@ export default function SettingsPage() {
         label="Email (optional, for your reference)"
         placeholder="teammate@company.com"
         type="email"
+        required={false}
         confirmLabel="Create Invite Link"
         validate={(value) =>
           !value || /\S+@\S+\.\S+/.test(value) ? null : "Enter a valid email address."

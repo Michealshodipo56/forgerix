@@ -13,6 +13,7 @@ import {
 import Link from "next/link";
 import React, { useEffect, useRef, useState } from "react";
 
+import { ProjectZipDialog } from "@/components/export/ProjectZipDialog";
 import { useToast } from "@/components/feedback/Toast";
 import { Avatar } from "@/components/foundation/Avatar";
 import { useNotifications } from "@/context/NotificationsContext";
@@ -32,6 +33,8 @@ export function Navbar({ onMenuClick, className, onSearchChange }: NavbarProps) 
   const { hasUnread, isShaking } = useNotifications();
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+  const exportTrigger = useRef<HTMLButtonElement>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -90,13 +93,22 @@ export function Navbar({ onMenuClick, className, onSearchChange }: NavbarProps) 
         <button
           type="button"
           className={styles.exportBtn}
-          onClick={() =>
-            toast({ title: "Exporting active architecture blueprints..." })
-          }
+          ref={exportTrigger}
+          aria-label="Export project documents"
+          aria-haspopup="dialog"
+          onClick={() => setExportOpen(true)}
         >
           <Download size={13} />
           <span>Export</span>
         </button>
+        {exportOpen && (
+          <ProjectZipDialog
+            onClose={() => {
+              setExportOpen(false);
+              exportTrigger.current?.focus();
+            }}
+          />
+        )}
 
         <Link
           href="/dashboard/notifications"

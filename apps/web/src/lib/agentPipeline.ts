@@ -80,6 +80,18 @@ export function resolveBackendAgents(frontendAgentIds: string[]): BackendAgentTy
   return AGENT_EXECUTION_ORDER.filter((agent) => wanted.has(agent));
 }
 
+export type BlueprintScope = "configured" | "quick";
+
+export function resolveBlueprintScope(
+  scope: BlueprintScope,
+  configuredAgents: BackendAgentType[],
+): BackendAgentType[] {
+  if (scope === "quick") return ["analyzer", "business_analysis", "prd"];
+  return configuredAgents.length && !configuredAgents.includes("analyzer")
+    ? ["analyzer", ...configuredAgents]
+    : configuredAgents;
+}
+
 export function readAgentGenerationOptions(): AgentGenerationOptions {
   let configs: StoredAgentConfig[] = [];
 

@@ -19,7 +19,7 @@ import {
   Plus,
   RefreshCw,
   Server,
-  Share2,
+  GitFork,
   Smartphone,
   Sparkles,
   AlertCircle,
@@ -42,6 +42,7 @@ import { useGeneration } from "@/context/GenerationContext";
 import { readAgentGenerationOptions } from "@/lib/agentPipeline";
 import { normalizeDomain } from "@/lib/applyDomainChecks";
 import { withoutIdeaMashes } from "@/lib/brandDomains";
+import { downloadMarkdownZip } from "@/lib/markdownZip";
 import type { Domain } from "@/lib/domainDecoration";
 import { projectsAPI, type Project, type ProjectDocument } from "@/lib/projects";
 
@@ -202,6 +203,7 @@ export default function ProjectDetailPage() {
   const [addDocLoading, setAddDocLoading] = useState<string | null>(null);
   const [regenerateAllConfirmOpen, setRegenerateAllConfirmOpen] = useState(false);
   const [regenerateAfterSaveOpen, setRegenerateAfterSaveOpen] = useState(false);
+  const [zipBusy, setZipBusy] = useState(false);
   const [repositoryExportOpen, setRepositoryExportOpen] = useState(false);
 
   const showToast = (
@@ -471,6 +473,19 @@ export default function ProjectDetailPage() {
     }
   };
 
+  const handleDownloadZip = async () => {
+    if (!project || zipBusy) return;
+    setZipBusy(true);
+    try {
+      const latest = await projectsAPI.getProjectDocuments(project.id, { skipCache: true });
+      await downloadMarkdownZip(project.name, latest.filter(({ isActive }) => isActive !== false));
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : "Could not download the project", "error");
+    } finally {
+      setZipBusy(false);
+    }
+  };
+
   const handleDownloadDocument = (doc: ProjectDocument) => {
     if (!doc.content) {
       showToast("Nothing to download yet — generate this document first.");
@@ -714,18 +729,19 @@ export default function ProjectDetailPage() {
             <button
               type="button"
               className={styles.outlineBtn}
-              onClick={() => showToast("Share feature coming soon")}
+              onClick={() => void handleDownloadZip()}
+              disabled={zipBusy || !documents.some((doc) => doc.isActive !== false && doc.content.trim())}
             >
-              <Share2 size={14} />
-              Share
+              <Download size={14} />
+              {zipBusy ? "Preparing ZIP…" : "Download ZIP"}
             </button>
             <button
               type="button"
               className={styles.outlineBtn}
               onClick={() => setRepositoryExportOpen(true)}
             >
-              <Download size={14} />
-              Export
+              <GitFork size={14} />
+              Export to repository
             </button>
             <button
               type="button"

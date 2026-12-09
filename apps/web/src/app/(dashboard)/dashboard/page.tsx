@@ -45,7 +45,7 @@ function getDisplayProgress(project: Project, liveProgress?: number): number {
   if (project.status === "completed") return 100;
   if (project.status === "generating") {
     const value = liveProgress ?? project.progress ?? 0;
-    return Math.max(value, 4);
+    return Math.min(100, Math.max(0, value));
   }
   return 0;
 }

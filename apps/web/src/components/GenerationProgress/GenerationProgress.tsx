@@ -23,6 +23,8 @@ import { getApiBaseUrl } from "@/lib/api/base-url";
 import { getBearerToken } from "@/lib/api/client";
 import { buildGenerationDocs, type GenerationDoc } from "@/lib/generationDocs";
 
+import { downloadMarkdownZip } from "@/lib/markdownZip";
+
 import styles from "./GenerationProgress.module.css";
 
 export type AgentType =
@@ -223,18 +225,21 @@ export default function GenerationProgress({
   const domains = withoutIdeaMashes(session?.domains || [], session?.idea || "");
   const readyCount = documents.filter((doc) => doc.status === "ready").length;
 
-  const handleDownloadAll = () => {
-    documents
-      .filter((doc) => doc.status === "ready" && doc.content)
-      .forEach((doc) => {
-        const blob = new Blob([doc.content], { type: "text/markdown" });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = `${doc.title.replace(/\s+/g, "_")}.md`;
-        a.click();
-        URL.revokeObjectURL(url);
-      });
+  const [zipBusy, setZipBusy] = useState(false);
+  const [zipError, setZipError] = useState("");
+  const downloadableDocuments = documents.filter((doc) => doc.status === "ready" && doc.content.trim());
+
+  const handleDownloadAll = async () => {
+    if (zipBusy || !downloadableDocuments.length) return;
+    setZipBusy(true);
+    setZipError("");
+    try {
+      await downloadMarkdownZip(session?.title || "Project", downloadableDocuments);
+    } catch {
+      setZipError("Could not prepare the document ZIP. Please try again.");
+    } finally {
+      setZipBusy(false);
+    }
   };
 
   return (
@@ -250,11 +255,11 @@ export default function GenerationProgress({
             <button
               type="button"
               className={styles.downloadAllBtn}
-              onClick={handleDownloadAll}
-              disabled={readyCount === 0}
+              onClick={() => void handleDownloadAll()}
+              disabled={zipBusy || downloadableDocuments.length === 0}
             >
               <DownloadCloud size={14} />
-              <span>Download All</span>
+              <span>{zipBusy ? "Preparing ZIP…" : "Download ZIP"}</span>
             </button>
             {completed && session?.projectId && (
               <Link href={`/dashboard/projects/${session.projectId}`} className={styles.workspaceBtn}>
@@ -264,6 +269,8 @@ export default function GenerationProgress({
             )}
           </div>
         </div>
+
+        {zipError && <p role="alert">{zipError}</p>}
 
         <div className={styles.docsGrid}>
           {documents.map((doc) => (

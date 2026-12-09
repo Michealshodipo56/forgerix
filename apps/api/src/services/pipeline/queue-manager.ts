@@ -3,6 +3,8 @@ import { eq, and, desc } from "drizzle-orm";
 import { db } from "../../db";
 import { generationJobs, projects } from "../../db/schema";
 
+import { recordGenerationNotification } from "../notifications/inbox";
+
 import type { AgentType, JobStatus, ProjectContext } from "./types";
 
 export interface CreateJobInput {
@@ -152,6 +154,7 @@ export class QueueManager {
       })
       .where(eq(projects.id, projectId));
 
+    await this.notifyGeneration(job, "completed");
     return job;
   }
 
@@ -174,7 +177,30 @@ export class QueueManager {
       })
       .where(eq(projects.id, projectId));
 
+    await this.notifyGeneration(job, "failed");
     return job;
+  }
+
+  private async notifyGeneration(
+    job: typeof generationJobs.$inferSelect | undefined,
+    status: "completed" | "failed",
+  ) {
+    const userId = (job?.context as Partial<ProjectContext> | null)?.userId;
+    if (!job || !userId) return;
+    try {
+      await recordGenerationNotification({
+        jobId: job.id,
+        projectId: job.projectId,
+        userId,
+        status,
+      });
+    } catch (error) {
+      // An inbox delivery issue must not change the terminal generation status.
+      console.warn("[notifications] Could not record generation result", {
+        jobId: job.id,
+        errorType: error instanceof Error ? error.name : "UnknownError",
+      });
+    }
   }
 
   /**

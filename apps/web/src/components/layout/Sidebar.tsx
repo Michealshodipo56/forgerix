@@ -8,7 +8,6 @@ import {
   Bell,
   CreditCard,
   Settings,
-  Layers,
   HelpCircle,
   Plus,
   Sparkles,
@@ -44,7 +43,6 @@ const NAV_MAIN = [
 ];
 
 const NAV_BOTTOM = [
-  { label: "Workspace", href: "/workspace", icon: Layers },
   { label: "Help", href: "/help", icon: HelpCircle },
 ];
 

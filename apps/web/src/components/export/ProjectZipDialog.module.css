@@ -1,0 +1,60 @@
+.form {
+  display: grid;
+  gap: 16px;
+  padding: 20px 24px 24px;
+}
+
+.field {
+  display: grid;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.field select {
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid #a7b1c1;
+  border-radius: 8px;
+  background: #fff;
+  color: #0f172a;
+  font: inherit;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.error {
+  color: #9f2730;
+  font-size: 14px;
+}
+
+.dialog {
+  width: min(480px, calc(100vw - 32px));
+  max-height: 90dvh;
+  margin: auto;
+  padding: 0;
+  border: 1px solid #d9e0e8;
+  border-radius: 16px;
+  background: #fff;
+  color: #0f172a;
+  box-shadow: 0 24px 64px #17243d40;
+}
+
+.dialog::backdrop {
+  background: #0f172a91;
+}
+
+.form h2 {
+  margin: 0 0 6px;
+  font-size: 20px;
+}
+
+.form p {
+  margin: 0;
+  font-size: 14px;
+}
