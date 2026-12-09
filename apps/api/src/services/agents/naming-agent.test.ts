@@ -44,11 +44,12 @@ describe("NamingAgent", () => {
     expect(ai.generate).toHaveBeenNthCalledWith(
       1, expect.any(Array), expect.objectContaining({ model: "selected", responseFormat: "json" }),
     );
+    const compactPrompt: unknown = expect.stringContaining("up to 6 distinct names");
     expect(ai.generate).toHaveBeenNthCalledWith(
       2,
       [
         expect.objectContaining({ role: "system" }),
-        expect.objectContaining({ role: "user", content: expect.stringContaining("up to 6 distinct names") }),
+        expect.objectContaining({ role: "user", content: compactPrompt }),
       ],
       expect.objectContaining({ model: "selected", responseFormat: "text" }),
     );

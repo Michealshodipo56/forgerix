@@ -1,7 +1,7 @@
 const frontendUrl =
   process.env.PRODUCTION_WEB_URL || "https://forgerix.vercel.app";
 const primaryApiUrl =
-  process.env.PRODUCTION_API_URL || "https://forgerix.onrender.com";
+  process.env.PRODUCTION_API_URL || "https://forgerix-api.145-241-223-113.nip.io";
 const fallbackApiUrl = process.env.PRODUCTION_FALLBACK_API_URL || "";
 const attempts = Number(process.env.SMOKE_ATTEMPTS || 20);
 const delayMs = Number(process.env.SMOKE_DELAY_MS || 15_000);

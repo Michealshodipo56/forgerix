@@ -122,7 +122,7 @@ npm test
 npm run build
 ```
 
-The root scripts invoke available workspace checks. For deployment validation, the repository also contains a production smoke-test script. Configure its target environment before running it.
+The root scripts invoke available workspace checks. Strict `npm run lint` still reports historical lint debt. CI also runs `npm run lint:regressions`, which checks each source file for new ESLint errors without disabling the existing rules; the checked-in baseline records existing errors, not exemptions for new code. CI runs TypeScript, the automated tests, and the production build separately. For deployment validation, the repository also contains a production smoke-test script. Configure its target environment before running it.
 
 ## Deployment
 

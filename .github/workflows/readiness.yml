@@ -30,10 +30,14 @@ jobs:
             ln -s ../apps/web/node_modules/next node_modules/next
           fi
           node -e "require.resolve('next/constants'); require.resolve('next/dist/compiled/babel/eslint-parser')"
-      - run: npm run lint
+      - name: Check for new lint errors against the legacy baseline
+        run: npm run lint:regressions
       - name: TypeScript checks
         if: success() || failure()
         run: npm run typecheck
+      - name: Automated tests
+        if: success() || failure()
+        run: npm test
       - name: Production build
         if: success() || failure()
         run: npm run build

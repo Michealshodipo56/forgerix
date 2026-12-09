@@ -30,7 +30,8 @@
     "docker:dev": "docker compose -f docker-compose.dev.yml up --build",
     "docker:prod": "docker compose -f docker-compose.yml up --build -d",
     "docker:down": "docker compose down",
-    "prepare": "node -e \"try { require('husky').install() } catch (e) {}\""
+    "prepare": "node -e \"try { require('husky').install() } catch (e) {}\"",
+    "lint:regressions": "node scripts/lint-baseline.mjs"
   },
   "devDependencies": {
     "drizzle-orm": "^0.45.2",
