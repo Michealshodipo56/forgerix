@@ -1,40 +1,61 @@
 "use client";
 
-import { Download, Share2 } from "lucide-react";
+import { Share2 } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { Modal } from "@/components/feedback/Modal";
 import { Button } from "@/components/foundation/Button";
-import { createMarkdownZip, downloadProjectArchive, projectZipFilename, shareProjectArchive } from "@/lib/markdownZip";
+import {
+  canShareProjectFile,
+  combineProjectDocuments,
+  createMarkdownZip,
+  projectTextFilename,
+  projectZipFilename,
+  shareProjectArchive,
+  shareProjectFile,
+  shareProjectMessage,
+} from "@/lib/markdownZip";
 import { projectsAPI } from "@/lib/projects";
 
 import styles from "./ShareProjectDialog.module.css";
+
+type SharePayload = {
+  projectId: string;
+  text: string;
+  file: Blob;
+  zip: Blob | null;
+  count: number;
+};
 
 export function ShareProjectDialog({ projectId, projectName, onClose }: {
   projectId: string;
   projectName: string;
   onClose: () => void;
 }) {
-  const [archive, setArchive] = useState<Blob | null>(null);
-  const [count, setCount] = useState(0);
+  const [payload, setPayload] = useState<SharePayload | null>(null);
   const [preparing, setPreparing] = useState(true);
   const [sharing, setSharing] = useState(false);
   const [error, setError] = useState("");
-  const filename = projectZipFilename(projectName);
+  const ready = payload?.projectId === projectId ? payload : null;
+  const textFilename = projectTextFilename(projectName);
+  const zipFilename = projectZipFilename(projectName);
 
   useEffect(() => {
     let active = true;
+    setPreparing(true);
+    setError("");
+    setPayload(null);
     void (async () => {
       try {
         const documents = await projectsAPI.getProjectDocuments(projectId, { skipCache: true });
-        const ready = documents.filter(({ isActive, content }) => isActive !== false && content.trim());
-        const zip = await createMarkdownZip(ready);
-        if (active) {
-          setArchive(zip);
-          setCount(ready.length);
-        }
+        const current = documents.filter(({ isActive, content }) => isActive !== false && content.trim());
+        const text = combineProjectDocuments(current);
+        const file = new Blob([text], { type: "text/plain" });
+        // ZIP is optional: Chromium may reject it even when canShare says yes.
+        const zip = await createMarkdownZip(current).catch(() => null);
+        if (active) setPayload({ projectId, text, file, zip, count: current.length });
       } catch (problem) {
-        if (active) setError(problem instanceof Error ? problem.message : "Could not prepare the project ZIP.");
+        if (active) setError(problem instanceof Error ? problem.message : "Could not prepare project documents.");
       } finally {
         if (active) setPreparing(false);
       }
@@ -42,15 +63,28 @@ export function ShareProjectDialog({ projectId, projectName, onClose }: {
     return () => { active = false; };
   }, [projectId]);
 
-  const share = async () => {
-    if (!archive || sharing) return;
+  const fileSupported = Boolean(ready && canShareProjectFile(ready.file, textFilename));
+  const zipSupported = Boolean(ready?.zip && canShareProjectFile(ready.zip, zipFilename));
+  const nativeSupported = typeof navigator !== "undefined" && typeof navigator.share === "function";
+
+  const share = async (format: "file" | "zip" | "message") => {
+    if (!ready || sharing) return;
     setSharing(true);
     setError("");
-    const outcome = await shareProjectArchive(archive, filename);
+    // All content is prepared already; share starts within this fresh click.
+    const outcome = format === "zip" && ready.zip
+      ? await shareProjectArchive(ready.zip, zipFilename)
+      : format === "message"
+        ? await shareProjectMessage(projectName, ready.text)
+        : await shareProjectFile(ready.file, textFilename);
     setSharing(false);
     if (outcome === "shared") onClose();
     if (outcome === "unavailable") {
-      setError("This browser can’t share a ZIP directly. Download it, then attach it in WhatsApp, email, or another app.");
+      setError(format === "zip"
+        ? "Your browser blocked ZIP sharing. Choose Share documents to send all content in one text file."
+        : format === "file"
+          ? "This browser could not share the attachment. Try Share as message or open this project in your phone's main browser."
+          : "This browser could not open the share menu. Open this project in your phone's main browser.");
     }
   };
 
@@ -59,20 +93,19 @@ export function ShareProjectDialog({ projectId, projectName, onClose }: {
       isOpen
       onClose={() => { if (!sharing) onClose(); }}
       title="Share project documents"
-      description="Send one ZIP with all generated documents using an app on your device."
+      description="Send all ready documents directly through a compatible app on your device. Nothing is downloaded or published."
     >
       <div className={styles.content}>
-        {preparing && <p role="status">Preparing the project ZIP…</p>}
-        {archive && <p>{filename} · {count} {count === 1 ? "document" : "documents"}</p>}
+        {preparing && <p role="status">Preparing project documents…</p>}
+        {ready && <p>{ready.count} {ready.count === 1 ? "document" : "documents"} · one text attachment containing all Markdown</p>}
+        {ready && !nativeSupported && <p role="status">Direct sharing is unavailable in this browser. Open this project in your phone's main browser.</p>}
+        {ready && nativeSupported && !fileSupported && <p role="status">File sharing is unavailable in this browser. You can try sending the content as a message instead.</p>}
         {error && <p role="alert">{error}</p>}
         <div className={styles.actions}>
-          <Button type="button" variant="ghost" disabled={!archive || sharing} onClick={() => {
-            if (archive) downloadProjectArchive(archive, filename);
-          }}>
-            <Download size={15} /> Download ZIP
-          </Button>
-          <Button type="button" disabled={!archive || sharing} onClick={() => void share()}>
-            <Share2 size={15} /> {sharing ? "Opening share options…" : "Share ZIP"}
+          {zipSupported && <Button type="button" variant="ghost" disabled={sharing} onClick={() => void share("zip")}>Share ZIP</Button>}
+          {nativeSupported && <Button type="button" variant="ghost" disabled={!ready || sharing} onClick={() => void share("message")}>Share as message</Button>}
+          <Button type="button" disabled={!fileSupported || sharing} onClick={() => void share("file")}>
+            <Share2 size={15} /> {sharing ? "Opening share options…" : "Share documents"}
           </Button>
         </div>
       </div>
