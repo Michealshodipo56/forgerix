@@ -67,23 +67,74 @@ export function downloadProjectArchive(
   }
 }
 
-export async function shareProjectArchive(
+export function projectTextFilename(title: string): string {
+  return `${safeBasename(title, "Project")}-documents.txt`;
+}
+
+export function combineProjectDocuments(documents: readonly MarkdownZipDocument[]): string {
+  const ready = documents.filter(({ content }) => Boolean(content.trim()));
+  if (!ready.length) throw new Error("No generated documents are ready yet.");
+  return ready.map(({ title, content }) => `# ${title}\n\n${content}`).join("\n\n---\n\n");
+}
+
+type ShareOutcome = "shared" | "cancelled" | "unavailable";
+type ShareTarget = Pick<Navigator, "canShare" | "share">;
+
+export function canShareProjectFile(
+  blob: Blob,
+  filename: string,
+  target: ShareTarget = navigator,
+): boolean {
+  if (typeof target.share !== "function" || typeof target.canShare !== "function" || typeof File === "undefined") return false;
+  try {
+    return target.canShare({ files: [new File([blob], filename, { type: blob.type })] });
+  } catch {
+    return false;
+  }
+}
+
+export async function shareProjectFile(
+  blob: Blob,
+  filename: string,
+  target: ShareTarget = navigator,
+): Promise<ShareOutcome> {
+  if (!canShareProjectFile(blob, filename, target)) return "unavailable";
+  try {
+    // Invoke native sharing synchronously within the user's click.
+    await target.share({ files: [new File([blob], filename, { type: blob.type })] });
+    return "shared";
+  } catch (error) {
+    return error instanceof Error && error.name === "AbortError" ? "cancelled" : "unavailable";
+  }
+}
+
+export function shareProjectArchive(
   archive: Blob,
   filename: string,
-  target: Pick<Navigator, "canShare" | "share"> = navigator,
-): Promise<"shared" | "cancelled" | "unavailable"> {
-  if (typeof target.share !== "function" || typeof target.canShare !== "function" || typeof File === "undefined") {
-    return "unavailable";
-  }
-  const data = { files: [new File([archive], filename, { type: "application/zip" })] };
+  target: ShareTarget = navigator,
+): Promise<ShareOutcome> {
+  return shareProjectFile(archive, filename, target);
+}
+
+export async function shareProjectMessage(
+  title: string,
+  text: string,
+  target: ShareTarget = navigator,
+): Promise<ShareOutcome> {
+  if (typeof target.share !== "function") return "unavailable";
   try {
-    if (!target.canShare(data)) return "unavailable";
-    // Call share before an await so the picker receives the user's click activation.
+    const data = { title, text };
+    if (typeof target.canShare === "function" && !target.canShare(data)) return "unavailable";
     await target.share(data);
     return "shared";
   } catch (error) {
     return error instanceof Error && error.name === "AbortError" ? "cancelled" : "unavailable";
   }
+}
+
+export function projectIdFromDownloadPath(pathname: string): string | null {
+  const match = /^[/]dashboard[/]projects[/]([^/]+)[/]?$/.exec(pathname);
+  return match && match[1] !== "new" ? match[1] : null;
 }
 
 export async function downloadMarkdownZip(

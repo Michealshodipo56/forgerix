@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import JSZip from "jszip";
 
-import { createMarkdownZip, downloadMarkdownZip, projectZipFilename, shareProjectArchive } from "../src/lib/markdownZip.ts";
+import { combineProjectDocuments, createMarkdownZip, downloadMarkdownZip, projectIdFromDownloadPath, projectTextFilename, projectZipFilename, shareProjectArchive, shareProjectFile, shareProjectMessage } from "../src/lib/markdownZip.ts";
 
 test("bundles all ready Markdown files into a single valid ZIP", async () => {
   const zip = await createMarkdownZip([
@@ -92,4 +92,44 @@ test("does not start a download when share is cancelled; unsupported sharing rem
     canShare: () => false,
     share: async () => { throw new Error("Should never share rejected file types"); },
   }), "unavailable");
+});
+
+test("shares all ready content as one text attachment without downloading or publishing", async () => {
+  const text = combineProjectDocuments([
+    { title: "PRD", content: "# Requirements\nRésumé" },
+    { title: "Architecture", content: "Design" },
+    { title: "Pending", content: " " },
+  ]);
+  let sent;
+  const target = {
+    canShare: ({ files }) => files.length === 1 && files[0].type === "text/plain",
+    share: async (data) => { sent = data; },
+  };
+  const outcome = shareProjectFile(new Blob([text], { type: "text/plain" }), projectTextFilename("Example"), target);
+  assert.equal(sent.files[0].name, "Example-documents.txt");
+  assert.equal(await outcome, "shared");
+  assert.equal(await sent.files[0].text(), "# PRD\n\n# Requirements\nRésumé\n\n---\n\n# Architecture\n\nDesign");
+  assert.equal(sent.url, undefined);
+  assert.throws(() => combineProjectDocuments([]), /No generated documents/);
+});
+
+test("can share the entire text as a message if file sharing is unavailable", async () => {
+  let sent;
+  const outcome = await shareProjectMessage("Project", "All project content", {
+    share: async (data) => { sent = data; },
+  });
+  assert.equal(outcome, "shared");
+  assert.deepEqual(sent, { title: "Project", text: "All project content" });
+  assert.equal(await shareProjectMessage("Project", "Contents", {
+    share: async () => { throw new DOMException("cancelled", "AbortError"); },
+  }), "cancelled");
+});
+
+test("header download uses the project detail route, not list or new-project routes", () => {
+  assert.equal(projectIdFromDownloadPath("/dashboard/projects/123"), "123");
+  assert.equal(projectIdFromDownloadPath("/dashboard/projects/123/"), "123");
+  assert.equal(projectIdFromDownloadPath("/dashboard/projects/new"), null);
+  assert.equal(projectIdFromDownloadPath("/dashboard/projects"), null);
+  assert.equal(projectIdFromDownloadPath("/dashboard"), null);
+  assert.equal(projectIdFromDownloadPath("/dashboard/projects/123/other"), null);
 });

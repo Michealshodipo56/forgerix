@@ -11,6 +11,7 @@ import {
   ChevronRight,
 } from "lucide-react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import React, { useEffect, useRef, useState } from "react";
 
 import { ProjectZipDialog } from "@/components/export/ProjectZipDialog";
@@ -18,6 +19,8 @@ import { useToast } from "@/components/feedback/Toast";
 import { Avatar } from "@/components/foundation/Avatar";
 import { useNotifications } from "@/context/NotificationsContext";
 import { useAuth } from "@/lib/auth";
+import { downloadMarkdownZip, projectIdFromDownloadPath } from "@/lib/markdownZip";
+import { projectsAPI } from "@/lib/projects";
 import { cn } from "@/lib/utils";
 
 import styles from "./Navbar.module.css";
@@ -34,6 +37,9 @@ export function Navbar({ onMenuClick, className, onSearchChange }: NavbarProps) 
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+  const pathname = usePathname();
+  const currentProjectId = projectIdFromDownloadPath(pathname ?? "");
   const exportTrigger = useRef<HTMLButtonElement>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const menuRef = useRef<HTMLDivElement>(null);
@@ -52,6 +58,30 @@ export function Navbar({ onMenuClick, className, onSearchChange }: NavbarProps) 
     const value = e.target.value;
     setSearchTerm(value);
     if (onSearchChange) onSearchChange(value);
+  };
+
+  const handleDownload = async () => {
+    if (downloading) return;
+    if (!currentProjectId) {
+      setExportOpen(true);
+      return;
+    }
+    setDownloading(true);
+    try {
+      const [project, documents] = await Promise.all([
+        projectsAPI.getProject(currentProjectId),
+        projectsAPI.getProjectDocuments(currentProjectId, { skipCache: true }),
+      ]);
+      const ready = documents.filter(({ isActive, content }) => isActive !== false && content.trim());
+      await downloadMarkdownZip(project.name, ready);
+    } catch (error) {
+      toast({
+        title: "Could not download project",
+        description: error instanceof Error ? error.message : "Please try again.",
+      });
+    } finally {
+      setDownloading(false);
+    }
   };
 
   return (
@@ -95,11 +125,12 @@ export function Navbar({ onMenuClick, className, onSearchChange }: NavbarProps) 
           className={styles.exportBtn}
           ref={exportTrigger}
           aria-label="Download project documents as a ZIP"
-          aria-haspopup="dialog"
-          onClick={() => setExportOpen(true)}
+          aria-haspopup={currentProjectId ? undefined : "dialog"}
+          disabled={downloading}
+          onClick={() => void handleDownload()}
         >
           <Download size={13} />
-          <span>Download ZIP</span>
+          <span>{downloading ? "Preparing ZIP…" : "Download ZIP"}</span>
         </button>
         {exportOpen && (
           <ProjectZipDialog
