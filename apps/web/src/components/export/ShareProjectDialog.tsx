@@ -52,7 +52,7 @@ export function ShareProjectDialog({ projectId, projectName, onClose }: {
         const text = combineProjectDocuments(current);
         const file = new Blob([text], { type: "text/plain" });
         // ZIP is optional: Chromium may reject it even when canShare says yes.
-        const zip = await createMarkdownZip(current).catch(() => null);
+        const zip = await createMarkdownZip(current).catch((): null => null);
         if (active) setPayload({ projectId, text, file, zip, count: current.length });
       } catch (problem) {
         if (active) setError(problem instanceof Error ? problem.message : "Could not prepare project documents.");
