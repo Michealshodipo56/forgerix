@@ -46,8 +46,8 @@ const WORKFLOW_STEPS = [
   {
     step: "01",
     icon: Sparkles,
-    title: "1. Connect AI Provider Key",
-    desc: "Navigate to Agents & API Keys. Add your preferred AI key (OpenAI, Anthropic, Gemini, or OpenRouter). Your key is encrypted securely and powers all generation features.",
+    title: "1. Start with a Platform Model",
+    desc: "Choose an available platform model and start without a personal API key. To use your own provider, add a supported key in Agents / API.",
   },
   {
     step: "02",
@@ -59,13 +59,13 @@ const WORKFLOW_STEPS = [
     step: "03",
     icon: Workflow,
     title: "3. Multi-Agent Orchestration",
-    desc: "PromptForge triggers specialized AI agents (PRD Agent, Architecture Specialist, Database Architect, Frontend/Backend Designers) to build a comprehensive specification stack.",
+    desc: "Enabled agents produce the requirements, architecture, and other documents you selected. Larger blueprints take longer; you can leave the page and reopen the project to check progress.",
   },
   {
     step: "04",
     icon: Download,
     title: "4. Export & Build",
-    desc: "Review structured documentation, copy model-ready prompts, export as Markdown/JSON/ZIP, or brainstorm live domain names to launch your application.",
+    desc: "Review and download generated documents, or copy the prompts into your preferred coding tool.",
   },
 ];
 
@@ -75,13 +75,13 @@ const GUIDES: GuideTopic[] = [
     category: "Core Features",
     icon: FolderKanban,
     title: "Projects & Spec Stack Generation",
-    summary: "Transform raw ideas into complete 6-part software specification packages with specialized AI agents.",
+    summary: "Turn an idea into engineering documents with the specialized agents you enable.",
     href: "/dashboard/projects",
     steps: [
       "Click 'New Project' on the main Dashboard or Projects tab.",
       "Enter your app title, target audience, primary technology stack, and core problem statement.",
-      "Select which specialized agents to activate (PRD, System Architecture, Database Schema, API Contracts, UI/UX Blueprint).",
-      "Hit 'Generate Project Specs' to execute the agent pipeline and view your interactive documents.",
+      "Choose which document agents to enable in Agents / API.",
+      "Click 'Generate Blueprint' and open documents as they become ready.",
     ],
     tips: [
       "You can re-generate individual documents or export the entire project as a ZIP bundle.",
@@ -93,13 +93,13 @@ const GUIDES: GuideTopic[] = [
     category: "AI & Security",
     icon: Bot,
     title: "Agents & Bring-Your-Own-Key (BYOK)",
-    summary: "Configure AI models and manage your encrypted API keys for OpenAI, Anthropic, Google, and OpenRouter.",
+    summary: "Use platform models without a personal key, or connect a supported provider to add your own models.",
     href: "/dashboard/agents",
     steps: [
-      "Navigate to 'Agents & API Keys' under the workspace menu.",
+      "Open 'Agents / API' from the dashboard.",
       "Expand your desired provider card (e.g. OpenAI or Anthropic).",
-      "Paste your API key. PromptForge immediately verifies key validity against official provider endpoints.",
-      "Select default model pairings per agent or customize temperature and token allocation.",
+      "Enter and save a supported API key. When model discovery succeeds, the available models are added to your account.",
+      "Select the model for each document agent you want to run.",
     ],
     tips: [
       "Keys are encrypted at rest and sent over TLS directly for your requests.",
@@ -170,19 +170,19 @@ const GUIDES: GuideTopic[] = [
       "Generate workspace invite links under 'Team Members' to collaborate with your team.",
     ],
     tips: [
-      "Invite links allow instant workspace co-ownership for seamless collaboration.",
+      "Share an invite only with its intended recipient. Anyone with the link can accept it as an Editor.",
     ],
   },
 ];
 
 const FAQS = [
   {
-    q: "What is PromptForge and what does it do?",
-    a: "PromptForge is an end-to-end AI specification engine designed for software engineers, product managers, and founders. It converts high-level project concepts into production-ready software specifications—including PRDs, architectural diagrams, API schemas, database ERDs, and tailored prompts for AI coding assistants.",
+    q: "What is Forgerix and what does it do?",
+    a: "Forgerix (also called PromptForge) turns project ideas into planning documents such as requirements, architecture, API and database designs, and coding prompts. Review them before treating them as implementation instructions.",
   },
   {
-    q: "How do I use my own AI provider key instead of the shared tier?",
-    a: "Go to Agents & API Keys in your dashboard. Paste your OpenAI, Anthropic, Google Gemini, or OpenRouter key and click Save. Once saved, your key is securely encrypted and used across project generation, prompt enhancement, and domain brainstorming.",
+    q: "Do I need an API key, and can I use my own?",
+    a: "No personal key is needed when you select an available platform model. If you prefer your own provider, save a supported key in Agents / API and choose the model you want. Provider charges may apply.",
   },
   {
     q: "Can I remove or clear my API key after adding it?",
@@ -194,19 +194,19 @@ const FAQS = [
   },
   {
     q: "How do I export my generated project specs?",
-    a: "Open any project details page and click the 'Export' button in the top right. You can export individual documents as Markdown (.md) or JSON, or download the full project spec package as a single ZIP file.",
+    a: "Open a generated document to download its Markdown. On the project details page, choose Download ZIP for all ready Markdown files, or Export to repository to create a GitHub or GitLab repository.",
   },
   {
     q: "How do workspace team invites work?",
-    a: "In Settings > Workspace Settings, click '+ Invite Member' to create a secure invitation link. Share this link directly with your team member; once logged in, they will join your shared workspace environment.",
+    a: "In Settings > Workspace Settings, click '+ Invite Member' to create a secure invitation link. Share this link directly with your team member; anyone who accepts the link while signed in joins as an Editor.",
   },
   {
     q: "Are my API keys and project ideas kept private?",
-    a: "Yes. API keys are encrypted at rest using industry-standard AES encryption. Your project specifications and prompts belong strictly to your account and are never shared or used for public AI model training.",
+    a: "Saved API keys are encrypted at rest. When you run a generation, the selected model provider receives the prompt and relevant project context. Check that provider’s data policy before submitting sensitive material.",
   },
   {
     q: "What should I do if a model generation request fails?",
-    a: "First verify that your API key has active quota and valid permissions with your provider. You can re-test key health on the Agents & API Keys page or switch to another model provider in Workspace Settings.",
+    a: "If a document failed, reopen the project to see the error and retry the unfinished documents. If the model is unavailable, choose another in Agents / API. If you use your own key, also check its permissions and quota.",
   },
 ];
 
@@ -239,7 +239,7 @@ export default function HelpPage() {
         <div className={styles.heroBadge}>
           <Compass size={14} /> Documentation & User Guide
         </div>
-        <h1 className={styles.heroTitle}>How PromptForge Works</h1>
+        <h1 className={styles.heroTitle}>How Forgerix Works</h1>
         <p className={styles.heroSubtitle}>
           Master full-stack project generation, AI agent orchestration, BYOK key management, and prompt engineering in one central platform.
         </p>

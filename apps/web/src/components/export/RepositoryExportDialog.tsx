@@ -7,6 +7,8 @@ import { Modal } from "@/components/feedback/Modal";
 import { useToast } from "@/components/feedback/Toast";
 import {
   exportProjectToRepository,
+  forgetRepositoryCredential,
+  getRepositoryCredentialStatus,
   type RepositoryExportResult,
   type RepositoryProvider,
 } from "@/lib/api/repositoryExport";
@@ -39,6 +41,27 @@ export function RepositoryExportDialog({ isOpen, onClose, projectId, projectName
   const [showToken, setShowToken] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<RepositoryExportResult | null>(null);
+  const [status, setStatus] = useState<{ available: boolean; saved: boolean } | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [replaceToken, setReplaceToken] = useState(false);
+  const [rememberToken, setRememberToken] = useState(true);
+  const usingSaved = Boolean(status?.saved && !replaceToken);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const controller = new AbortController();
+    setChecking(true);
+    setStatus(null);
+    setReplaceToken(false);
+    setRememberToken(true);
+    setShowToken(false);
+    setAccessToken("");
+    void getRepositoryCredentialStatus(provider, controller.signal)
+      .then((value) => { if (!controller.signal.aborted) setStatus(value); })
+      .catch(() => { if (!controller.signal.aborted) setStatus({ available: false, saved: false }); })
+      .finally(() => { if (!controller.signal.aborted) setChecking(false); });
+    return () => controller.abort();
+  }, [isOpen, provider]);
 
   useEffect(() => {
     if (isOpen) {
@@ -56,7 +79,7 @@ export function RepositoryExportDialog({ isOpen, onClose, projectId, projectName
   };
 
   const submit = async () => {
-    if (!repositoryName.trim() || !accessToken.trim()) {
+    if (!repositoryName.trim() || (!usingSaved && !accessToken.trim())) {
       toast({ title: "Enter a repository name and access token.", variant: "error" });
       return;
     }
@@ -65,7 +88,8 @@ export function RepositoryExportDialog({ isOpen, onClose, projectId, projectName
       const exported = await exportProjectToRepository(projectId, {
         provider,
         repositoryName,
-        accessToken: accessToken.trim(),
+        accessToken: usingSaved ? undefined : accessToken.trim(),
+        rememberToken: !usingSaved && Boolean(status?.available) && rememberToken,
         visibility,
       });
       setResult(exported);
@@ -73,6 +97,20 @@ export function RepositoryExportDialog({ isOpen, onClose, projectId, projectName
       toast({ title: `Repository created on ${provider === "github" ? "GitHub" : "GitLab"}.`, variant: "success" });
     } catch (error) {
       toast({ title: error instanceof Error ? error.message : "Repository export failed.", variant: "error" });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const forget = async () => {
+    setSubmitting(true);
+    try {
+      await forgetRepositoryCredential(provider);
+      setStatus((current) => current ? { ...current, saved: false } : current);
+      setAccessToken("");
+      setReplaceToken(false);
+    } catch (error) {
+      toast({ title: error instanceof Error ? error.message : "Could not remove the saved token.", variant: "error" });
     } finally {
       setSubmitting(false);
     }
@@ -90,6 +128,7 @@ export function RepositoryExportDialog({ isOpen, onClose, projectId, projectName
           <div className={styles.success}>
             <span className={styles.successIcon}><Check size={24} /></span>
             <h3>Repository created</h3>
+            {result.credentialSaved === false && <p role="status">The repository was created, but the token could not be saved for next time.</p>}
             <p>{result.filesCreated} files were exported to <strong>{result.fullName}</strong>.</p>
             <a href={result.repositoryUrl} target="_blank" rel="noreferrer" className={styles.primaryButton}>
               Open repository <ExternalLink size={15} />
@@ -121,21 +160,38 @@ export function RepositoryExportDialog({ isOpen, onClose, projectId, projectName
               </div>
             </fieldset>
 
-            <label className={styles.label} htmlFor="repository-token">{provider === "github" ? "GitHub" : "GitLab"} access token</label>
-            <div className={styles.tokenField}>
-              <input id="repository-token" className={styles.input} type={showToken ? "text" : "password"} value={accessToken} onChange={(event) => setAccessToken(event.target.value)} disabled={submitting} autoComplete="off" placeholder={provider === "github" ? "github_pat_..." : "glpat-..."} />
-              <button type="button" onClick={() => setShowToken((value) => !value)} aria-label={showToken ? "Hide token" : "Show token"}>{showToken ? <EyeOff size={17} /> : <Eye size={17} />}</button>
-            </div>
-            <p className={styles.help}>
-              {provider === "github"
-                ? "Use a token with repository administration and contents write access."
-                : "Use a personal access token with the api scope."}
-              {" "}The token is used once and is never saved.
-            </p>
+            {checking ? <p role="status">Checking for a saved token…</p> : usingSaved ? (
+              <>
+                <p className={styles.help}>Your saved {provider === "github" ? "GitHub" : "GitLab"} token will be used.</p>
+                <div className={styles.actions}>
+                  <button type="button" className={styles.secondaryButton} disabled={submitting} onClick={() => setReplaceToken(true)}>Use another token</button>
+                  <button type="button" className={styles.secondaryButton} disabled={submitting} onClick={() => void forget()}>Forget saved token</button>
+                </div>
+              </>
+            ) : (
+              <>
+                <label className={styles.label} htmlFor="repository-token">{provider === "github" ? "GitHub" : "GitLab"} access token</label>
+                <div className={styles.tokenField}>
+                  <input id="repository-token" className={styles.input} type={showToken ? "text" : "password"} value={accessToken} onChange={(event) => setAccessToken(event.target.value)} disabled={submitting} autoComplete="off" placeholder={provider === "github" ? "github_pat_..." : "glpat-..."} />
+                  <button type="button" onClick={() => setShowToken((value) => !value)} aria-label={showToken ? "Hide token" : "Show token"}>{showToken ? <EyeOff size={17} /> : <Eye size={17} />}</button>
+                </div>
+                <p className={styles.help}>
+                  {provider === "github"
+                    ? "Use a token that can create repositories and write contents."
+                    : "Use a personal access token with the api scope."}
+                </p>
+                {status?.available ? (
+                  <label className={styles.help}>
+                    <input type="checkbox" checked={rememberToken} disabled={submitting} onChange={(event) => setRememberToken(event.target.checked)} />
+                    {" "}Save this token securely in my account for future exports
+                  </label>
+                ) : <p className={styles.help}>Token saving is unavailable. You can still export once.</p>}
+              </>
+            )}
 
             <div className={styles.actions}>
               <button type="button" className={styles.secondaryButton} onClick={close} disabled={submitting}>Cancel</button>
-              <button type="button" className={styles.primaryButton} onClick={() => void submit()} disabled={submitting || !accessToken.trim() || !repositoryName.trim()}>
+              <button type="button" className={styles.primaryButton} onClick={() => void submit()} disabled={submitting || checking || (!usingSaved && !accessToken.trim()) || !repositoryName.trim()}>
                 {submitting ? <><Loader2 size={16} className={styles.spin} /> Creating repository…</> : "Create repository"}
               </button>
             </div>

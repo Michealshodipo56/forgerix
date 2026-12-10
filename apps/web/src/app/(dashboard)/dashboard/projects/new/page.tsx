@@ -40,13 +40,15 @@ import GenerationProgress from "@/components/GenerationProgress";
 import { useGeneration } from "@/context/GenerationContext";
 import { useProjects, ProjectLimitError } from "@/context/ProjectsContext";
 import { useAvailableModels } from "@/hooks/useAvailableModels";
-import { resolveGenerationModels } from "@/lib/agentPipeline";
+import { resolveBlueprintScope, resolveGenerationModels, type BlueprintScope } from "@/lib/agentPipeline";
 import { namingApi } from "@/lib/api/naming";
 import { matchedDomainsFromCandidates } from "@/lib/brandDomains";
 import type { Domain } from "@/lib/domainDecoration";
-import { colorForDocumentType, type GenerationDoc } from "@/lib/generationDocs";
+import { colorForDocumentType, CONTENT_AGENT_DOCS, type GenerationDoc } from "@/lib/generationDocs";
 import { formatGenerationError } from "@/lib/generationError";
 import { projectsAPI } from "@/lib/projects";
+
+import { downloadMarkdownZip } from "@/lib/markdownZip";
 
 import styles from "./page.module.css";
 
@@ -364,6 +366,8 @@ function NewProjectPageInner() {
   const [idea, setIdea] = useState("");
   const { models: catalog, loading: catalogLoading, error: catalogError } = useAvailableModels();
   const [isStarting, setIsStarting] = useState(false);
+  const [generationMode, setGenerationMode] = useState<BlueprintScope>("configured");
+  const [elapsedSeconds, setElapsedSeconds] = useState<number | null>(null);
   const [activeProjectId, setActiveProjectId] = useState<string | null>(searchParams.get("project"));
   const [isRefreshingDomains, setIsRefreshingDomains] = useState(false);
   const [selectedDoc, setSelectedDoc] = useState<ProjectDocument | null>(null);
@@ -385,9 +389,26 @@ function NewProjectPageInner() {
   const tokensUsed = session?.tokensUsed || 0;
   const createdProjectId = activeProjectId;
   const generationProgress = session?.progress || 0;
-  const generationMessage =
-    session?.message ||
-    (isGenerating ? "Generating your blueprint…" : "");
+  const currentAgent = CONTENT_AGENT_DOCS.find((agent) => agent.agentType === session?.currentAgent);
+  const generationMessage = session?.status === "queued"
+    ? "Waiting to start…"
+    : currentAgent
+      ? `Generating ${currentAgent.title}…`
+      : session?.message || "Preparing your blueprint…";
+  const startedAt = session?.startedAt;
+
+  useEffect(() => {
+    if (!isGenerating || !startedAt) {
+      setElapsedSeconds(null);
+      return;
+    }
+    const start = Date.parse(startedAt);
+    if (!Number.isFinite(start)) return;
+    const tick = () => setElapsedSeconds(Math.max(0, Math.floor((Date.now() - start) / 1000)));
+    tick();
+    const interval = window.setInterval(tick, 1000);
+    return () => window.clearInterval(interval);
+  }, [isGenerating, startedAt]);
 
   const PROMPT_EXAMPLES = [
     "A marketplace for freelance AI agents where companies post jobs and agents bid on them",
@@ -449,9 +470,14 @@ function NewProjectPageInner() {
       const genOptions = resolveGenerationModels(catalog);
       if (!genOptions.aiModel) throw new Error("No available AI model. Configure your agents in Agents / API.");
 
-      if (genOptions.configurationError) {
+      if (generationMode === "configured" && genOptions.configurationError) {
         throw new Error(genOptions.configurationError);
       }
+
+      const enabledAgents = resolveBlueprintScope(generationMode, genOptions.enabledAgents);
+      const agentModels = Object.fromEntries(enabledAgents.map(
+        (agent) => [agent, genOptions.agentModels[agent] || genOptions.aiModel!],
+      ));
 
       const project = await projectsAPI.createProject({
         name: title,
@@ -462,8 +488,8 @@ function NewProjectPageInner() {
       const { jobId } = await projectsAPI.startGeneration(project.id, {
         aiProvider: genOptions.aiProvider,
         aiModel: genOptions.aiModel,
-        enabledAgents: genOptions.enabledAgents,
-        agentModels: Object.fromEntries(genOptions.enabledAgents.map(agent => [agent, genOptions.agentModels[agent] || genOptions.aiModel!])),
+        enabledAgents,
+        agentModels,
         apiKey: genOptions.apiKey,
       });
 
@@ -472,16 +498,14 @@ function NewProjectPageInner() {
         jobId,
         idea: idea.trim(),
         title,
-        enabledAgents: genOptions.enabledAgents.length === 1 && genOptions.enabledAgents[0] !== "analyzer"
-          ? ["analyzer", ...genOptions.enabledAgents]
-          : genOptions.enabledAgents,
-        agentModels: Object.fromEntries(genOptions.enabledAgents.map(agent => [agent, genOptions.agentModels[agent] || genOptions.aiModel!])),
+        enabledAgents,
+        agentModels,
       });
 
       addProjectLocal({
         ...project,
         status: "generating",
-        progress: 2,
+        progress: 0,
       });
       setActiveProjectId(project.id);
       router.replace(`/dashboard/projects/new?project=${project.id}`, { scroll: false });
@@ -521,18 +545,21 @@ function NewProjectPageInner() {
     } finally { setIsStarting(false); }
   };
 
-  const handleDownloadAll = () => {
-    documents
-      .filter((doc) => doc.status === "ready" && doc.content)
-      .forEach((doc) => {
-      const blob = new Blob([doc.content], { type: "text/markdown" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `${doc.title.replace(/\s+/g, "_")}.md`;
-      a.click();
-      URL.revokeObjectURL(url);
-    });
+  const [zipBusy, setZipBusy] = useState(false);
+  const [zipError, setZipError] = useState("");
+  const downloadableDocuments = documents.filter((doc) => doc.status === "ready" && doc.content.trim());
+
+  const handleDownloadAll = async () => {
+    if (zipBusy || !downloadableDocuments.length) return;
+    setZipBusy(true);
+    setZipError("");
+    try {
+      await downloadMarkdownZip(session?.title || "Project", downloadableDocuments);
+    } catch {
+      setZipError("Could not prepare the document ZIP. Please try again.");
+    } finally {
+      setZipBusy(false);
+    }
   };
 
   const handleRefreshDomains = async () => {
@@ -580,14 +607,17 @@ function NewProjectPageInner() {
             <button
               type="button"
               className={styles.downloadAllBtn}
-              onClick={handleDownloadAll}
+              onClick={() => void handleDownloadAll()}
+              disabled={zipBusy || downloadableDocuments.length === 0}
             >
               <DownloadCloud size={15} />
-              <span>Download All Docs</span>
+              <span>{zipBusy ? "Preparing ZIP…" : "Download ZIP"}</span>
             </button>
           )}
         </div>
       </div>
+
+      {zipError && <p role="alert">{zipError}</p>}
 
       {/* ── Hero Prompt Area ── */}
       <div className={styles.heroSection}>
@@ -712,7 +742,23 @@ function NewProjectPageInner() {
             </button>
           </div>
         </motion.div>
-        <aside className={styles.creationConfig}><h2>Document agents</h2><p>Generation uses the enabled agents and their saved model assignments. Platform models are available without a personal API key.</p>{catalogLoading && <p role="status">Checking available models…</p>}{!catalogLoading && !catalog.length && <p role="alert">{catalogError || "No AI models available. Configure a provider in Agents / API."}</p>}<Link href="/dashboard/agents">Manage agents and models <ArrowUpRight size={14}/></Link><hr/><h3>From brief to blueprint</h3><ol><li>Analyze the project requirements</li><li>Run your enabled document agents</li><li>Review and export generated documents</li></ol></aside>
+        <aside className={styles.creationConfig}><h2>Document agents</h2>
+          {!isGenerating && <>
+          <label htmlFor="generation-mode">Blueprint scope</label>
+          <select
+            id="generation-mode"
+            value={generationMode}
+            onChange={(event) => setGenerationMode(event.target.value === "quick" ? "quick" : "configured")}
+          >
+            <option value="configured">Configured documents</option>
+            <option value="quick">Quick plan · 3 documents</option>
+          </select>
+          </>}
+          <p>{isGenerating
+            ? "Documents appear here as agents finish. You can safely leave this page."
+            : generationMode === "quick"
+            ? "Generate Project Analysis, Business Analysis and a PRD first. Add more from the project later."
+            : "Run your enabled agents with their saved model assignments. Platform models are available without a personal API key."}</p>{catalogLoading && <p role="status">Checking available models…</p>}{!catalogLoading && !catalog.length && <p role="alert">{catalogError || "No AI models available. Configure a provider in Agents / API."}</p>}<Link href="/dashboard/agents">Manage agents and models <ArrowUpRight size={14}/></Link><hr/><h3>From brief to blueprint</h3><ol><li>Analyze the project requirements</li><li>Run your enabled document agents</li><li>Review and export generated documents</li></ol></aside>
         </div>
       </div>
 
@@ -728,12 +774,16 @@ function NewProjectPageInner() {
             <div className={styles.genProgressInner}>
               <div className={styles.genStepRow}>
                 <Loader2 size={14} className={styles.spin} />
-                <span>{generationMessage}</span>
+                <span role="status">{generationMessage}</span>
                 <span className={styles.genPercent}>{Math.round(generationProgress)}%</span>
               </div>
               <div className={styles.genBar}>
-                <div className={styles.genBarFill} style={{ width: `${Math.max(generationProgress, 4)}%` }} />
+                <div className={styles.genBarFill} style={{ width: `${generationProgress}%` }} />
               </div>
+              <p className={styles.genElapsed}>
+                {elapsedSeconds !== null && `Elapsed: ${Math.floor(elapsedSeconds / 60)}m ${elapsedSeconds % 60}s. `}
+                You can leave and reopen this project while it runs.
+              </p>
             </div>
           </motion.div>
         )}

@@ -137,7 +137,7 @@ const documents = [
 
 const questions = [
   [
-    "What does PromptForge actually generate?",
+    "What does Forgerix generate?",
     "Engineering planning documents: project analysis, product requirements, architecture, database design, frontend and backend specifications, API specifications, security architecture, roadmaps, and coding prompts. Select the agents you need in the application.",
   ],
   [
@@ -145,8 +145,8 @@ const questions = [
     "Yes. Enable the document agents you want on the Agents / API page. An initial project analysis provides shared context for a new project; disabled document agents are not included.",
   ],
   [
-    "Can I use my own AI provider?",
-    "Yes. Add a supported provider API key on Agents / API. PromptForge detects the available models so you can configure your agents. Model access and provider charges depend on your key.",
+    "Do I need my own AI provider?",
+    "No. Start with any available platform model without adding a personal key. If you want to use your own provider, connect a supported key in Agents / API and select from its available models. Provider charges may apply.",
   ],
   [
     "Do I need to keep the generation page open?",
@@ -509,8 +509,8 @@ function Configuration() {
         selected
       </div>
       <p>
-        Illustrative controls. Available models are detected from your saved key
-        in the app.
+        Illustrative controls. The app shows available platform models and
+        models supported by your saved provider keys.
       </p>
     </div>
   );
@@ -875,7 +875,7 @@ export function LandingNarrative() {
               <em>an engineering plan.</em>
             </h2>
             <p>
-              The hard part is connecting the decisions. PromptForge turns your
+              The hard part is connecting the decisions. Forgerix turns your
               brief into a coordinated set of documents, so the product,
               architecture, and implementation start from the same place.
             </p>
@@ -1017,9 +1017,9 @@ export function LandingNarrative() {
               <em>Your call.</em>
             </h2>
             <p>
-              Bring a supported API key, explore its available models, and
-              choose which document agents run. Generate the pieces your project
-              needs.
+              Choose an available platform model or bring a supported API key.
+              Enable the document agents you need and follow their progress
+              as the work runs.
             </p>
             <AppEntryLink href="/dashboard/agents" className={s.textLink}>
               Configure your pipeline <ArrowUpRight size={17} />
@@ -1104,7 +1104,7 @@ export function LandingNarrative() {
           </nav>
         </div>
         <div className={s.footerBottom}>
-          <span>© {new Date().getFullYear()} PromptForge</span>
+          <span>© {new Date().getFullYear()} Forgerix</span>
           <span>Think it through. Then build.</span>
           <a href="#">Back to top ↑</a>
         </div>

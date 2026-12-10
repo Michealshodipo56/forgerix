@@ -36,6 +36,7 @@ export interface GenerationSession {
   status: GenerationJobStatus;
   progress: number;
   currentAgent?: string;
+  startedAt?: string;
   completedAgents: string[];
   failedAgents: string[];
   enabledAgents: string[];
@@ -127,12 +128,14 @@ async function resolveMatchedDomains(idea: string): Promise<{ title?: string; do
 
 export function GenerationProvider({ children }: { children: React.ReactNode }) {
   const { patchProjectLocal, refresh, projects } = useProjects();
-  const { addNotification } = useNotifications();
+  const { refreshNotifications } = useNotifications();
   const [sessions, setSessions] = useState<Record<string, GenerationSession>>({});
   const sourcesRef = useRef<Map<string, EventSource>>(new Map());
   const pollsRef = useRef<Map<string, number>>(new Map());
   const sessionsRef = useRef<Record<string, GenerationSession>>({});
   const finishingRef = useRef<Set<string>>(new Set());
+  const watermarksRef = useRef(new Map<string, { timestamp: string; sequence: number }>());
+  const documentFetchesRef = useRef(new Set<string>());
   const hydratedRef = useRef(false);
 
   useEffect(() => {
@@ -169,15 +172,52 @@ export function GenerationProvider({ children }: { children: React.ReactNode }) 
 
   const refreshDocuments = useCallback(
     async (session: GenerationSession, job: Partial<ProjectGenerationJob>, jobComplete = false) => {
-      let apiDocs: Awaited<ReturnType<typeof projectsAPI.getProjectDocuments>> = [];
+      const projectId = session.projectId;
+      if (job.jobId && job.jobId !== session.jobId) return;
+      if (sessionsRef.current[projectId]?.jobId !== session.jobId) return;
+
+      const timestamp = job.updatedAt ?? job.timestamp ?? "";
+      const status = job.status ?? session.status;
+      const fetchKey = `${session.jobId}:${timestamp}:${status}`;
+      if (documentFetchesRef.current.has(fetchKey)) return;
+
+      const watermark = watermarksRef.current.get(projectId);
+      if (watermark && timestamp < watermark.timestamp) return;
+      const sequence = (watermark?.sequence ?? 0) + 1;
+      watermarksRef.current.set(projectId, { timestamp, sequence });
+
+      const progress = job.progress ?? session.progress;
+      updateSession(projectId, {
+        currentAgent: job.currentAgent,
+        startedAt: job.startedAt ?? session.startedAt,
+        enabledAgents: job.enabledAgents?.length ? job.enabledAgents : session.enabledAgents,
+        progress,
+        tokensUsed: job.totalTokens ?? session.tokensUsed,
+        status,
+        message: job.message,
+        error: job.error,
+      });
+      patchProjectLocal(projectId, {
+        status: status === "completed" ? "completed" : status === "failed" ? "failed" : status === "cancelled" ? "draft" : "generating",
+        progress,
+      });
+
+      let apiDocs: Awaited<ReturnType<typeof projectsAPI.getProjectDocuments>>;
+      documentFetchesRef.current.add(fetchKey);
       try {
-        apiDocs = await projectsAPI.getProjectDocuments(session.projectId, { skipCache: true });
+        apiDocs = await projectsAPI.getProjectDocuments(projectId, { skipCache: true });
       } catch {
-        apiDocs = [];
+        // Keep the documents already visible; a transient fetch error isn't data loss.
+        return;
+      } finally {
+        documentFetchesRef.current.delete(fetchKey);
       }
 
+      if (sessionsRef.current[projectId]?.jobId !== session.jobId ||
+          watermarksRef.current.get(projectId)?.sequence !== sequence) return;
+
       const documents = buildGenerationDocs({
-        enabledAgents: session.enabledAgents,
+        enabledAgents: job.enabledAgents?.length ? job.enabledAgents : session.enabledAgents,
         completedAgents: job.completedAgents || session.completedAgents,
         failedAgents: job.failedAgents || session.failedAgents,
         currentAgent: job.currentAgent,
@@ -187,26 +227,10 @@ export function GenerationProvider({ children }: { children: React.ReactNode }) 
         jobFailed: job.status === "failed" || job.status === "cancelled",
       });
 
-      updateSession(session.projectId, {
+      updateSession(projectId, {
         documents,
-        completedAgents: job.completedAgents || session.completedAgents,
-        failedAgents: job.failedAgents || session.failedAgents,
-        currentAgent: job.currentAgent,
-        progress: job.progress ?? session.progress,
-        tokensUsed: job.totalTokens ?? session.tokensUsed,
-        status: (job.status as GenerationJobStatus) || session.status,
-        message: job.message,
-        error: job.error,
-      });
-
-      patchProjectLocal(session.projectId, {
-        status:
-          job.status === "completed"
-            ? "completed"
-            : job.status === "failed" || job.status === "cancelled"
-              ? "failed"
-              : "generating",
-        progress: job.progress ?? session.progress,
+        completedAgents: job.completedAgents ?? session.completedAgents,
+        failedAgents: job.failedAgents ?? session.failedAgents,
       });
     },
     [patchProjectLocal, updateSession],
@@ -223,29 +247,10 @@ export function GenerationProvider({ children }: { children: React.ReactNode }) 
         await refreshDocuments(session, job, !failed);
       }
 
-      if (!failed && session) {
-        addNotification({
-          title: "Blueprint Synthesized ✓",
-          sub: `"${session.title}" project blueprint generated successfully!`,
-          link: `/dashboard/projects/${projectId}`,
-          type: "project",
-        });
-        const availableDomain = session.domains.find((d) => d.available === true);
-        if (availableDomain) {
-          addNotification({
-            title: "Domain Name Available!",
-            sub: availableDomain.price
-              ? `${availableDomain.name} is available (~${availableDomain.price} typical)`
-              : `${availableDomain.name} is available — check registrar for pricing`,
-            link: `/dashboard/projects/${projectId}`,
-            type: "domain",
-          });
-        }
-      }
-
+      void refreshNotifications();
       void refresh();
     },
-    [addNotification, refresh, refreshDocuments, stopListening],
+    [refresh, refreshDocuments, refreshNotifications, stopListening],
   );
 
   const connectJob = useCallback(
@@ -266,11 +271,13 @@ export function GenerationProvider({ children }: { children: React.ReactNode }) 
           try {
             const update = JSON.parse(event.data) as ProjectGenerationJob;
             const latest = sessionsRef.current[session.projectId] || session;
-            void refreshDocuments(latest, update, update.status === "completed");
+            if (latest.jobId !== update.jobId || finishingRef.current.has(session.projectId)) return;
             if (update.status === "completed") {
               void finishSession(session.projectId, update, false);
             } else if (update.status === "failed" || update.status === "cancelled") {
               void finishSession(session.projectId, update, true);
+            } else {
+              void refreshDocuments(latest, update);
             }
           } catch {
             /* ignore malformed SSE */
@@ -292,11 +299,13 @@ export function GenerationProvider({ children }: { children: React.ReactNode }) 
               const { job } = await projectsAPI.getProjectGeneration(session.projectId);
               if (!job) return;
               const latest = sessionsRef.current[session.projectId] || session;
-              void refreshDocuments(latest, job, job.status === "completed");
+              if (latest.jobId !== job.jobId || finishingRef.current.has(session.projectId)) return;
               if (job.status === "completed") {
                 void finishSession(session.projectId, job, false);
               } else if (job.status === "failed" || job.status === "cancelled") {
                 void finishSession(session.projectId, job, true);
+              } else {
+                void refreshDocuments(latest, job);
               }
             } catch {
               /* keep polling */
@@ -313,6 +322,7 @@ export function GenerationProvider({ children }: { children: React.ReactNode }) 
     (input: StartSessionInput) => {
       stopListening(input.projectId);
       finishingRef.current.delete(input.projectId);
+      watermarksRef.current.delete(input.projectId);
       const previous = sessionsRef.current[input.projectId];
       const session: GenerationSession = {
         projectId: input.projectId,
@@ -320,7 +330,8 @@ export function GenerationProvider({ children }: { children: React.ReactNode }) 
         idea: input.idea,
         title: input.title,
         status: "running",
-        progress: 2,
+        progress: 0,
+        startedAt: new Date().toISOString(),
         completedAgents: [],
         failedAgents: [],
         enabledAgents: input.enabledAgents,
@@ -345,7 +356,7 @@ export function GenerationProvider({ children }: { children: React.ReactNode }) 
 
       patchProjectLocal(input.projectId, {
         status: "generating",
-        progress: 2,
+        progress: 0,
       });
 
       connectJob(session);
@@ -412,6 +423,7 @@ export function GenerationProvider({ children }: { children: React.ReactNode }) 
           status: job.status,
           progress: job.progress || 0,
           currentAgent: job.currentAgent,
+          startedAt: job.startedAt,
           completedAgents: job.completedAgents || [],
           failedAgents: job.failedAgents || [],
           enabledAgents,
@@ -448,6 +460,7 @@ export function GenerationProvider({ children }: { children: React.ReactNode }) 
         });
 
         if (job.status === "running" || job.status === "queued") {
+          patchProjectLocal(projectId, { status: "generating", progress: job.progress });
           connectJob(session);
         }
 
@@ -456,7 +469,7 @@ export function GenerationProvider({ children }: { children: React.ReactNode }) 
         return sessionsRef.current[projectId] ?? null;
       }
     },
-    [connectJob],
+    [connectJob, patchProjectLocal],
   );
 
   useEffect(() => {

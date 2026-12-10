@@ -6,7 +6,7 @@ import { RevealItem, RevealStagger } from "./RevealStagger";
 const stats = [
   { value: "11+", label: ["AI AGENTS", "PIPELINE"] },
   { value: "10+", label: ["DOCUMENT", "TYPES"] },
-  { value: "5MIN", label: ["IDEA TO", "BLUEPRINT"] },
+  { value: "LIVE", label: ["GENERATION", "PROGRESS"] },
   { value: "∞", label: ["POSSIBILITIES", "UNLOCKED"] },
 ];
 

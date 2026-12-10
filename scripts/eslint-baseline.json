@@ -1,0 +1,688 @@
+{
+  "apps/api/src/index.ts": {
+    "@typescript-eslint/no-floating-promises: Promises must be awaited, end with a call to .catch, end with a call to .then with a rejection handler or be explicitly marked as ignored with the `void` operator.": 1,
+    "@typescript-eslint/no-unused-vars: 'authRateLimit' is defined but never used. Allowed unused vars must match /^_/u.": 1
+  },
+  "apps/api/src/middleware/audit-log.ts": {
+    "@typescript-eslint/no-explicit-any: Unexpected any. Specify a different type.": 5,
+    "@typescript-eslint/no-misused-promises: Promise returned in function argument where a void return was expected.": 1,
+    "@typescript-eslint/no-unsafe-assignment: Unsafe assignment of an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .sub on an `any` value.": 1
+  },
+  "apps/api/src/middleware/rate-limit.ts": {
+    "@typescript-eslint/no-explicit-any: Unexpected any. Specify a different type.": 3,
+    "@typescript-eslint/no-floating-promises: Promises must be awaited, end with a call to .catch, end with a call to .then with a rejection handler or be explicitly marked as ignored with the `void` operator.": 4,
+    "@typescript-eslint/no-unsafe-assignment: Unsafe assignment of an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .sub on an `any` value.": 3
+  },
+  "apps/api/src/routes/auth.ts": {
+    "@typescript-eslint/await-thenable: Unexpected `await` of a non-Promise (non-\"Thenable\") value.": 1
+  },
+  "apps/api/src/routes/billing.ts": {
+    "@typescript-eslint/await-thenable: Unexpected `await` of a non-Promise (non-\"Thenable\") value.": 10,
+    "@typescript-eslint/no-explicit-any: Unexpected any. Specify a different type.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .rawBody on an `any` value.": 1
+  },
+  "apps/api/src/routes/documents.ts": {
+    "@typescript-eslint/await-thenable: Unexpected `await` of a non-Promise (non-\"Thenable\") value.": 6
+  },
+  "apps/api/src/routes/domains.ts": {
+    "@typescript-eslint/await-thenable: Unexpected `await` of a non-Promise (non-\"Thenable\") value.": 1
+  },
+  "apps/api/src/routes/export.ts": {
+    "@typescript-eslint/await-thenable: Unexpected `await` of a non-Promise (non-\"Thenable\") value.": 4,
+    "@typescript-eslint/no-floating-promises: Promises must be awaited, end with a call to .catch, end with a call to .then with a rejection handler or be explicitly marked as ignored with the `void` operator.": 6,
+    "@typescript-eslint/no-unsafe-assignment: Unsafe assignment of an `any` value.": 2,
+    "@typescript-eslint/no-unused-vars: 'user' is assigned a value but never used. Allowed unused vars must match /^_/u.": 1
+  },
+  "apps/api/src/routes/generation.ts": {
+    "@typescript-eslint/await-thenable: Unexpected `await` of a non-Promise (non-\"Thenable\") value.": 6,
+    "@typescript-eslint/no-explicit-any: Unexpected any. Specify a different type.": 1,
+    "@typescript-eslint/no-floating-promises: Promises must be awaited, end with a call to .catch, end with a call to .then with a rejection handler or be explicitly marked as ignored with the `void` operator.": 1,
+    "@typescript-eslint/no-unsafe-argument: Unsafe argument of type `any` assigned to a parameter of type `AgentType[]`.": 1
+  },
+  "apps/api/src/routes/health.ts": {
+    "@typescript-eslint/await-thenable: Unexpected `await` of a non-Promise (non-\"Thenable\") value.": 4
+  },
+  "apps/api/src/routes/models.test.ts": {
+    "@typescript-eslint/require-await: Async method 'json' has no 'await' expression.": 1
+  },
+  "apps/api/src/routes/naming.ts": {
+    "@typescript-eslint/await-thenable: Unexpected `await` of a non-Promise (non-\"Thenable\") value.": 1
+  },
+  "apps/api/src/routes/profile.ts": {
+    "@typescript-eslint/await-thenable: Unexpected `await` of a non-Promise (non-\"Thenable\") value.": 10
+  },
+  "apps/api/src/routes/projects.ts": {
+    "@typescript-eslint/await-thenable: Unexpected `await` of a non-Promise (non-\"Thenable\") value.": 10
+  },
+  "apps/api/src/routes/prompts.ts": {
+    "@typescript-eslint/await-thenable: Unexpected `await` of a non-Promise (non-\"Thenable\") value.": 1
+  },
+  "apps/api/src/routes/settings.ts": {
+    "@typescript-eslint/await-thenable: Unexpected `await` of a non-Promise (non-\"Thenable\") value.": 13,
+    "@typescript-eslint/no-explicit-any: Unexpected any. Specify a different type.": 1,
+    "@typescript-eslint/no-floating-promises: Promises must be awaited, end with a call to .catch, end with a call to .then with a rejection handler or be explicitly marked as ignored with the `void` operator.": 2,
+    "@typescript-eslint/no-unsafe-argument: Unsafe argument of type `any` assigned to a parameter of type `Partial<SettingsExportData>`.": 1,
+    "@typescript-eslint/no-unsafe-assignment: Unsafe assignment of an `any` value.": 1,
+    "@typescript-eslint/no-unused-vars: 'UpdateAIProviderRequest' is defined but never used. Allowed unused vars must match /^_/u.": 1,
+    "@typescript-eslint/no-unused-vars: 'UpdateModelPreferenceRequest' is defined but never used. Allowed unused vars must match /^_/u.": 1
+  },
+  "apps/api/src/routes/share.ts": {
+    "@typescript-eslint/await-thenable: Unexpected `await` of a non-Promise (non-\"Thenable\") value.": 8,
+    "@typescript-eslint/no-explicit-any: Unexpected any. Specify a different type.": 1,
+    "@typescript-eslint/no-unsafe-argument: Unsafe argument of type `any` assigned to a parameter of type `Partial<{ access: \"view\" | \"comment\" | \"edit\"; password: string; expiresAt: Date; allowedEmails: string[]; isActive: boolean; }>`.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .expiresAt on an `any` value.": 1
+  },
+  "apps/api/src/routes/teams.ts": {
+    "@typescript-eslint/await-thenable: Unexpected `await` of a non-Promise (non-\"Thenable\") value.": 6
+  },
+  "apps/api/src/scripts/seed-billing.ts": {
+    "@typescript-eslint/no-explicit-any: Unexpected any. Specify a different type.": 1,
+    "@typescript-eslint/no-unsafe-argument: Unsafe argument of type `any` assigned to a parameter of type `{ name: string | SQL<unknown> | Placeholder<string, any>; id: string | SQL<unknown> | Placeholder<string, any>; priceMonthly: number | SQL<unknown> | Placeholder<...>; ... 9 more ...; sortOrder?: number | ... 1 more ... | Placeholder<...>; }`.": 1
+  },
+  "apps/api/src/services/agents/analyzer-agent.test.ts": {
+    "@typescript-eslint/require-await: Async method 'generate' has no 'await' expression.": 1
+  },
+  "apps/api/src/services/agents/analyzer-agent.ts": {
+    "@typescript-eslint/no-explicit-any: Unexpected any. Specify a different type.": 1
+  },
+  "apps/api/src/services/agents/api-agent.test.ts": {
+    "@typescript-eslint/unbound-method: Avoid referencing unbound methods which may cause unintentional scoping of `this`.\nIf your function does not access `this`, you can annotate it with `this: void`, or consider using an arrow function instead.": 1
+  },
+  "apps/api/src/services/agents/api-agent.ts": {
+    "@typescript-eslint/no-unsafe-assignment: Unsafe assignment of an `any` value.": 8,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .authentication on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .base_url on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .endpoints on an `any` value.": 3,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .error_responses on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .pagination_strategy on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .rate_limiting on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .version on an `any` value.": 1
+  },
+  "apps/api/src/services/agents/architecture-agent.test.ts": {
+    "@typescript-eslint/unbound-method: Avoid referencing unbound methods which may cause unintentional scoping of `this`.\nIf your function does not access `this`, you can annotate it with `this: void`, or consider using an arrow function instead.": 6
+  },
+  "apps/api/src/services/agents/architecture-agent.ts": {
+    "@typescript-eslint/no-unsafe-assignment: Unsafe assignment of an `any` value.": 27,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .apis on an `any` value.": 4,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .architecture_pattern on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .auth on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .backend on an `any` value.": 4,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .database on an `any` value.": 3,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .decision_rationale on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .frontend on an `any` value.": 6,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .infrastructure on an `any` value.": 4,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .scalability on an `any` value.": 5,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .security_considerations on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .storage on an `any` value.": 2
+  },
+  "apps/api/src/services/agents/business-analysis-agent.ts": {
+    "@typescript-eslint/no-explicit-any: Unexpected any. Specify a different type.": 3,
+    "@typescript-eslint/no-unsafe-assignment: Unsafe assignment of an `any` value.": 18,
+    "@typescript-eslint/no-unsafe-call: Unsafe call of an `any` typed value.": 4,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .assumptions on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .business_goals on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .complexity on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .core_features on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .market_overview on an `any` value.": 5,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .mission on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .mitigation on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .problem_statement on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .project_type on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .risk on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .risks on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .severity on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .similar_products on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .success_criteria on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .target_users on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .value_proposition on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .vision on an `any` value.": 2,
+    "@typescript-eslint/no-unused-vars: 'bizModelSection' is assigned a value but never used. Allowed unused vars must match /^_/u.": 1,
+    "no-useless-escape: Unnecessary escape character: \\..": 1,
+    "no-useless-escape: Unnecessary escape character: \\*.": 1
+  },
+  "apps/api/src/services/agents/database-agent.test.ts": {
+    "@typescript-eslint/no-unsafe-assignment: Unsafe spread of an `any` value in an array.": 1,
+    "@typescript-eslint/unbound-method: Avoid referencing unbound methods which may cause unintentional scoping of `this`.\nIf your function does not access `this`, you can annotate it with `this: void`, or consider using an arrow function instead.": 2
+  },
+  "apps/api/src/services/agents/database-agent.ts": {
+    "@typescript-eslint/no-unsafe-assignment: Unsafe assignment of an `any` value.": 6,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .database_type on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .design_notes on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .indexes on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .relationships on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .tables on an `any` value.": 3
+  },
+  "apps/api/src/services/agents/document-rules.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion: This assertion is unnecessary since it does not change the type of the expression.": 1,
+    "@typescript-eslint/no-unsafe-return: Unsafe return of an `any` typed value.": 1
+  },
+  "apps/api/src/services/agents/json-utils.ts": {
+    "@typescript-eslint/no-unused-vars: 'lastError' is assigned a value but never used. Allowed unused vars must match /^_/u.": 1
+  },
+  "apps/api/src/services/agents/naming-agent.ts": {
+    "@typescript-eslint/no-unsafe-assignment: Unsafe assignment of an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .candidates on an `any` value.": 1
+  },
+  "apps/api/src/services/agents/prd-agent.test.ts": {
+    "@typescript-eslint/require-await: Async method 'generate' has no 'await' expression.": 1
+  },
+  "apps/api/src/services/agents/prd-agent.ts": {
+    "@typescript-eslint/no-unsafe-assignment: Unsafe assignment of an `any` value.": 10,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .assumptions on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .functional_requirements on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .goals on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .non_functional_requirements on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .out_of_scope on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .overview on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .success_metrics on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .title on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .user_stories on an `any` value.": 2
+  },
+  "apps/api/src/services/agents/prompt-enhancer-agent.ts": {
+    "@typescript-eslint/no-unsafe-assignment: Unsafe assignment of an `any` value.": 4,
+    "@typescript-eslint/no-unsafe-call: Unsafe call of an `any` typed value.": 4,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .assumptions on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .enhanced_prompt on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .improvements_applied on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .quality_score on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .slice on an `any` value.": 1
+  },
+  "apps/api/src/services/agents/prompt-generator-agent.test.ts": {
+    "@typescript-eslint/unbound-method: Avoid referencing unbound methods which may cause unintentional scoping of `this`.\nIf your function does not access `this`, you can annotate it with `this: void`, or consider using an arrow function instead.": 1
+  },
+  "apps/api/src/services/agents/prompt-generator-agent.ts": {
+    "@typescript-eslint/no-explicit-any: Unexpected any. Specify a different type.": 12,
+    "@typescript-eslint/no-unsafe-assignment: Unsafe assignment of an `any` value.": 20,
+    "@typescript-eslint/no-unsafe-call: Unsafe call of an `any` typed value.": 9,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .auth on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .backend on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .code_style_guidelines on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .coding_prompts on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .complexity on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .cursor_blueprint on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .cursor_rules on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .database on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .database_type on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .debugging_prompts on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .frontend on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .general_instructions on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .goals on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .join on an `any` value.": 3,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .length on an `any` value.": 3,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .map on an `any` value.": 3,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .mitigation on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .optimization_prompts on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .out_of_scope on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .project_context_summary on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .project_type on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .rawMarkdown on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .severity on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .threat on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .threat_model on an `any` value.": 2
+  },
+  "apps/api/src/services/agents/review-document-agent.test.ts": {
+    "@typescript-eslint/no-explicit-any: Unexpected any. Specify a different type.": 1,
+    "@typescript-eslint/no-unnecessary-type-assertion: This assertion is unnecessary since it does not change the type of the expression.": 1,
+    "@typescript-eslint/no-unsafe-argument: Unsafe argument of type `any` assigned to a parameter of type `ProjectContext`.": 1,
+    "@typescript-eslint/no-unsafe-assignment: Unsafe assignment of an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .model on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .responseFormat on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access [0] on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access [1] on an `any` value.": 5,
+    "@typescript-eslint/unbound-method: Avoid referencing unbound methods which may cause unintentional scoping of `this`.\nIf your function does not access `this`, you can annotate it with `this: void`, or consider using an arrow function instead.": 1
+  },
+  "apps/api/src/services/agents/review-document-agent.ts": {
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .rawMarkdown on an `any` value.": 2
+  },
+  "apps/api/src/services/agents/roadmap-agent.test.ts": {
+    "@typescript-eslint/unbound-method: Avoid referencing unbound methods which may cause unintentional scoping of `this`.\nIf your function does not access `this`, you can annotate it with `this: void`, or consider using an arrow function instead.": 1
+  },
+  "apps/api/src/services/agents/roadmap-agent.ts": {
+    "@typescript-eslint/no-explicit-any: Unexpected any. Specify a different type.": 11,
+    "@typescript-eslint/no-unsafe-assignment: Unsafe assignment of an `any` value.": 18,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .architecture_pattern on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .complexity on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .deployment_strategy on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .implementation_strategy on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .project_timeline on an `any` value.": 3,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .project_type on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .risk_mitigation on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .stories on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .success_metrics on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .team_requirements on an `any` value.": 5,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .technical_milestones on an `any` value.": 2
+  },
+  "apps/api/src/services/agents/security-agent.test.ts": {
+    "@typescript-eslint/unbound-method: Avoid referencing unbound methods which may cause unintentional scoping of `this`.\nIf your function does not access `this`, you can annotate it with `this: void`, or consider using an arrow function instead.": 1
+  },
+  "apps/api/src/services/agents/security-agent.ts": {
+    "@typescript-eslint/no-explicit-any: Unexpected any. Specify a different type.": 6,
+    "@typescript-eslint/no-unsafe-assignment: Unsafe assignment of an `any` value.": 6
+  },
+  "apps/api/src/services/agents/user-stories-agent.test.ts": {
+    "@typescript-eslint/unbound-method: Avoid referencing unbound methods which may cause unintentional scoping of `this`.\nIf your function does not access `this`, you can annotate it with `this: void`, or consider using an arrow function instead.": 6
+  },
+  "apps/api/src/services/agents/user-stories-agent.ts": {
+    "@typescript-eslint/no-unsafe-assignment: Unsafe assignment of an `any` value.": 5,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .epics on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .personas on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .sprint_suggestions on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .stories on an `any` value.": 2
+  },
+  "apps/api/src/services/agents/validation-agent.test.ts": {
+    "@typescript-eslint/unbound-method: Avoid referencing unbound methods which may cause unintentional scoping of `this`.\nIf your function does not access `this`, you can annotate it with `this: void`, or consider using an arrow function instead.": 1
+  },
+  "apps/api/src/services/agents/validation-agent.ts": {
+    "@typescript-eslint/no-explicit-any: Unexpected any. Specify a different type.": 14,
+    "@typescript-eslint/no-unsafe-assignment: Unsafe assignment of an `any` value.": 12,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .architecture_pattern on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .completeness_analysis on an `any` value.": 5,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .consistency_checks on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .endpoints on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .final_recommendations on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .overall_consistency_score on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .pages on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .quality_assessment on an `any` value.": 3,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .services on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .stories on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .tables on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .validation_issues on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .validation_summary on an `any` value.": 1
+  },
+  "apps/api/src/services/ai/openrouter.ts": {
+    "@typescript-eslint/no-unused-vars: 'OpenRouterResponse' is defined but never used. Allowed unused vars must match /^_/u.": 1
+  },
+  "apps/api/src/services/ai/provider-config.ts": {
+    "@typescript-eslint/no-unsafe-return: Unsafe return of an `any` typed value.": 1
+  },
+  "apps/api/src/services/ai/resolve-user-provider.ts": {
+    "@typescript-eslint/require-await: Async function 'resolveDefaultModel' has no 'await' expression.": 1
+  },
+  "apps/api/src/services/ai/unified-catalog.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion: This assertion is unnecessary since it does not change the type of the expression.": 1
+  },
+  "apps/api/src/services/billing/billing-service.ts": {
+    "@typescript-eslint/no-explicit-any: Unexpected any. Specify a different type.": 15,
+    "@typescript-eslint/no-redundant-type-constituents: 'any' overrides all other types in this union type.": 1,
+    "@typescript-eslint/no-unsafe-argument: Unsafe argument of type `any` assigned to a parameter of type `string | SQLWrapper`.": 4,
+    "@typescript-eslint/no-unsafe-assignment: Unsafe assignment of an `any` value.": 36,
+    "@typescript-eslint/no-unsafe-call: Unsafe call of an `any` typed value.": 9,
+    "@typescript-eslint/no-unsafe-call: Unsafe construction of an any type value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .billingPortal on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .cancel_at_period_end on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .canceled_at on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .card on an `any` value.": 4,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .checkout on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .current_period_end on an `any` value.": 3,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .current_period_start on an `any` value.": 3,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .customer on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .customers on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .data on an `any` value.": 5,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .default on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .id on an `any` value.": 5,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .metadata on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .paymentMethods on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .status on an `any` value.": 3,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .subscription on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .subscriptions on an `any` value.": 3,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .type on an `any` value.": 3,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .url on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .webhooks on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-return: Unsafe return of an `any` typed value.": 1,
+    "@typescript-eslint/no-unused-vars: 'action' is defined but never used. Allowed unused args must match /^_/u.": 1,
+    "@typescript-eslint/no-unused-vars: 'userId' is defined but never used. Allowed unused args must match /^_/u.": 1,
+    "@typescript-eslint/no-var-requires: Require statement not part of import statement.": 1,
+    "@typescript-eslint/require-await: Async method 'checkPlanLimits' has no 'await' expression.": 1
+  },
+  "apps/api/src/services/billing/types.ts": {
+    "@typescript-eslint/no-explicit-any: Unexpected any. Specify a different type.": 1
+  },
+  "apps/api/src/services/documents/document-store.ts": {
+    "@typescript-eslint/no-explicit-any: Unexpected any. Specify a different type.": 44,
+    "@typescript-eslint/no-unsafe-argument: Unsafe argument of type `any` assigned to a parameter of type `\"business_analysis\" | \"prd\" | \"user_stories\" | \"architecture\" | \"roadmap\" | SQLWrapper | \"database_schema\" | \"backend_spec\" | \"frontend_spec\" | \"api_spec\" | \"security_spec\" | ... 5 more ... | \"devops_pipeline\"`.": 4,
+    "@typescript-eslint/no-unsafe-argument: Unsafe argument of type `any` assigned to a parameter of type `string`.": 10,
+    "@typescript-eslint/no-unsafe-argument: Unsafe spread of an `any` type.": 1,
+    "@typescript-eslint/no-unsafe-assignment: Unsafe assignment of an `any` value.": 8,
+    "@typescript-eslint/no-unsafe-assignment: Unsafe assignment of type `any[]` to a variable of type `string[]`.": 1,
+    "@typescript-eslint/no-unsafe-call: Unsafe call of an `any` typed value.": 194,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .acceptance_criteria on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .affected_documents on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .api_security on an `any` value.": 4,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .apis on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .architecture_pattern on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .assumptions on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .auth on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .auth_required on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .authentication on an `any` value.": 3,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .authentication_flow on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .authentication_security on an `any` value.": 4,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .authorization_security on an `any` value.": 3,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .backend on an `any` value.": 3,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .base_url on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .best_practices on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .business_goals on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .business_logic_notes on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .check_name on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .code on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .code_style_guidelines on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .coding_prompts on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .completeness_analysis on an `any` value.": 4,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .completion_criteria on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .complexity on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .compliance on an `any` value.": 3,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .components on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .consistency_checks on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .constraints on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .context_instructions on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .core_features on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .cursor_blueprint on an `any` value.": 3,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .cursor_rules on an `any` value.": 3,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .data_security on an `any` value.": 4,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .database on an `any` value.": 4,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .database_type on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .debugging_prompts on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .decision_rationale on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .deliverables on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .dependencies on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .deployment_strategy on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .description on an `any` value.": 8,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .design_notes on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .details on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .documents_involved on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .duration_weeks on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .endpoints on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .epic on an `any` value.": 3,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .epics on an `any` value.": 3,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .error_handling on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .error_responses on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .estimated_effort on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .fields on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .final_recommendations on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .focus on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .frontend on an `any` value.": 4,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .functional_requirements on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .general_instructions on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .goals on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .id on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .implementation_strategy on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .indexes on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .infrastructure on an `any` value.": 4,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .infrastructure_security on an `any` value.": 4,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .join on an `any` value.": 81,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .length on an `any` value.": 5,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .likelihood on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .map on an `any` value.": 12,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .market_overview on an `any` value.": 4,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .message on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .method on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .middleware on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .mission on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .mitigation on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .name on an `any` value.": 11,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .name_suggestions on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .non_functional_requirements on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .optimization_prompts on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .out_of_scope on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .overall_consistency_score on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .overview on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .pages on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .pagination_strategy on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .pain_points on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .path on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .performance_optimizations on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .persona on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .personas on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .phase_number on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .priority on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .problem_statement on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .project_context_summary on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .project_timeline on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .project_type on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .prompt on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .props on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .purpose on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .quality_assessment on an `any` value.": 3,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .rate_limit on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .rate_limiting on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .rawMarkdown on an `any` value.": 24,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .recommendation on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .relationships on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .request_body on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .response on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .responsibility on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .risk on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .risk_mitigation on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .risks on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .role on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .route on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .routing_strategy on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .scalability on an `any` value.": 3,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .security_checklist on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .security_considerations on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .services on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .severity on an `any` value.": 5,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .similar_products on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .sprint_number on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .sprint_suggestions on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .state_management on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .status on an `any` value.": 3,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .storage on an `any` value.": 3,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .stories on an `any` value.": 4,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .stories_count on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .story on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .story_ids on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .story_points on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .styling_approach on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .success_criteria on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .success_metrics on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .tables on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .target_users on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .team_requirements on an `any` value.": 3,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .tech_proficiency on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .tech_suggestions on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .technical_milestones on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .threat on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .threat_model on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .title on an `any` value.": 3,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .tool on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .total_points on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .toUpperCase on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .type on an `any` value.": 3,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .user_stories on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .validation_issues on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .validation_strategy on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .validation_summary on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .value_proposition on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .version on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .vision on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-return: Unsafe return of an `any` typed value.": 9
+  },
+  "apps/api/src/services/documents/review-document-store.test.ts": {
+    "@typescript-eslint/no-explicit-any: Unexpected any. Specify a different type.": 1,
+    "@typescript-eslint/no-unsafe-argument: Unsafe argument of type `any` assigned to a parameter of type `{ title: string; createdAt: Date; updatedAt: Date; id: string; isActive: boolean; projectId: string; jobId: string; agentExecutionId: string; documentType: \"business_analysis\" | ... 14 more ... | \"devops_pipeline\"; version: number; content: string; metadata: unknown; }`.": 1,
+    "@typescript-eslint/no-unsafe-assignment: Unsafe assignment of an `any` value.": 1
+  },
+  "apps/api/src/services/export/export-service.ts": {
+    "@typescript-eslint/no-base-to-string: 'contentHtml' may use Object's default stringification format ('[object Object]') when stringified.": 1,
+    "@typescript-eslint/no-explicit-any: Unexpected any. Specify a different type.": 4,
+    "@typescript-eslint/no-unsafe-assignment: Unsafe assignment of an `any` value.": 1,
+    "@typescript-eslint/no-unused-vars: 'documents' is defined but never used. Allowed unused vars must match /^_/u.": 1,
+    "@typescript-eslint/no-unused-vars: 'jobId' is defined but never used. Allowed unused args must match /^_/u.": 3,
+    "@typescript-eslint/no-unused-vars: 'nanoid' is defined but never used. Allowed unused vars must match /^_/u.": 1,
+    "@typescript-eslint/no-unused-vars: 'Page' is defined but never used. Allowed unused vars must match /^_/u.": 1,
+    "@typescript-eslint/restrict-plus-operands: Invalid operand for a '+' operation. Operands must each be a number or string, allowing a string + any of: `any`, `boolean`, `null`, `RegExp`, `undefined`. Got `Promise<string>`.": 1,
+    "@typescript-eslint/restrict-template-expressions: Invalid type \"never\" of template literal expression.": 1,
+    "prefer-const: 'downloadUrl' is never reassigned. Use 'const' instead.": 1
+  },
+  "apps/api/src/services/export/types.ts": {
+    "@typescript-eslint/no-explicit-any: Unexpected any. Specify a different type.": 2
+  },
+  "apps/api/src/services/pipeline/agent-execution-tracker.ts": {
+    "@typescript-eslint/no-explicit-any: Unexpected any. Specify a different type.": 2,
+    "@typescript-eslint/no-unsafe-assignment: Unsafe assignment of an `any` value.": 1
+  },
+  "apps/api/src/services/pipeline/context-builder.ts": {
+    "@typescript-eslint/no-explicit-any: Unexpected any. Specify a different type.": 2,
+    "@typescript-eslint/no-unsafe-assignment: Unsafe assignment of an `any` value.": 1
+  },
+  "apps/api/src/services/pipeline/orchestrator.ts": {
+    "@typescript-eslint/no-explicit-any: Unexpected any. Specify a different type.": 5,
+    "@typescript-eslint/no-floating-promises: Promises must be awaited, end with a call to .catch, end with a call to .then with a rejection handler or be explicitly marked as ignored with the `void` operator.": 8,
+    "@typescript-eslint/no-unsafe-argument: Unsafe argument of type `any` assigned to a parameter of type `{}`.": 1,
+    "@typescript-eslint/no-unsafe-assignment: Unsafe assignment of an `any` value.": 185,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .rawMarkdown on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .usage on an `any` value.": 1,
+    "no-constant-condition: Unexpected constant condition.": 1
+  },
+  "apps/api/src/services/pipeline/queue-manager.ts": {
+    "@typescript-eslint/no-explicit-any: Unexpected any. Specify a different type.": 1
+  },
+  "apps/api/src/services/pipeline/review-document-dispatch.test.ts": {
+    "@typescript-eslint/no-explicit-any: Unexpected any. Specify a different type.": 2,
+    "@typescript-eslint/no-unsafe-assignment: Unsafe assignment of an `any` value.": 3,
+    "@typescript-eslint/no-unsafe-call: Unsafe call of an `any` typed value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .data on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .errors on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .executeAgent on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .model on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .success on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .tokensUsed on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access [0] on an `any` value.": 1,
+    "@typescript-eslint/require-await: Async method 'getUserAIProviders' has no 'await' expression.": 1
+  },
+  "apps/api/src/services/pipeline/review-document-selection.test.ts": {
+    "@typescript-eslint/no-explicit-any: Unexpected any. Specify a different type.": 2,
+    "@typescript-eslint/no-unsafe-argument: Unsafe argument of type `any` assigned to a parameter of type `\"security\" | \"roadmap\" | \"scalability\" | \"testing\" | \"devops\"`.": 1,
+    "@typescript-eslint/no-unsafe-assignment: Unsafe assignment of an `any` value.": 1
+  },
+  "apps/api/src/services/pipeline/types.ts": {
+    "@typescript-eslint/no-explicit-any: Unexpected any. Specify a different type.": 6
+  },
+  "apps/api/src/services/settings/settings-service.ts": {
+    "@typescript-eslint/no-explicit-any: Unexpected any. Specify a different type.": 13,
+    "@typescript-eslint/no-unnecessary-type-assertion: This assertion is unnecessary since it does not change the type of the expression.": 2,
+    "@typescript-eslint/no-unsafe-argument: Unsafe argument of type `any` assigned to a parameter of type `\"database\" | \"analyzer\" | \"business_analysis\" | \"prd\" | \"user_stories\" | \"architecture\" | \"backend\" | \"frontend\" | \"api\" | \"security\" | \"roadmap\" | \"prompt_generator\" | \"validation\" | \"scalability\" | \"testing\" | \"devops\" | SQLWrapper`.": 2,
+    "@typescript-eslint/no-unsafe-argument: Unsafe argument of type `any` assigned to a parameter of type `{ userId?: string | SQL<unknown> | PgColumn<ColumnBaseConfig<ColumnDataType, string>, {}, {}>; providerId?: string | SQL<unknown> | PgColumn<...>; ... 11 more ...; rateLimits?: unknown; }`.": 1,
+    "@typescript-eslint/no-unsafe-assignment: Unsafe assignment of an `any` value.": 13,
+    "@typescript-eslint/no-unsafe-call: Unsafe call of an `any` typed value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .agentType on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .apiKey on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .createdAt on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .customInstructions on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .id on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .isActive on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .maxTokens on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .modelId on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .providerId on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .retryAttempts on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .temperature on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .timeout on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .updatedAt on an `any` value.": 1,
+    "@typescript-eslint/no-unused-vars: 'apiKey' is assigned a value but never used. Allowed unused vars must match /^_/u.": 1,
+    "@typescript-eslint/no-unused-vars: 'apiKey' is defined but never used. Allowed unused args must match /^_/u.": 1,
+    "@typescript-eslint/no-unused-vars: 'bcrypt' is defined but never used. Allowed unused vars must match /^_/u.": 1
+  },
+  "apps/api/src/services/settings/types.ts": {
+    "@typescript-eslint/no-explicit-any: Unexpected any. Specify a different type.": 6
+  },
+  "apps/api/src/services/share/share-service.ts": {
+    "@typescript-eslint/no-explicit-any: Unexpected any. Specify a different type.": 1,
+    "@typescript-eslint/no-unsafe-argument: Unsafe argument of type `any` assigned to a parameter of type `{ projectId?: string | SQL<unknown> | PgColumn<ColumnBaseConfig<ColumnDataType, string>, {}, {}>; createdBy?: string | SQL<unknown> | PgColumn<...>; ... 10 more ...; lastAccessedAt?: SQL<...> | ... 1 more ... | PgColumn<...>; }`.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .password on an `any` value.": 1
+  },
+  "apps/api/src/test/billing-service.test.ts": {
+    "@typescript-eslint/no-explicit-any: Unexpected any. Specify a different type.": 9,
+    "@typescript-eslint/no-unsafe-argument: Unsafe argument of type `any` assigned to a parameter of type `PgSelectBuilder<SelectedFields, \"db\">`.": 1,
+    "@typescript-eslint/no-unsafe-argument: Unsafe argument of type `any` assigned to a parameter of type `UserSubscription`.": 2,
+    "@typescript-eslint/no-unsafe-argument: Unsafe argument of type `any` assigned to a parameter of type `UserUsage`.": 2,
+    "@typescript-eslint/no-unsafe-assignment: Unsafe assignment of an `any` value.": 3,
+    "@typescript-eslint/no-unsafe-call: Unsafe call of an `any` typed value.": 3,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .calculateTokenCost on an `any` value.": 3,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .stripe on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-return: Unsafe return of an `any` typed value.": 1,
+    "@typescript-eslint/unbound-method: Avoid referencing unbound methods which may cause unintentional scoping of `this`.\nIf your function does not access `this`, you can annotate it with `this: void`, or consider using an arrow function instead.": 1
+  },
+  "apps/api/src/test/integration/api.test.ts": {
+    "@typescript-eslint/no-explicit-any: Unexpected any. Specify a different type.": 2,
+    "@typescript-eslint/no-unsafe-assignment: Unsafe assignment of an `any` value.": 5,
+    "@typescript-eslint/no-unsafe-call: Unsafe call of an `any` typed value.": 3,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .jwtVerify on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .send on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .status on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .success on an `any` value.": 1,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .token on an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .user on an `any` value.": 1,
+    "@typescript-eslint/require-await: Async arrow function has no 'await' expression.": 3
+  },
+  "apps/api/src/test/rate-limit.test.ts": {
+    "@typescript-eslint/no-explicit-any: Unexpected any. Specify a different type.": 3,
+    "@typescript-eslint/no-unsafe-argument: Unsafe argument of type `any` assigned to a parameter of type `FastifyRequest<RouteGenericInterface, RawServerDefault, IncomingMessage, FastifySchema, FastifyTypeProviderDefault, unknown, FastifyBaseLogger, ResolveFastifyRequestType<...>>`.": 4,
+    "@typescript-eslint/no-unsafe-assignment: Unsafe assignment of an `any` value.": 2,
+    "@typescript-eslint/no-unsafe-call: Unsafe call of an `any` typed value.": 2,
+    "@typescript-eslint/no-unsafe-member-access: Unsafe member access .getKey on an `any` value.": 2
+  },
+  "apps/web/src/app/(dashboard)/dashboard/agents/AgentActivity.tsx": {
+    "@typescript-eslint/no-unnecessary-type-assertion: This assertion is unnecessary since it does not change the type of the expression.": 1
+  },
+  "apps/web/src/app/(dashboard)/dashboard/agents/page.tsx": {
+    "@typescript-eslint/no-unused-vars: 'AVAILABLE_MODELS_STORAGE_KEY' is assigned a value but never used. Allowed unused vars must match /^_/u.": 1,
+    "@typescript-eslint/no-unused-vars: 'Zap' is defined but never used. Allowed unused vars must match /^_/u.": 1
+  },
+  "apps/web/src/app/(dashboard)/dashboard/domains/page.tsx": {
+    "@typescript-eslint/no-unused-vars: 'Globe' is defined but never used. Allowed unused vars must match /^_/u.": 1,
+    "@typescript-eslint/no-unused-vars: 'MARKET_TRENDS' is assigned a value but never used. Allowed unused vars must match /^_/u.": 1,
+    "@typescript-eslint/no-unused-vars: 'TrendingUp' is defined but never used. Allowed unused vars must match /^_/u.": 1
+  },
+  "apps/web/src/app/(dashboard)/dashboard/projects/new/page.tsx": {
+    "@typescript-eslint/no-unnecessary-type-assertion: This assertion is unnecessary since it does not change the type of the expression.": 4,
+    "@typescript-eslint/no-unused-vars: 'ChevronDown' is defined but never used. Allowed unused vars must match /^_/u.": 1,
+    "@typescript-eslint/no-unused-vars: 'ChevronUp' is defined but never used. Allowed unused vars must match /^_/u.": 1,
+    "@typescript-eslint/no-unused-vars: 'DocCard' is defined but never used. Allowed unused vars must match /^_/u.": 1,
+    "@typescript-eslint/no-unused-vars: 'DocModal' is defined but never used. Allowed unused vars must match /^_/u.": 1,
+    "@typescript-eslint/no-unused-vars: 'DomainRow' is defined but never used. Allowed unused vars must match /^_/u.": 1,
+    "@typescript-eslint/no-unused-vars: 'domains' is assigned a value but never used. Allowed unused vars must match /^_/u.": 1,
+    "@typescript-eslint/no-unused-vars: 'ExternalLink' is defined but never used. Allowed unused vars must match /^_/u.": 1,
+    "@typescript-eslint/no-unused-vars: 'Globe' is defined but never used. Allowed unused vars must match /^_/u.": 1,
+    "@typescript-eslint/no-unused-vars: 'handleDownloadDoc' is assigned a value but never used. Allowed unused vars must match /^_/u.": 1,
+    "@typescript-eslint/no-unused-vars: 'handleRefreshDomains' is assigned a value but never used. Allowed unused vars must match /^_/u.": 1,
+    "@typescript-eslint/no-unused-vars: 'tokensUsed' is assigned a value but never used. Allowed unused vars must match /^_/u.": 1
+  },
+  "apps/web/src/app/(dashboard)/dashboard/projects/page.tsx": {
+    "@typescript-eslint/no-unused-vars: 'ConfirmModal' is defined but never used. Allowed unused vars must match /^_/u.": 1,
+    "@typescript-eslint/no-unused-vars: 'handleDeleteConfirm' is assigned a value but never used. Allowed unused vars must match /^_/u.": 1
+  },
+  "apps/web/src/app/(dashboard)/help/page.tsx": {
+    "@typescript-eslint/no-unused-vars: 'CheckCircle2' is defined but never used. Allowed unused vars must match /^_/u.": 1,
+    "@typescript-eslint/no-unused-vars: 'FileText' is defined but never used. Allowed unused vars must match /^_/u.": 1,
+    "@typescript-eslint/no-unused-vars: 'HelpCircle' is defined but never used. Allowed unused vars must match /^_/u.": 1,
+    "@typescript-eslint/no-unused-vars: 'Key' is defined but never used. Allowed unused vars must match /^_/u.": 1,
+    "@typescript-eslint/no-unused-vars: 'Users' is defined but never used. Allowed unused vars must match /^_/u.": 1
+  },
+  "apps/web/src/app/(dashboard)/templates/page.tsx": {
+    "@typescript-eslint/no-unused-vars: 'Layers' is defined but never used. Allowed unused vars must match /^_/u.": 1
+  },
+  "apps/web/src/components/domains/MatchedDomains.tsx": {
+    "@typescript-eslint/no-unnecessary-type-assertion: This assertion is unnecessary since it does not change the type of the expression.": 2
+  },
+  "apps/web/src/components/landing/LandingDashboard.tsx": {
+    "@typescript-eslint/no-unused-vars: 'ArrowUpRight' is defined but never used. Allowed unused vars must match /^_/u.": 1,
+    "@typescript-eslint/no-unused-vars: 'CheckCircle2' is defined but never used. Allowed unused vars must match /^_/u.": 1,
+    "@typescript-eslint/no-unused-vars: 'Clock' is defined but never used. Allowed unused vars must match /^_/u.": 1,
+    "@typescript-eslint/no-unused-vars: 'Plus' is defined but never used. Allowed unused vars must match /^_/u.": 1
+  },
+  "apps/web/src/components/landing/LandingTrustModels.tsx": {
+    "@typescript-eslint/no-unused-vars: 'ClaudeLogo' is defined but never used. Allowed unused vars must match /^_/u.": 1,
+    "@typescript-eslint/no-unused-vars: 'GeminiLogo' is defined but never used. Allowed unused vars must match /^_/u.": 1,
+    "@typescript-eslint/no-unused-vars: 'GptLogo' is defined but never used. Allowed unused vars must match /^_/u.": 1,
+    "@typescript-eslint/no-unused-vars: 'OpenRouterLogo' is defined but never used. Allowed unused vars must match /^_/u.": 1,
+    "@typescript-eslint/no-unused-vars: 'Plus' is defined but never used. Allowed unused vars must match /^_/u.": 1
+  },
+  "apps/web/src/context/GenerationContext.tsx": {
+    "@typescript-eslint/no-unnecessary-type-assertion: This assertion is unnecessary since it does not change the type of the expression.": 1
+  },
+  "apps/web/src/lib/auth/server.ts": {
+    "@typescript-eslint/no-unnecessary-type-assertion: This assertion is unnecessary since it does not change the type of the expression.": 2
+  }
+}

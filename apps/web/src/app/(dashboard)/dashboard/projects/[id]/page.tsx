@@ -19,6 +19,7 @@ import {
   Plus,
   RefreshCw,
   Server,
+  Github,
   Share2,
   Smartphone,
   Sparkles,
@@ -32,6 +33,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { DocumentViewer } from "@/components/documents/DocumentViewer";
 import { MatchedDomains } from "@/components/domains/MatchedDomains";
 import { RepositoryExportDialog } from "@/components/export/RepositoryExportDialog";
+import { ShareProjectDialog } from "@/components/export/ShareProjectDialog";
 import { ConfirmModal } from "@/components/feedback/ConfirmModal";
 import { Modal } from "@/components/feedback/Modal";
 import { useToast } from "@/components/feedback/Toast";
@@ -202,6 +204,7 @@ export default function ProjectDetailPage() {
   const [addDocLoading, setAddDocLoading] = useState<string | null>(null);
   const [regenerateAllConfirmOpen, setRegenerateAllConfirmOpen] = useState(false);
   const [regenerateAfterSaveOpen, setRegenerateAfterSaveOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const [repositoryExportOpen, setRepositoryExportOpen] = useState(false);
 
   const showToast = (
@@ -714,7 +717,8 @@ export default function ProjectDetailPage() {
             <button
               type="button"
               className={styles.outlineBtn}
-              onClick={() => showToast("Share feature coming soon")}
+              onClick={() => setShareOpen(true)}
+              disabled={!documents.some((doc) => doc.isActive !== false && doc.content.trim())}
             >
               <Share2 size={14} />
               Share
@@ -724,8 +728,8 @@ export default function ProjectDetailPage() {
               className={styles.outlineBtn}
               onClick={() => setRepositoryExportOpen(true)}
             >
-              <Download size={14} />
-              Export
+              <Github size={14} />
+              Export to GitHub
             </button>
             <button
               type="button"
@@ -1562,6 +1566,7 @@ export default function ProjectDetailPage() {
         onCancel={() => setRegenerateAfterSaveOpen(false)}
       />
 
+      {shareOpen && <ShareProjectDialog projectId={project.id} projectName={project.name} onClose={() => setShareOpen(false)} />}
       <RepositoryExportDialog
         isOpen={repositoryExportOpen}
         onClose={() => setRepositoryExportOpen(false)}

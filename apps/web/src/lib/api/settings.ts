@@ -114,8 +114,8 @@ export const settingsApi = {
   /**
    * Get user settings
    */
-  async getUserSettings(): Promise<{ success: boolean; data: UserSettings }> {
-    return apiCall("/settings");
+  async getUserSettings(signal?: AbortSignal): Promise<{ success: boolean; data: UserSettings }> {
+    return apiCall("/settings", { signal });
   },
 
   /**
@@ -132,13 +132,14 @@ export const settingsApi = {
     notifications?: Partial<UserSettings["notifications"]>;
     privacy?: Partial<UserSettings["privacy"]>;
     preferences?: Partial<UserSettings["preferences"]>;
-  }): Promise<{
+  }, signal?: AbortSignal): Promise<{
     success: boolean;
     data: UserSettings;
     message: string;
   }> {
     return apiCall("/settings", {
       method: "PATCH",
+      signal,
       body: JSON.stringify(updates),
     });
   },
@@ -146,9 +147,10 @@ export const settingsApi = {
   /**
    * Reset user settings to defaults
    */
-  async resetUserSettings(): Promise<{ success: boolean; message: string }> {
+  async resetUserSettings(signal?: AbortSignal): Promise<{ success: boolean; message: string }> {
     return apiCall("/settings/reset", {
       method: "POST",
+      signal,
     });
   },
 

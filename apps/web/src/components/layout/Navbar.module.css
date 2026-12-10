@@ -464,12 +464,18 @@
   .right {
     gap: 8px;
   }
-  /* Search + export are non-essential chrome at phone widths — the sidebar
-     menu, notifications, and account menu are what actually need to fit. */
+  /* Keep the export action reachable without adding another text label on phones. */
   .searchBox {
     display: none;
   }
   .exportBtn {
+    display: inline-flex;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+  }
+  .exportBtn span {
     display: none;
   }
 }

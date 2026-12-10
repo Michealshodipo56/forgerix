@@ -19,7 +19,7 @@ const resources = [
   {
     icon: Rocket,
     title: "Getting Started",
-    desc: "Go from idea to first blueprint in under five minutes.",
+    desc: "Start with a focused three-document plan or run your configured blueprint.",
     tag: "Guide",
   },
   {

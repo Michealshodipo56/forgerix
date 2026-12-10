@@ -22,6 +22,7 @@ import { ChangePasswordModal } from "@/components/settings/ChangePasswordModal";
 import { useUsage } from "@/context/UsageContext";
 import { useAvailableModels } from "@/hooks/useAvailableModels";
 import { profileApi, resolveAssetUrl, type UserProfile, type UserSession } from "@/lib/api/profile";
+import { forgetAllRepositoryCredentials } from "@/lib/api/repositoryExport";
 import { settingsApi, type UserSettings } from "@/lib/api/settings";
 import { teamsApi, type TeamView, type TeamMemberView } from "@/lib/api/teams";
 import { useAuth } from "@/lib/auth";
@@ -240,7 +241,7 @@ export default function SettingsPage() {
 
   const handleInviteMember = async (email: string) => {
     try {
-      const { inviteId } = await teamsApi.createInvite({ email: email || undefined, role: "editor" });
+      const { inviteId } = await teamsApi.createInvite({ email: email.trim() || undefined, role: "editor" });
       const inviteUrl = `${window.location.origin}/invite/${inviteId}`;
       setInviteModalOpen(false);
       await loadTeam();
@@ -351,6 +352,7 @@ export default function SettingsPage() {
   const [deleteAccountOpen, setDeleteAccountOpen] = useState(false);
 
   const handleDeleteAccount = async () => {
+    await forgetAllRepositoryCredentials();
     const origin = typeof window !== "undefined" ? window.location.origin : "";
     const result = await authClient.deleteUser({
       callbackURL: origin ? `${origin}/login` : "/login",
@@ -783,6 +785,7 @@ export default function SettingsPage() {
         label="Email (optional, for your reference)"
         placeholder="teammate@company.com"
         type="email"
+        required={false}
         confirmLabel="Create Invite Link"
         validate={(value) =>
           !value || /\S+@\S+\.\S+/.test(value) ? null : "Enter a valid email address."

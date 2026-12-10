@@ -1,157 +1,160 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
-export interface NotificationItem {
-  id: string;
-  title: string;
-  sub: string;
-  timestamp: string;
-  read: boolean;
-  link?: string;
-  type: "project" | "domain" | "system" | "mail";
-}
+import {
+  notificationsApi,
+  type NotificationInbox,
+  type NotificationItem,
+} from "@/lib/api/notifications";
+import { useAuth } from "@/lib/auth";
+
+export type { NotificationItem };
 
 interface NotificationsContextType {
   notifications: NotificationItem[];
   unreadCount: number;
   hasUnread: boolean;
   isShaking: boolean;
-  addNotification: (item: Omit<NotificationItem, "id" | "timestamp" | "read">) => void;
-  markAsRead: (id: string) => void;
-  markAllAsRead: () => void;
-  clearAll: () => void;
+  isLoading: boolean;
+  error: string | null;
+  refreshNotifications: () => Promise<void>;
+  markAsRead: (id: string) => Promise<void>;
+  markAllAsRead: () => Promise<void>;
+  clearAll: () => Promise<void>;
 }
 
-const INITIAL_NOTIFICATIONS: NotificationItem[] = [
-  {
-    id: "welcome-1",
-    title: "Welcome to PromptForge",
-    sub: "Initialize your first AI project blueprint to get started",
-    timestamp: "Just now",
-    read: false,
-    link: "/dashboard/projects/new",
-    type: "system",
-  },
-  {
-    id: "welcome-2",
-    title: "Connect your AI provider",
-    sub: "Add your own API key to power generation, prompts, and domain brainstorming",
-    timestamp: "5m ago",
-    read: false,
-    link: "/dashboard/agents",
-    type: "system",
-  },
-];
+const emptyInbox: NotificationInbox = { items: [], unreadCount: 0 };
+const NotificationsContext = createContext<
+  NotificationsContextType | undefined
+>(undefined);
 
-const STORAGE_KEY = "promptforge_notifications";
-
-const NotificationsContext = createContext<NotificationsContextType | undefined>(undefined);
-
-export function NotificationsProvider({ children }: { children: React.ReactNode }) {
-  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
-  const [isShaking, setIsShaking] = useState(false);
-  const [isLoaded, setIsLoaded] = useState(false);
-
-  // Load from localStorage
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        setNotifications(JSON.parse(saved));
-      } else {
-        setNotifications(INITIAL_NOTIFICATIONS);
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(INITIAL_NOTIFICATIONS));
-      }
-    } catch {
-      setNotifications(INITIAL_NOTIFICATIONS);
-    }
-    setIsLoaded(true);
-  }, []);
-
-  // Save to localStorage
-  const saveNotifications = (items: NotificationItem[]) => {
-    setNotifications(items);
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
-    } catch (e) {
-      console.error("Failed to save notifications to localStorage", e);
-    }
-  };
-
-  const triggerShake = useCallback(() => {
-    setIsShaking(true);
-    setTimeout(() => {
-      setIsShaking(false);
-    }, 1200);
-  }, []);
-
-  const addNotification = useCallback(
-    (item: Omit<NotificationItem, "id" | "timestamp" | "read">) => {
-      const newNotif: NotificationItem = {
-        ...item,
-        id: `notif_${Date.now()}_${Math.random().toString(36).substr(2, 4)}`,
-        timestamp: "Just now",
-        read: false,
-      };
-
-      setNotifications((prev) => {
-        const updated = [newNotif, ...prev];
-        try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-        } catch (e) {
-          console.error("Failed to update notifications in storage", e);
-        }
-        return updated;
-      });
-
-      triggerShake();
-    },
-    [triggerShake]
+export function NotificationsProvider({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const { user } = useAuth();
+  const accountId = user?.id ?? null;
+  // Remount subscribers on identity changes so a previous account's state or
+  // pending generation callback cannot appear in the new account.
+  return (
+    <AccountNotifications
+      key={accountId ?? "anonymous"}
+      signedIn={Boolean(accountId)}
+    >
+      {children}
+    </AccountNotifications>
   );
+}
 
-  const markAsRead = useCallback((id: string) => {
-    setNotifications((prev) => {
-      const updated = prev.map((n) => (n.id === id ? { ...n, read: true } : n));
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-      } catch (e) {
-        console.error("Failed to update notification in storage", e);
+function AccountNotifications({
+  children,
+  signedIn,
+}: {
+  children: React.ReactNode;
+  signedIn: boolean;
+}) {
+  const [inbox, setInbox] = useState(emptyInbox);
+  const [isLoading, setIsLoading] = useState(signedIn);
+  const [error, setError] = useState<string | null>(null);
+  const [isShaking, setIsShaking] = useState(false);
+  const accountRequest = useRef<AbortController | null>(null);
+  const fetchVersion = useRef(0);
+  const previousUnread = useRef<number | null>(null);
+  const shakeTimer = useRef<number>();
+
+  const refreshNotifications = useCallback(async () => {
+    const controller = accountRequest.current;
+    if (!controller) return;
+    const version = ++fetchVersion.current;
+    try {
+      const { data } = await notificationsApi.list(controller.signal);
+      if (controller.signal.aborted || version !== fetchVersion.current) return;
+      if (
+        previousUnread.current !== null &&
+        data.unreadCount > previousUnread.current
+      ) {
+        setIsShaking(true);
+        window.clearTimeout(shakeTimer.current);
+        shakeTimer.current = window.setTimeout(() => setIsShaking(false), 1200);
       }
-      return updated;
-    });
-  }, []);
-
-  const markAllAsRead = useCallback(() => {
-    setNotifications((prev) => {
-      const updated = prev.map((n) => ({ ...n, read: true }));
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-      } catch (e) {
-        console.error("Failed to mark all as read", e);
+      previousUnread.current = data.unreadCount;
+      setInbox(data);
+      setError(null);
+    } catch {
+      if (!controller.signal.aborted && version === fetchVersion.current) {
+        setError("Could not load notifications. Try refreshing.");
       }
-      return updated;
-    });
+    } finally {
+      if (!controller.signal.aborted && version === fetchVersion.current)
+        setIsLoading(false);
+    }
   }, []);
 
-  const clearAll = useCallback(() => {
-    saveNotifications([]);
-  }, []);
+  useEffect(() => {
+    // Never read the old device-wide inbox: its entries have no owner marker.
+    try {
+      localStorage.removeItem("promptforge_notifications");
+    } catch {
+      /* Storage may be disabled. */
+    }
+    if (!signedIn) return;
+    const controller = new AbortController();
+    accountRequest.current = controller;
 
-  const unreadCount = isLoaded ? notifications.filter((n) => !n.read).length : 0;
-  const hasUnread = unreadCount > 0;
+    const checkVisibleInbox = () => {
+      if (!document.hidden) void refreshNotifications();
+    };
+    checkVisibleInbox();
+    const interval = window.setInterval(checkVisibleInbox, 30_000);
+    document.addEventListener("visibilitychange", checkVisibleInbox);
+
+    return () => {
+      controller.abort();
+      accountRequest.current = null;
+      window.clearInterval(interval);
+      window.clearTimeout(shakeTimer.current);
+      document.removeEventListener("visibilitychange", checkVisibleInbox);
+    };
+  }, [signedIn, refreshNotifications]);
+
+  const changeInbox = useCallback(
+    async (operation: (signal: AbortSignal) => Promise<unknown>) => {
+      const controller = accountRequest.current;
+      if (!controller) return;
+      try {
+        await operation(controller.signal);
+        if (!controller.signal.aborted) await refreshNotifications();
+      } catch {
+        if (!controller.signal.aborted)
+          setError("Could not update notifications. Please try again.");
+      }
+    },
+    [refreshNotifications],
+  );
 
   return (
     <NotificationsContext.Provider
       value={{
-        notifications,
-        unreadCount,
-        hasUnread,
+        notifications: inbox.items,
+        unreadCount: inbox.unreadCount,
+        hasUnread: inbox.unreadCount > 0,
         isShaking,
-        addNotification,
-        markAsRead,
-        markAllAsRead,
-        clearAll,
+        isLoading,
+        error,
+        refreshNotifications,
+        markAsRead: (id) =>
+          changeInbox((signal) => notificationsApi.markAsRead(id, signal)),
+        markAllAsRead: () => changeInbox(notificationsApi.markAllAsRead),
+        clearAll: () => changeInbox(notificationsApi.clear),
       }}
     >
       {children}
@@ -161,8 +164,9 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
 
 export function useNotifications() {
   const context = useContext(NotificationsContext);
-  if (!context) {
-    throw new Error("useNotifications must be used within a NotificationsProvider");
-  }
+  if (!context)
+    throw new Error(
+      "useNotifications must be used within a NotificationsProvider",
+    );
   return context;
 }

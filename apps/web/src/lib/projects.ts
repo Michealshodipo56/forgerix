@@ -56,6 +56,8 @@ export interface ProjectGenerationJob {
   message?: string;
   error?: string;
   timestamp: string;
+  startedAt?: string;
+  updatedAt?: string;
 }
 
 export interface ProjectDocument {

@@ -124,9 +124,9 @@ export function LandingHero() {
         </h1>
 
         <p className={styles.heroSubText}>
-          PromptForge is an AI-powered project planner that turns your idea into
+          Forgerix (PromptForge) is an AI project planner that turns your idea into
           PRDs, architecture, database schemas, API specs, and cursor-ready
-          prompts — in minutes.
+          prompts, with progress you can follow.
         </p>
 
         <div className={styles.ctaGroup}>
