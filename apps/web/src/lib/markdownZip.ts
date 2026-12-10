@@ -45,16 +45,19 @@ export async function createMarkdownZip(
   return archive.generateAsync({ type: "blob", compression: "DEFLATE" });
 }
 
-export async function downloadMarkdownZip(
-  title: string,
-  documents: readonly MarkdownZipDocument[],
+export function projectZipFilename(title: string): string {
+  return `${safeBasename(title, "Project")}-documents.zip`;
+}
+
+export function downloadProjectArchive(
+  archive: Blob,
+  filename: string,
   container: HTMLElement = document.body,
-): Promise<void> {
-  const archive = await createMarkdownZip(documents);
+): void {
   const url = URL.createObjectURL(archive);
   const anchor = document.createElement("a");
   anchor.href = url;
-  anchor.download = `${safeBasename(title, "Project")}-documents.zip`;
+  anchor.download = filename;
   container.appendChild(anchor);
   try {
     anchor.click();
@@ -62,4 +65,32 @@ export async function downloadMarkdownZip(
     anchor.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 30000);
   }
+}
+
+export async function shareProjectArchive(
+  archive: Blob,
+  filename: string,
+  target: Pick<Navigator, "canShare" | "share"> = navigator,
+): Promise<"shared" | "cancelled" | "unavailable"> {
+  if (typeof target.share !== "function" || typeof target.canShare !== "function" || typeof File === "undefined") {
+    return "unavailable";
+  }
+  const data = { files: [new File([archive], filename, { type: "application/zip" })] };
+  try {
+    if (!target.canShare(data)) return "unavailable";
+    // Call share before an await so the picker receives the user's click activation.
+    await target.share(data);
+    return "shared";
+  } catch (error) {
+    return error instanceof Error && error.name === "AbortError" ? "cancelled" : "unavailable";
+  }
+}
+
+export async function downloadMarkdownZip(
+  title: string,
+  documents: readonly MarkdownZipDocument[],
+  container: HTMLElement = document.body,
+): Promise<void> {
+  const archive = await createMarkdownZip(documents);
+  downloadProjectArchive(archive, projectZipFilename(title), container);
 }

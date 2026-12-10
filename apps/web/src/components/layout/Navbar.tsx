@@ -94,12 +94,12 @@ export function Navbar({ onMenuClick, className, onSearchChange }: NavbarProps) 
           type="button"
           className={styles.exportBtn}
           ref={exportTrigger}
-          aria-label="Export project documents"
+          aria-label="Download project documents as a ZIP"
           aria-haspopup="dialog"
           onClick={() => setExportOpen(true)}
         >
           <Download size={13} />
-          <span>Export</span>
+          <span>Download ZIP</span>
         </button>
         {exportOpen && (
           <ProjectZipDialog

@@ -19,7 +19,8 @@ import {
   Plus,
   RefreshCw,
   Server,
-  GitFork,
+  Github,
+  Share2,
   Smartphone,
   Sparkles,
   AlertCircle,
@@ -32,6 +33,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { DocumentViewer } from "@/components/documents/DocumentViewer";
 import { MatchedDomains } from "@/components/domains/MatchedDomains";
 import { RepositoryExportDialog } from "@/components/export/RepositoryExportDialog";
+import { ShareProjectDialog } from "@/components/export/ShareProjectDialog";
 import { ConfirmModal } from "@/components/feedback/ConfirmModal";
 import { Modal } from "@/components/feedback/Modal";
 import { useToast } from "@/components/feedback/Toast";
@@ -42,7 +44,6 @@ import { useGeneration } from "@/context/GenerationContext";
 import { readAgentGenerationOptions } from "@/lib/agentPipeline";
 import { normalizeDomain } from "@/lib/applyDomainChecks";
 import { withoutIdeaMashes } from "@/lib/brandDomains";
-import { downloadMarkdownZip } from "@/lib/markdownZip";
 import type { Domain } from "@/lib/domainDecoration";
 import { projectsAPI, type Project, type ProjectDocument } from "@/lib/projects";
 
@@ -203,7 +204,7 @@ export default function ProjectDetailPage() {
   const [addDocLoading, setAddDocLoading] = useState<string | null>(null);
   const [regenerateAllConfirmOpen, setRegenerateAllConfirmOpen] = useState(false);
   const [regenerateAfterSaveOpen, setRegenerateAfterSaveOpen] = useState(false);
-  const [zipBusy, setZipBusy] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const [repositoryExportOpen, setRepositoryExportOpen] = useState(false);
 
   const showToast = (
@@ -473,19 +474,6 @@ export default function ProjectDetailPage() {
     }
   };
 
-  const handleDownloadZip = async () => {
-    if (!project || zipBusy) return;
-    setZipBusy(true);
-    try {
-      const latest = await projectsAPI.getProjectDocuments(project.id, { skipCache: true });
-      await downloadMarkdownZip(project.name, latest.filter(({ isActive }) => isActive !== false));
-    } catch (error) {
-      showToast(error instanceof Error ? error.message : "Could not download the project", "error");
-    } finally {
-      setZipBusy(false);
-    }
-  };
-
   const handleDownloadDocument = (doc: ProjectDocument) => {
     if (!doc.content) {
       showToast("Nothing to download yet — generate this document first.");
@@ -729,19 +717,19 @@ export default function ProjectDetailPage() {
             <button
               type="button"
               className={styles.outlineBtn}
-              onClick={() => void handleDownloadZip()}
-              disabled={zipBusy || !documents.some((doc) => doc.isActive !== false && doc.content.trim())}
+              onClick={() => setShareOpen(true)}
+              disabled={!documents.some((doc) => doc.isActive !== false && doc.content.trim())}
             >
-              <Download size={14} />
-              {zipBusy ? "Preparing ZIP…" : "Download ZIP"}
+              <Share2 size={14} />
+              Share
             </button>
             <button
               type="button"
               className={styles.outlineBtn}
               onClick={() => setRepositoryExportOpen(true)}
             >
-              <GitFork size={14} />
-              Export to repository
+              <Github size={14} />
+              Export to GitHub
             </button>
             <button
               type="button"
@@ -1578,6 +1566,7 @@ export default function ProjectDetailPage() {
         onCancel={() => setRegenerateAfterSaveOpen(false)}
       />
 
+      {shareOpen && <ShareProjectDialog projectId={project.id} projectName={project.name} onClose={() => setShareOpen(false)} />}
       <RepositoryExportDialog
         isOpen={repositoryExportOpen}
         onClose={() => setRepositoryExportOpen(false)}

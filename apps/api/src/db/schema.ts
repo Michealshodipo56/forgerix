@@ -587,6 +587,16 @@ export const userIntegrations = pgTable("user_integrations", {
   uniqueUserIntegration: unique().on(table.userId, table.integrationKey),
 }));
 
+/** Encrypted PATs for repository exports. Never return ciphertext through the API. */
+export const repositoryCredentials = pgTable("repository_credentials", {
+  userId: text("user_id").notNull(),
+  provider: varchar("provider", { length: 16 }).notNull(),
+  ciphertext: text("ciphertext").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => ({
+  ownerProvider: primaryKey({ columns: [table.userId, table.provider] }),
+}));
+
 // ─── Sharing ─────────────────────────────────────────────────────────────────
 
 export const shareAccessEnum = pgEnum("share_access_level", [

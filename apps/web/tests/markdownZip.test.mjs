@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import JSZip from "jszip";
 
-import { createMarkdownZip, downloadMarkdownZip } from "../src/lib/markdownZip.ts";
+import { createMarkdownZip, downloadMarkdownZip, projectZipFilename, shareProjectArchive } from "../src/lib/markdownZip.ts";
 
 test("bundles all ready Markdown files into a single valid ZIP", async () => {
   const zip = await createMarkdownZip([
@@ -61,4 +61,35 @@ test("starts exactly one download even when several documents are ready", async 
   assert.equal(anchor.remove.mock.callCount(), 1);
   const revoke = schedule.mock.calls[0].arguments[0];
   revoke();
+});
+
+test("shares exactly one valid ZIP and no public URL", async () => {
+  const archive = await createMarkdownZip([
+    { title: "PRD", content: "Requirements" },
+    { title: "Architecture", content: "Design" },
+  ]);
+  let sent;
+  const share = shareProjectArchive(archive, projectZipFilename("Sample Project"), {
+    canShare: ({ files }) => files.length === 1,
+    share: async (data) => { sent = data; },
+  });
+  assert.equal(sent.files[0].type, "application/zip");
+  assert.equal(await share, "shared");
+  assert.equal(sent.files[0].name, "Sample Project-documents.zip");
+  assert.equal(sent.url, undefined);
+  const zip = await JSZip.loadAsync(await sent.files[0].arrayBuffer(), { checkCRC32: true });
+  assert.deepEqual(Object.keys(zip.files), ["PRD.md", "Architecture.md"]);
+});
+
+test("does not start a download when share is cancelled; unsupported sharing remains distinguishable", async () => {
+  const archive = new Blob(["zip"], { type: "application/zip" });
+  assert.equal(await shareProjectArchive(archive, "project.zip", {}), "unavailable");
+  assert.equal(await shareProjectArchive(archive, "project.zip", {
+    canShare: () => true,
+    share: async () => { throw new DOMException("cancelled", "AbortError"); },
+  }), "cancelled");
+  assert.equal(await shareProjectArchive(archive, "project.zip", {
+    canShare: () => false,
+    share: async () => { throw new Error("Should never share rejected file types"); },
+  }), "unavailable");
 });

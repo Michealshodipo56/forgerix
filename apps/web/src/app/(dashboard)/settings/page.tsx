@@ -22,6 +22,7 @@ import { ChangePasswordModal } from "@/components/settings/ChangePasswordModal";
 import { useUsage } from "@/context/UsageContext";
 import { useAvailableModels } from "@/hooks/useAvailableModels";
 import { profileApi, resolveAssetUrl, type UserProfile, type UserSession } from "@/lib/api/profile";
+import { forgetAllRepositoryCredentials } from "@/lib/api/repositoryExport";
 import { settingsApi, type UserSettings } from "@/lib/api/settings";
 import { teamsApi, type TeamView, type TeamMemberView } from "@/lib/api/teams";
 import { useAuth } from "@/lib/auth";
@@ -351,6 +352,7 @@ export default function SettingsPage() {
   const [deleteAccountOpen, setDeleteAccountOpen] = useState(false);
 
   const handleDeleteAccount = async () => {
+    await forgetAllRepositoryCredentials();
     const origin = typeof window !== "undefined" ? window.location.origin : "";
     const result = await authClient.deleteUser({
       callbackURL: origin ? `${origin}/login` : "/login",
