@@ -83,8 +83,8 @@ export function ShareProjectDialog({ projectId, projectName, onClose }: {
       setError(format === "zip"
         ? "Your browser blocked ZIP sharing. Choose Share documents to send all content in one text file."
         : format === "file"
-          ? "This browser could not share the attachment. Try Share as message or open this project in your phone's main browser."
-          : "This browser could not open the share menu. Open this project in your phone's main browser.");
+          ? "This browser could not share the attachment. Try Share as message or open this project in the main browser on your phone."
+          : "This browser could not open the share menu. Open this project in the main browser on your phone.");
     }
   };
 
@@ -98,7 +98,7 @@ export function ShareProjectDialog({ projectId, projectName, onClose }: {
       <div className={styles.content}>
         {preparing && <p role="status">Preparing project documents…</p>}
         {ready && <p>{ready.count} {ready.count === 1 ? "document" : "documents"} · one text attachment containing all Markdown</p>}
-        {ready && !nativeSupported && <p role="status">Direct sharing is unavailable in this browser. Open this project in your phone's main browser.</p>}
+        {ready && !nativeSupported && <p role="status">Direct sharing is unavailable in this browser. Open this project in the main browser on your phone.</p>}
         {ready && nativeSupported && !fileSupported && <p role="status">File sharing is unavailable in this browser. You can try sending the content as a message instead.</p>}
         {error && <p role="alert">{error}</p>}
         <div className={styles.actions}>
