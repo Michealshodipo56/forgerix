@@ -10,7 +10,7 @@ import { fontClassName } from "@/lib/fonts";
 const shareDescription =
   "Turn a rough idea into a project blueprint with requirements, architecture, and API designs.";
 const shareImage = {
-  url: "https://forgerix.vercel.app/social-preview.jpg",
+  url: "https://forgerix.vercel.app/landing/social-preview.jpg",
   width: 1200,
   height: 630,
   alt: "Forgerix (PromptForge): From idea to blueprint.",
