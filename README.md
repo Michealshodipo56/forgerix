@@ -1,5 +1,5 @@
 <div align="center">
-<img src="images/logo.webp" alt="Forgerix logo" width="150">
+<a href="https://forgerix.vercel.app/"><img src="apps/web/public/landing/social-preview.jpg" alt="Forgerix / PromptForge project preview" width="900"></a>
 
 # Forgerix
 
@@ -11,6 +11,14 @@
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white)
 
 </div>
+
+## At a glance
+
+| Explore | What it does |
+| --- | --- |
+| **Plan** | Refine prompts and generate structured project documents. |
+| **Configure** | Choose between platform models and supported user-provided keys. |
+| **Take it with you** | Export to GitHub or download and share project files. |
 
 ## Overview
 
