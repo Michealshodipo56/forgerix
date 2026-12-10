@@ -7,6 +7,15 @@ import { fontClassName } from "@/lib/fonts";
    Metadata
    ===================================================================== */
 
+const shareDescription =
+  "Turn a rough idea into a project blueprint with requirements, architecture, and API designs.";
+const shareImage = {
+  url: "https://forgerix.vercel.app/social-preview.jpg",
+  width: 1200,
+  height: 630,
+  alt: "Forgerix (PromptForge): From idea to blueprint.",
+};
+
 export const metadata: Metadata = {
   title: {
     template: "%s | Forgerix",
@@ -38,15 +47,16 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     title: "Forgerix (PromptForge) — AI Project Blueprints",
-    description:
-      "Turn an idea into a project blueprint, with model choices and progress you can follow.",
+    description: shareDescription,
+    images: [shareImage],
     siteName: "Forgerix",
+    url: "https://forgerix.vercel.app/",
   },
   twitter: {
     card: "summary_large_image",
     title: "Forgerix (PromptForge) — AI Project Blueprints",
-    description:
-      "Turn an idea into a project blueprint, with model choices and progress you can follow.",
+    description: shareDescription,
+    images: [shareImage],
   },
   robots: {
     index: true,
