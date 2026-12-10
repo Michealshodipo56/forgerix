@@ -133,7 +133,7 @@ export async function shareProjectMessage(
 }
 
 export function projectIdFromDownloadPath(pathname: string): string | null {
-  const match = /^\\/dashboard\\/projects\\/([^/]+)\\/?$/.exec(pathname);
+  const match = /^[/]dashboard[/]projects[/]([^/]+)[/]?$/.exec(pathname);
   return match && match[1] !== "new" ? match[1] : null;
 }
 
