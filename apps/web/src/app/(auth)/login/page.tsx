@@ -73,10 +73,8 @@ function LoginForm() {
 
       <div className={styles.body}>
         <span className={styles.eyebrow}>YOUR WORKSPACE AWAITS / 01</span>
-        <h1 className={styles.heading}>
-          Welcome
-          <br />
-          <em>back.</em>
+        <h1 className={`${styles.heading} ${styles.singleLineHeading}`}>
+          Welcome <em>back.</em>
         </h1>
         <p className={styles.subheading}>
           Sign in to pick up your blueprints where you left off.
