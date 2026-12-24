@@ -67,10 +67,8 @@ export default function RegisterPage() {
 
       <div className={styles.body}>
         <span className={styles.eyebrow}>YOUR FIRST BLUEPRINT / 01</span>
-        <h1 className={styles.heading}>
-          Let&apos;s get
-          <br />
-          <em>building.</em>
+        <h1 className={`${styles.heading} ${styles.singleLineHeading}`}>
+          Let&apos;s get <em>building.</em>
         </h1>
         <p className={styles.subheading}>
           Create your workspace and turn your next idea into a plan.
