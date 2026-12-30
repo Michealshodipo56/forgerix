@@ -153,6 +153,6 @@ The root package declares this project unlicensed. Public source visibility does
 
 <div align="center">
 
-Built by [Shodipo Micheal](https://github.com/Michealshodipo56).
+Built by [Micheal Shodipo](https://michealshodipo.dev/) ([@Michealshodipo56](https://github.com/Michealshodipo56)).
 
 </div>
