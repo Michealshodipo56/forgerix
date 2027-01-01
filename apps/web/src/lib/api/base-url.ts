@@ -1,3 +1,5 @@
+import { isRenderHostedApi, warmRenderOrigin } from "./render-warmup";
+
 const DEFAULT_API_ORIGIN = "http://localhost:3001";
 const DEFAULT_FALLBACK_ORIGIN = "https://forgerix-api.145-241-223-113.nip.io";
 
@@ -136,7 +138,9 @@ if (typeof window !== "undefined" && !shouldUseDevApiProxy()) {
       return fallbackHealth;
     };
 
-    void ensureFallbackUsable();
+    // A Render fallback should only wake when a request needs failover.
+    // Other fallback providers keep their existing preflight behavior.
+    if (!isRenderHostedApi(fallbackBase)) void ensureFallbackUsable();
 
     const rewrite = (url: string): string =>
       url.startsWith(primaryBase)
@@ -169,6 +173,9 @@ if (typeof window !== "undefined" && !shouldUseDevApiProxy()) {
       }
 
       const tryFallback = async (): Promise<Response | null> => {
+        // This call is reached only if the primary request failed or the
+        // fallback has already been selected. Keep the readiness check.
+        warmRenderOrigin(fallbackBase);
         if (!(await ensureFallbackUsable())) return null;
         failoverActive = true;
         return originalFetch(rewriteInput(input, rewrite(url)), init);
