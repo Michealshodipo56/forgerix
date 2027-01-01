@@ -24,6 +24,38 @@ export function isRenderHostedApi(value: string): boolean {
   return url?.protocol === "https:" && url.hostname.endsWith(".onrender.com");
 }
 
+function isRealVisitor(browser: WarmupWindow): boolean {
+  const doc = browser.document as Document & { prerendering?: boolean };
+  return doc.visibilityState === "visible" && !doc.prerendering &&
+    !browser.navigator.webdriver &&
+    !/bot\b|crawl|spider|slurp|headlesschrome|lighthouse|facebookexternalhit|whatsapp\/[0-9]/i.test(browser.navigator.userAgent);
+}
+
+const checkedPrimary = new WeakSet<WarmupWindow>();
+/** One anonymous primary readiness check on entry, only with the confirmed fallback. */
+export async function warmFallbackIfPrimaryUnavailable(
+  primary: string, fallback: string,
+  browser: WarmupWindow | null = typeof window === "undefined" ? null : window,
+): Promise<void> {
+  const origin = parseApiOrigin(primary);
+  if (!browser || origin?.protocol !== "https:" || origin.origin === CONFIRMED_RENDER_ORIGIN ||
+      parseApiOrigin(fallback)?.origin !== CONFIRMED_RENDER_ORIGIN || !isRealVisitor(browser) || checkedPrimary.has(browser)) return;
+  checkedPrimary.add(browser);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 5000);
+  try {
+    const response = await browser.fetch(`${origin.origin}/ready`, {
+      method: "GET", credentials: "omit", cache: "no-store", redirect: "error",
+      referrerPolicy: "no-referrer", signal: controller.signal,
+    });
+    if ([502, 503, 504].includes(response.status)) warmRenderOrigin(fallback, browser);
+  } catch {
+    warmRenderOrigin(fallback, browser);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
  * Best-effort, once-per-tab-session liveness warmup of the configured/needed
  * Render API. No SSR, hidden/prerendered documents, known bots, or retries.
@@ -36,17 +68,7 @@ export function warmRenderOrigin(
   const url = parseApiOrigin(value);
   if (!browser || url?.origin !== CONFIRMED_RENDER_ORIGIN) return false;
 
-  const document = browser.document as Document & { prerendering?: boolean };
-  if (
-    document.visibilityState !== "visible" ||
-    document.prerendering ||
-    browser.navigator.webdriver ||
-    /bot\b|crawl|spider|slurp|headlesschrome|lighthouse|facebookexternalhit|whatsapp\/[0-9]/i.test(
-      browser.navigator.userAgent,
-    )
-  ) {
-    return false;
-  }
+  if (!isRealVisitor(browser)) return false;
 
   if (attemptedInDocument.has(browser)) return false;
   try {

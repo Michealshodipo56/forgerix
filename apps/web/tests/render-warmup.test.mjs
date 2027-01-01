@@ -5,6 +5,7 @@ import test from "node:test";
 import {
   isRenderHostedApi,
   warmRenderOrigin,
+  warmFallbackIfPrimaryUnavailable,
 } from "../src/lib/api/render-warmup.ts";
 
 const render = "https://forgerix.onrender.com";
@@ -275,6 +276,41 @@ test("readiness rejection still prevents fallback routing", async () => {
       );
     },
   );
+});
+
+test("Render cold start gets one bounded 75-second readiness window", async () => {
+  const originalTimeout = globalThis.setTimeout;
+  const delays = [];
+  const browser = mockBrowser({
+    handler: (url) => Promise.resolve(new Response("{}", { status: url.startsWith(oracle) ? 503 : 200 })),
+  });
+  try {
+    globalThis.setTimeout = (handler, delay, ...args) => {
+      delays.push(delay);
+      return originalTimeout(handler, delay, ...args);
+    };
+    await exerciseApiConfig(oracle, render, browser, async ({ getApiBaseUrl }) => {
+      assert.equal((await browser.fetch(getApiBaseUrl() + "/projects")).status, 200);
+      assert.deepEqual(delays, [75_000]);
+      assert.equal(browser.requests.filter(({url}) => url === render + "/health").length, 1);
+    });
+  } finally {
+    globalThis.setTimeout = originalTimeout;
+  }
+});
+
+test("visitor entry probes Oracle once, warms Render only if unavailable", async () => {
+  for (const status of [200, 503]) {
+    const browser = mockBrowser({ handler: url => Promise.resolve(new Response("{}", { status: url.startsWith(oracle) ? status : 200 })) });
+    await warmFallbackIfPrimaryUnavailable(oracle, render, browser);
+    await warmFallbackIfPrimaryUnavailable(oracle, render, browser);
+    assert.deepEqual(browser.requests.map(r => r.url), status === 200 ? [oracle + "/ready"] : [oracle + "/ready", render + "/alive"]);
+    assert.equal(browser.requests[0].init.credentials, "omit");
+  }
+  for (const browser of [mockBrowser({visibility: "hidden"}), mockBrowser({webdriver: true})]) {
+    await warmFallbackIfPrimaryUnavailable(oracle, render, browser);
+    assert.equal(browser.requests.length, 0);
+  }
 });
 
 test.after(() => hooks.deregister());

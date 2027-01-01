@@ -2,8 +2,8 @@
 
 import { useEffect } from "react";
 
-import { getApiOrigin } from "@/lib/api/base-url";
-import { warmRenderOrigin } from "@/lib/api/render-warmup";
+import { getApiOrigin, getFallbackOriginRaw } from "@/lib/api/base-url";
+import { warmRenderOrigin, warmFallbackIfPrimaryUnavailable } from "@/lib/api/render-warmup";
 
 /**
  * Start a configured primary Render backend after real client hydration.
@@ -12,7 +12,9 @@ import { warmRenderOrigin } from "@/lib/api/render-warmup";
 export function BackendWarmup(): null {
   useEffect(() => {
     const warm = () => {
-      warmRenderOrigin(getApiOrigin());
+      const primary = getApiOrigin();
+      warmRenderOrigin(primary);
+      void warmFallbackIfPrimaryUnavailable(primary, getFallbackOriginRaw());
     };
     document.addEventListener("visibilitychange", warm);
     document.addEventListener("prerenderingchange", warm);
