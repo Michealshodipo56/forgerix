@@ -1,3 +1,5 @@
+import { isRenderHostedApi, warmRenderOrigin } from "./render-warmup";
+
 const DEFAULT_API_ORIGIN = "http://localhost:3001";
 const DEFAULT_FALLBACK_ORIGIN = "https://forgerix-api.145-241-223-113.nip.io";
 
@@ -44,7 +46,7 @@ function getPrimaryOriginRaw(): string {
   );
 }
 
-function getFallbackOriginRaw(): string {
+export function getFallbackOriginRaw(): string {
   return (
     process.env.NEXT_PUBLIC_FALLBACK_API_URL ??
     `${DEFAULT_FALLBACK_ORIGIN}/api/v1`
@@ -110,10 +112,10 @@ if (typeof window !== "undefined" && !shouldUseDevApiProxy()) {
     const fallbackHealthUrl = `${toOrigin(fallbackBase)}/health`;
     const primaryHealthUrl = `${toOrigin(primaryBase)}/health`;
 
-    const probe = async (url: string): Promise<boolean> => {
+    const probe = async (url: string, timeoutMs = 5000): Promise<boolean> => {
       try {
         const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 5000);
+        const timer = setTimeout(() => controller.abort(), timeoutMs);
         const res = await originalFetch(url, {
           method: "GET",
           signal: controller.signal,
@@ -128,7 +130,9 @@ if (typeof window !== "undefined" && !shouldUseDevApiProxy()) {
     const ensureFallbackUsable = (): Promise<boolean> => {
       if (fallbackDisabled) return Promise.resolve(false);
       if (!fallbackHealth) {
-        fallbackHealth = probe(fallbackHealthUrl).then((ok) => {
+        // A sleeping free Render service may need a full cold start. Give its
+        // one readiness request time to finish; never retry or poll Render.
+        fallbackHealth = probe(fallbackHealthUrl, isRenderHostedApi(fallbackBase) ? 75_000 : 5000).then((ok) => {
           if (!ok) fallbackDisabled = true;
           return ok;
         });
@@ -136,7 +140,9 @@ if (typeof window !== "undefined" && !shouldUseDevApiProxy()) {
       return fallbackHealth;
     };
 
-    void ensureFallbackUsable();
+    // A Render fallback should only wake when a request needs failover.
+    // Other fallback providers keep their existing preflight behavior.
+    if (!isRenderHostedApi(fallbackBase)) void ensureFallbackUsable();
 
     const rewrite = (url: string): string =>
       url.startsWith(primaryBase)
@@ -169,6 +175,9 @@ if (typeof window !== "undefined" && !shouldUseDevApiProxy()) {
       }
 
       const tryFallback = async (): Promise<Response | null> => {
+        // This call is reached only if the primary request failed or the
+        // fallback has already been selected. Keep the readiness check.
+        warmRenderOrigin(fallbackBase);
         if (!(await ensureFallbackUsable())) return null;
         failoverActive = true;
         return originalFetch(rewriteInput(input, rewrite(url)), init);

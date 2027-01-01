@@ -80,6 +80,7 @@ import {
 } from "@/components/providers/ThemeProvider";
 
 import { AppProviders } from "@/components/providers/AppProviders";
+import { BackendWarmup } from "@/components/providers/BackendWarmup";
 
 export default function RootLayout({
   children,
@@ -120,6 +121,7 @@ export default function RootLayout({
       </head>
       <body>
         <SkipLink />
+        <BackendWarmup />
         <ErrorBoundary>
           <AuthProvider>
             <ThemeProvider>
