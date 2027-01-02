@@ -36,7 +36,7 @@ describe("download exact saved document without inference", () => {
       expect(docx.statusCode).toBe(200);
       expect(docx.headers["content-type"]).toContain("wordprocessingml.document");
       const file = await JSZip.loadAsync(docx.rawPayload, { checkCRC32: true });
-      expect(await file.file("word/document.xml")!.async("string")).toContain("₦20,000");
+      expect(await file.file("word/document.xml").async("string")).toContain("₦20,000");
       const markdown = await app.inject({ url: url+"?format=markdown", headers: owner });
       expect(markdown.statusCode).toBe(200); expect(markdown.body).toBe(content);
       expect(markdown.headers["cache-control"]).toBe("private, no-store");
