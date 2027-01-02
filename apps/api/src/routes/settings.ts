@@ -75,6 +75,12 @@ export function publicAIProvider({ apiKey, hasKey, ...provider }: AIProviderConf
   return { ...provider, hasKey: hasKey ?? Boolean(apiKey) };
 }
 
+function databaseErrorCode(error: unknown): string | undefined {
+  const e = error as { code?: unknown; cause?: { code?: unknown } } | undefined;
+  const code = e?.code ?? e?.cause?.code;
+  return typeof code === "string" && /^[A-Z0-9_]{1,32}$/.test(code) ? code : undefined;
+}
+
 export default async function settingsRoutes(server: FastifyInstance) {
   // Authentication hook for all settings routes
   server.addHook("preValidation", async (request, reply) => {
@@ -270,7 +276,7 @@ export default async function settingsRoutes(server: FastifyInstance) {
           message: "AI provider created successfully",
         });
       } catch (error) {
-        server.log.error(error);
+        server.log.warn({ code: databaseErrorCode(error) }, "Provider settings write failed");
         if (error instanceof z.ZodError) {
           return reply.code(400).send({
             success: false,
@@ -280,7 +286,9 @@ export default async function settingsRoutes(server: FastifyInstance) {
         }
         return reply.code(400).send({
           success: false,
-          error: error instanceof Error ? error.message : "Failed to create provider",
+          error: databaseErrorCode(error) === "23505"
+            ? "This provider already exists. Update the existing key instead."
+            : "Could not save AI provider settings.",
         });
       }
     }
@@ -306,7 +314,7 @@ export default async function settingsRoutes(server: FastifyInstance) {
           message: "AI provider updated successfully",
         });
       } catch (error) {
-        server.log.error(error);
+        server.log.warn({ code: databaseErrorCode(error) }, "Provider settings write failed");
         if (error instanceof z.ZodError) {
           return reply.code(400).send({
             success: false,
@@ -316,7 +324,8 @@ export default async function settingsRoutes(server: FastifyInstance) {
         }
         return reply.code(400).send({
           success: false,
-          error: error instanceof Error ? error.message : "Failed to update provider",
+          error: error instanceof Error && error.message === "AI provider not found or access denied"
+            ? "AI provider not found." : "Could not update AI provider settings.",
         });
       }
     }

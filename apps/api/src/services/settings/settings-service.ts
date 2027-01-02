@@ -130,8 +130,8 @@ export class SettingsService {
       isDefault: provider.isDefault,
       configuration: provider.configuration as Record<string, any>,
       rateLimits: provider.rateLimits as Record<string, any>,
-      createdAt: provider.createdAt.toISOString(),
-      updatedAt: provider.updatedAt.toISOString(),
+      createdAt: new Date(provider.createdAt).toISOString(),
+      updatedAt: new Date(provider.updatedAt).toISOString(),
     }));
   }
 
@@ -142,57 +142,59 @@ export class SettingsService {
     userId: string, 
     request: CreateAIProviderRequest
   ): Promise<AIProviderConfig> {
-    // If this is set as default, remove default from others
-    if (request.isDefault) {
-      await db
-        .update(userAIProviders)
-        .set({ isDefault: false })
-        .where(eq(userAIProviders.userId, userId));
-    }
+    return db.transaction(async tx => {
+      // If this is set as default, remove default from others
+      if (request.isDefault) {
+        await tx
+          .update(userAIProviders)
+          .set({ isDefault: false })
+          .where(eq(userAIProviders.userId, userId));
+      }
 
-    // Use the stable column set shared by both the original and current
-    // schema. Drizzle's full-table insert also emitted defaults for newer
-    // connection_status/last_tested_at columns, breaking older databases.
-    const rows = (await db.execute(sql`
-      insert into user_ai_providers (
-        user_id, provider_id, provider_name, api_key, base_url,
-        is_enabled, is_default, configuration, rate_limits
-      ) values (
-        ${userId}, ${request.providerId}, ${request.providerName},
-        ${request.apiKey ? sealProviderKey(providerWriteKey(), userId, request.providerId, request.apiKey) : null},
-        ${request.baseUrl || null}, ${request.isEnabled ?? false},
-        ${request.isDefault ?? false}, ${JSON.stringify(request.configuration || {})}::jsonb,
-        ${JSON.stringify(request.rateLimits || {})}::jsonb
-      )
-      returning id, provider_id, provider_name, base_url, is_enabled, is_default,
-                configuration, rate_limits, created_at, updated_at
-    `)) as unknown as Array<{
-      id: string;
-      provider_id: string;
-      provider_name: string;
-      base_url: string | null;
-      is_enabled: boolean;
-      is_default: boolean;
-      configuration: Record<string, any>;
-      rate_limits: Record<string, any>;
-      created_at: Date;
-      updated_at: Date;
-    }>;
-    const provider = rows[0];
+      // Use the stable column set shared by both the original and current
+      // schema. Drizzle's full-table insert also emitted defaults for newer
+      // connection_status/last_tested_at columns, breaking older databases.
+      const rows = (await tx.execute(sql`
+        insert into user_ai_providers (
+          user_id, provider_id, provider_name, api_key, base_url,
+          is_enabled, is_default, configuration, rate_limits
+        ) values (
+          ${userId}, ${request.providerId}, ${request.providerName},
+          ${request.apiKey ? sealProviderKey(providerWriteKey(), userId, request.providerId, request.apiKey) : null},
+          ${request.baseUrl || null}, ${request.isEnabled ?? false},
+          ${request.isDefault ?? false}, ${JSON.stringify(request.configuration || {})}::jsonb,
+          ${JSON.stringify(request.rateLimits || {})}::jsonb
+        )
+        returning id, provider_id, provider_name, base_url, is_enabled, is_default,
+                  configuration, rate_limits, created_at, updated_at
+      `)) as unknown as Array<{
+        id: string;
+        provider_id: string;
+        provider_name: string;
+        base_url: string | null;
+        is_enabled: boolean;
+        is_default: boolean;
+        configuration: Record<string, any>;
+        rate_limits: Record<string, any>;
+        created_at: Date | string;
+        updated_at: Date | string;
+      }>;
+      const provider = rows[0];
 
-    return {
-      id: provider.id,
-      providerId: provider.provider_id,
-      providerName: provider.provider_name,
-      hasKey: Boolean(request.apiKey),
-      baseUrl: provider.base_url || undefined,
-      isEnabled: provider.is_enabled,
-      isDefault: provider.is_default,
-      configuration: provider.configuration as Record<string, any>,
-      rateLimits: provider.rate_limits as Record<string, any>,
-      createdAt: provider.created_at.toISOString(),
-      updatedAt: provider.updated_at.toISOString(),
-    };
+      return {
+        id: provider.id,
+        providerId: provider.provider_id,
+        providerName: provider.provider_name,
+        hasKey: Boolean(request.apiKey),
+        baseUrl: provider.base_url || undefined,
+        isEnabled: provider.is_enabled,
+        isDefault: provider.is_default,
+        configuration: provider.configuration as Record<string, any>,
+        rateLimits: provider.rate_limits as Record<string, any>,
+        createdAt: new Date(provider.created_at).toISOString(),
+        updatedAt: new Date(provider.updated_at).toISOString(),
+      };
+    });
   }
 
   /**
@@ -203,72 +205,74 @@ export class SettingsService {
     providerId: string, 
     updates: UpdateAIProviderRequest
   ): Promise<AIProviderConfig> {
-    // Verify ownership
-    const [existing] = await db
-      .select({ id: userAIProviders.id, providerId: userAIProviders.providerId, apiKey: userAIProviders.apiKey })
-      .from(userAIProviders)
-      .where(and(
-        eq(userAIProviders.userId, userId),
-        eq(userAIProviders.id, providerId)
-      ))
-      .limit(1);
+    return db.transaction(async tx => {
+      // Verify ownership
+      const [existing] = await tx
+        .select({ id: userAIProviders.id, providerId: userAIProviders.providerId, apiKey: userAIProviders.apiKey })
+        .from(userAIProviders)
+        .where(and(
+          eq(userAIProviders.userId, userId),
+          eq(userAIProviders.id, providerId)
+        ))
+        .limit(1);
 
-    if (!existing) {
-      throw new Error("AI provider not found or access denied");
-    }
+      if (!existing) {
+        throw new Error("AI provider not found or access denied");
+      }
 
-    // If this is set as default, clear the flag on every other row first.
-    if (updates.isDefault) {
-      await db
+      // If this is set as default, clear the flag on every other row first.
+      if (updates.isDefault) {
+        await tx
+          .update(userAIProviders)
+          .set({ isDefault: false })
+          .where(eq(userAIProviders.userId, userId));
+      }
+
+      const updateData: any = {
+        ...updates,
+        updatedAt: new Date(),
+      };
+
+      // Encrypt API key if provided
+      if (updates.apiKey !== undefined) {
+        updateData.apiKey = updates.apiKey ? sealProviderKey(providerWriteKey(existing.apiKey), userId, existing.providerId, updates.apiKey) : null;
+      }
+
+      const [updated] = await tx
         .update(userAIProviders)
-        .set({ isDefault: false })
-        .where(eq(userAIProviders.userId, userId));
-    }
+        .set(updateData)
+        .where(and(
+          eq(userAIProviders.userId, userId),
+          eq(userAIProviders.id, providerId)
+        ))
+        .returning({
+          id: userAIProviders.id,
+          providerId: userAIProviders.providerId,
+          providerName: userAIProviders.providerName,
+          apiKey: userAIProviders.apiKey,
+          baseUrl: userAIProviders.baseUrl,
+          isEnabled: userAIProviders.isEnabled,
+          isDefault: userAIProviders.isDefault,
+          configuration: userAIProviders.configuration,
+          rateLimits: userAIProviders.rateLimits,
+          createdAt: userAIProviders.createdAt,
+          updatedAt: userAIProviders.updatedAt,
+        });
 
-    const updateData: any = {
-      ...updates,
-      updatedAt: new Date(),
-    };
-
-    // Encrypt API key if provided
-    if (updates.apiKey !== undefined) {
-      updateData.apiKey = updates.apiKey ? sealProviderKey(providerWriteKey(existing.apiKey), userId, existing.providerId, updates.apiKey) : null;
-    }
-
-    const [updated] = await db
-      .update(userAIProviders)
-      .set(updateData)
-      .where(and(
-        eq(userAIProviders.userId, userId),
-        eq(userAIProviders.id, providerId)
-      ))
-      .returning({
-        id: userAIProviders.id,
-        providerId: userAIProviders.providerId,
-        providerName: userAIProviders.providerName,
-        apiKey: userAIProviders.apiKey,
-        baseUrl: userAIProviders.baseUrl,
-        isEnabled: userAIProviders.isEnabled,
-        isDefault: userAIProviders.isDefault,
-        configuration: userAIProviders.configuration,
-        rateLimits: userAIProviders.rateLimits,
-        createdAt: userAIProviders.createdAt,
-        updatedAt: userAIProviders.updatedAt,
-      });
-
-    return {
-      id: updated.id,
-      providerId: updated.providerId,
-      providerName: updated.providerName,
-      hasKey: Boolean(updated.apiKey),
-      baseUrl: updated.baseUrl || undefined,
-      isEnabled: updated.isEnabled,
-      isDefault: updated.isDefault,
-      configuration: updated.configuration as Record<string, any>,
-      rateLimits: updated.rateLimits as Record<string, any>,
-      createdAt: updated.createdAt.toISOString(),
-      updatedAt: updated.updatedAt.toISOString(),
-    };
+      return {
+        id: updated.id,
+        providerId: updated.providerId,
+        providerName: updated.providerName,
+        hasKey: Boolean(updated.apiKey),
+        baseUrl: updated.baseUrl || undefined,
+        isEnabled: updated.isEnabled,
+        isDefault: updated.isDefault,
+        configuration: updated.configuration as Record<string, any>,
+        rateLimits: updated.rateLimits as Record<string, any>,
+        createdAt: new Date(updated.createdAt).toISOString(),
+        updatedAt: new Date(updated.updatedAt).toISOString(),
+      };
+    });
   }
 
   /**
