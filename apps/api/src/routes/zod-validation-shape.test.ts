@@ -20,7 +20,7 @@ describe("Zod 4 public error contract", () => {
       expect(prompt.json()).toMatchObject({ success: false, error: "Validation error", details: [{ path: ["prompt"], message: "prompt cannot be empty" }] });
       const name = await app.inject({ method: "POST", url: "/naming/suggest", payload: { idea: "short", candidateCount: 99 }, headers });
       expect(name.statusCode).toBe(400);
-      expect(name.json()).toMatchObject({ success: false, error: "idea must be at least 10 characters", details: [{ path: ["idea"], message: "idea must be at least 10 characters" }, { path: ["candidateCount"], message: expect.any(String) }] });
+      expect(name.json()).toMatchObject({ success: false, error: "idea must be at least 10 characters", details: [{ path: ["idea"], message: "idea must be at least 10 characters" }, { path: ["candidateCount"], message: expect.any(String) as unknown }] });
       expect(resolveModelSelection).not.toHaveBeenCalled();
     } finally {
       await app.close();

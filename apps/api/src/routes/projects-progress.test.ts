@@ -89,7 +89,7 @@ describe("dashboard generation progress", () => {
     database.set.mockReturnValue({ where: () => ({ returning: () => Promise.resolve([{ id: "private-project", title: "Renamed", scaleTarget: "large", isPublic: true }]) }) });
     const reply = await app.inject({ method: "PATCH", url: "/projects/private-project", payload: { title: "Renamed" }, headers: { authorization: `Bearer ${await signTestJwt("owner")}` } });
     expect(reply.statusCode).toBe(200);
-    expect(database.set).toHaveBeenCalledWith({ title: "Renamed", updatedAt: expect.any(Date) });
+    expect(database.set).toHaveBeenCalledWith({ title: "Renamed", updatedAt: expect.any(Date) as unknown });
     expect(reply.json()).toEqual({ project: { id: "private-project", title: "Renamed", scaleTarget: "large", isPublic: true } });
   });
 
@@ -100,7 +100,7 @@ describe("dashboard generation progress", () => {
     const headers = { authorization: `Bearer ${await signTestJwt("owner")}` };
     const valid = await app.inject({ method: "PATCH", url: "/projects/private-project", payload: { scaleTarget: "small", isPublic: false, techPreferences: { language: "TypeScript" } }, headers });
     expect(valid.statusCode).toBe(200);
-    expect(database.set).toHaveBeenCalledWith({ scaleTarget: "small", isPublic: false, techPreferences: { language: "TypeScript" }, updatedAt: expect.any(Date) });
+    expect(database.set).toHaveBeenCalledWith({ scaleTarget: "small", isPublic: false, techPreferences: { language: "TypeScript" }, updatedAt: expect.any(Date) as unknown });
     database.set.mockClear();
     const invalid = await app.inject({ method: "PATCH", url: "/projects/private-project", payload: { scaleTarget: "unknown", isPublic: "true" }, headers });
     expect(invalid.statusCode).toBe(400);
