@@ -1,15 +1,14 @@
 import fs from "fs/promises";
 import path from "path";
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNotNull, lt } from "drizzle-orm";
 import JSZip from "jszip";
-import { Marked, Renderer } from "marked";
 import { nanoid } from "nanoid";
-import puppeteer, { type Browser, type Page } from "puppeteer";
 
 import { db } from "../../db";
 import { projects, documents, exportJobs } from "../../db/schema";
 import { documentStore } from "../documents";
+import { renderProjectPdf } from "./pdf-renderer";
 
 import type { 
   ExportOptions, 
@@ -18,44 +17,41 @@ import type {
   DocumentExportData 
 } from "./types";
 
-function escapeHtml(text: unknown): string {
-  return String(text ?? "").replace(/[&<>"']/g, character => ({
-    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
-  })[character] ?? character);
+const exportDirectory = () => path.resolve(process.cwd(), "exports");
+
+export function isLocalExportFile(filePath: string): boolean {
+  return path.isAbsolute(filePath) && path.dirname(path.resolve(filePath)) === exportDirectory() &&
+    /\.(pdf|zip|md|json)$/i.test(filePath);
 }
 
-// PDF generation renders text/formatting only. External images, links and raw
-// HTML must not cause network requests or run code on the export worker.
-const pdfRenderer = new Renderer();
-pdfRenderer.html = (html) => escapeHtml(html);
-pdfRenderer.image = (_href, _title, text) => escapeHtml(text);
-pdfRenderer.link = (_href, _title, text) => text;
-const safeMarkdown = new Marked({ renderer: pdfRenderer });
+/** Remove only a file in this host's export directory. A different fallback
+ * host may own a DB file path; never resolve or delete arbitrary paths. */
+export async function removeLocalExportFile(filePath: string): Promise<boolean> {
+  if (!isLocalExportFile(filePath)) return false;
+  try {
+    await fs.unlink(filePath);
+    return true;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return true;
+    throw error;
+  }
+}
+
+function safeExportPart(value: string): string {
+  return value.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 100) || "project";
+}
+
+function exportFilename(title: string, jobId: string, extension: string): string {
+  return `${safeExportPart(title)}_${jobId}.${extension}`;
+}
+
+let lastCleanupAt = 0;
 
 export class ExportService {
   private async assertProjectOwner(projectId: string, userId: string): Promise<void> {
     const [project] = await db.select({ id: projects.id }).from(projects)
       .where(and(eq(projects.id, projectId), eq(projects.userId, userId))).limit(1);
     if (!project) throw new Error("Project not found");
-  }
-
-  private browser: Browser | null = null;
-
-  private async getBrowser(): Promise<Browser> {
-    if (!this.browser) {
-      this.browser = await puppeteer.launch({
-        headless: true,
-        args: ['--no-sandbox', '--disable-setuid-sandbox'],
-      });
-    }
-    return this.browser;
-  }
-
-  async closeBrowser(): Promise<void> {
-    if (this.browser) {
-      await this.browser.close();
-      this.browser = null;
-    }
   }
 
   /**
@@ -68,6 +64,11 @@ export class ExportService {
   ): Promise<ExportResult> {
     try {
       await this.assertProjectOwner(projectId, userId);
+      // Opportunistic cleanup only on real export requests; no idle polling.
+      if (Date.now() - lastCleanupAt > 60 * 60 * 1000) {
+        lastCleanupAt = Date.now();
+        void this.cleanupExpiredExports().catch(() => console.warn("Could not clean expired exports"));
+      }
       // Create export job only after validating project ownership.
       const [job] = await db
         .insert(exportJobs)
@@ -102,6 +103,7 @@ export class ExportService {
    * Process export job
    */
   private async processExport(jobId: string): Promise<void> {
+    let createdFile: string | undefined;
     try {
       // Update job status to processing
       await db
@@ -152,8 +154,10 @@ export class ExportService {
 
       downloadUrl = `/api/v1/exports/${jobId}/download`;
 
-      // Update job as completed
-      await db
+      createdFile = filePath;
+      // A project may have been deleted while PDF/ZIP generation was running.
+      // Never leave an unreferenced local export in that case.
+      const [completed] = await db
         .update(exportJobs)
         .set({
           status: "completed",
@@ -161,9 +165,14 @@ export class ExportService {
           downloadUrl,
           completedAt: new Date(),
         })
-        .where(eq(exportJobs.id, jobId));
+        .where(eq(exportJobs.id, jobId))
+        .returning({ id: exportJobs.id });
+      if (!completed) await removeLocalExportFile(createdFile);
 
     } catch (error) {
+      if (createdFile) {
+        await removeLocalExportFile(createdFile).catch(() => console.warn("Could not remove interrupted export"));
+      }
       console.error("Export processing failed:", error);
       
       // Update job as failed
@@ -244,10 +253,10 @@ export class ExportService {
     data: ProjectExportData,
     jobId: string
   ): Promise<string> {
-    const exportDir = path.join(process.cwd(), "exports");
+    const exportDir = exportDirectory();
     await fs.mkdir(exportDir, { recursive: true });
 
-    const filename = `${data.project.title.replace(/[^a-z0-9]/gi, "_").toLowerCase()}_${jobId}.json`;
+    const filename = exportFilename(data.project.title, jobId, "json");
     const filePath = path.join(exportDir, filename);
 
     await fs.writeFile(filePath, JSON.stringify(data, null, 2), "utf-8");
@@ -262,7 +271,7 @@ export class ExportService {
     data: ProjectExportData,
     jobId: string
   ): Promise<string> {
-    const exportDir = path.join(process.cwd(), "exports");
+    const exportDir = exportDirectory();
     await fs.mkdir(exportDir, { recursive: true });
 
     let markdown = `# ${data.project.title}\n\n`;
@@ -292,7 +301,7 @@ export class ExportService {
     markdown += `\n---\n\n`;
     markdown += `*Generated by PromptForge on ${new Date(data.metadata.exportedAt).toLocaleDateString()}*\n`;
 
-    const filename = `${data.project.title.replace(/[^a-z0-9]/gi, "_").toLowerCase()}_${jobId}.md`;
+    const filename = exportFilename(data.project.title, jobId, "md");
     const filePath = path.join(exportDir, filename);
 
     await fs.writeFile(filePath, markdown, "utf-8");
@@ -300,125 +309,19 @@ export class ExportService {
     return filePath;
   }
 
-  /**
-   * Generate PDF export
-   */
+  /** Generate a real PDF with no Chromium, script execution or network requests. */
   private async generatePdfExport(
     data: ProjectExportData,
     jobId: string,
-    options: ExportOptions
+    options: ExportOptions,
   ): Promise<string> {
-    const exportDir = path.join(process.cwd(), "exports");
+    const content = await renderProjectPdf(data, options);
+    const exportDir = exportDirectory();
     await fs.mkdir(exportDir, { recursive: true });
-
-    // Generate HTML content
-    const html = this.generateHtmlForPdf(data, options);
-
-    // Launch browser and generate PDF
-    const browser = await this.getBrowser();
-    const page = await browser.newPage();
-
-    try {
-      await page.setJavaScriptEnabled(false);
-      await page.setRequestInterception(true);
-      page.on("request", request => { void request.abort(); });
-      await page.setContent(html, { waitUntil: "domcontentloaded", timeout: 15000 });
-
-    const filename = `${data.project.title.replace(/[^a-z0-9]/gi, "_").toLowerCase()}_${jobId}.pdf`;
+    const filename = exportFilename(data.project.title, jobId, "pdf");
     const filePath = path.join(exportDir, filename);
-
-    await page.pdf({
-      path: filePath,
-      format: (options.paperSize || "A4") as any,
-      margin: options.margins || {
-        top: "1in",
-        bottom: "1in",
-        left: "1in",
-        right: "1in",
-      },
-      printBackground: true,
-    });
-
-      return filePath;
-    } finally {
-      await page.close();
-    }
-  }
-
-  /**
-   * Generate HTML for PDF conversion
-   */
-  private generateHtmlForPdf(data: ProjectExportData, options: ExportOptions): string {
-    const theme = options.theme || "light";
-    const isDark = theme === "dark";
-
-    let html = `<!DOCTYPE html>
-<html>
-<head>
-    <meta charset="UTF-8">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
-    <title>${escapeHtml(data.project.title)} - PromptForge Export</title>
-    <style>
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            line-height: 1.6;
-            color: ${isDark ? "#e5e7eb" : "#1f2937"};
-            background-color: ${isDark ? "#111827" : "#ffffff"};
-            max-width: 800px;
-            margin: 0 auto;
-            padding: 20px;
-        }
-        h1 { color: ${isDark ? "#f9fafb" : "#111827"}; border-bottom: 3px solid #3b82f6; padding-bottom: 10px; }
-        h2 { color: ${isDark ? "#f3f4f6" : "#1f2937"}; border-bottom: 1px solid #d1d5db; padding-bottom: 5px; }
-        h3 { color: ${isDark ? "#e5e7eb" : "#374151"}; }
-        .project-meta { background: ${isDark ? "#1f2937" : "#f9fafb"}; padding: 15px; border-radius: 8px; margin: 20px 0; }
-        .document { margin: 30px 0; padding: 20px; border: 1px solid ${isDark ? "#374151" : "#e5e7eb"}; border-radius: 8px; }
-        .document-header { background: ${isDark ? "#374151" : "#f3f4f6"}; padding: 10px; margin: -20px -20px 15px -20px; border-radius: 7px 7px 0 0; }
-        .document-type { font-size: 0.875rem; color: ${isDark ? "#9ca3af" : "#6b7280"}; }
-        pre { background: ${isDark ? "#1f2937" : "#f3f4f6"}; padding: 15px; border-radius: 6px; overflow-wrap: break-word; white-space: pre-wrap; }
-        code { background: ${isDark ? "#374151" : "#e5e7eb"}; padding: 2px 4px; border-radius: 3px; }
-        .footer { text-align: center; margin-top: 40px; padding-top: 20px; border-top: 1px solid ${isDark ? "#374151" : "#d1d5db"}; color: ${isDark ? "#9ca3af" : "#6b7280"}; font-size: 0.875rem; }
-    </style>
-</head>
-<body>`;
-
-    // Project header
-    html += `<h1>${escapeHtml(data.project.title)}</h1>`;
-    
-    html += `<div class="project-meta">`;
-    html += `<p><strong>Description:</strong> ${escapeHtml(data.project.description)}</p>`;
-    html += `<p><strong>Scale Target:</strong> ${escapeHtml(data.project.scaleTarget)}</p>`;
-    html += `<p><strong>Created:</strong> ${new Date(data.project.createdAt).toLocaleDateString()}</p>`;
-    
-    if (Object.keys(data.project.techPreferences).length > 0) {
-      html += `<p><strong>Technical Preferences:</strong></p>`;
-      html += `<pre><code>${escapeHtml(JSON.stringify(data.project.techPreferences, null, 2))}</code></pre>`;
-    }
-    html += `</div>`;
-
-    // Add documents
-    for (const doc of data.documents) {
-      html += `<div class="document">`;
-      html += `<div class="document-header">`;
-      html += `<h2>${escapeHtml(doc.title)}</h2>`;
-      html += `<div class="document-type">Type: ${escapeHtml(doc.type)} | Created: ${new Date(doc.createdAt).toLocaleDateString()}</div>`;
-      html += `</div>`;
-      
-      // Convert markdown content to HTML
-      const contentHtml = safeMarkdown.parse(doc.content, { async: false });
-      html += contentHtml;
-      
-      html += `</div>`;
-    }
-
-    // Footer
-    html += `<div class="footer">`;
-    html += `Generated by PromptForge on ${new Date(data.metadata.exportedAt).toLocaleDateString()}`;
-    html += `</div>`;
-
-    html += `</body></html>`;
-
-    return html;
+    await fs.writeFile(filePath, content, { flag: "wx" });
+    return filePath;
   }
 
   /**
@@ -428,7 +331,7 @@ export class ExportService {
     data: ProjectExportData,
     jobId: string
   ): Promise<string> {
-    const exportDir = path.join(process.cwd(), "exports");
+    const exportDir = exportDirectory();
     await fs.mkdir(exportDir, { recursive: true });
 
     const zip = new JSZip();
@@ -457,8 +360,13 @@ export class ExportService {
     // Add each document as a separate markdown file
     const documentsFolder = zip.folder("documents");
     if (documentsFolder) {
+      const used = new Set<string>();
       for (const doc of data.documents) {
-        const filename = `${doc.type}_${doc.title.replace(/[^a-z0-9]/gi, "_").toLowerCase()}.md`;
+        const base = `${safeExportPart(doc.type)}_${safeExportPart(doc.title)}`;
+        let filename = base + ".md";
+        let suffix = 2;
+        while (used.has(filename.toLowerCase())) filename = `${base}_${suffix++}.md`;
+        used.add(filename.toLowerCase());
         let content = `# ${doc.title}\n\n`;
         content += `**Type:** ${doc.type}\n`;
         content += `**Created:** ${new Date(doc.createdAt).toLocaleDateString()}\n\n`;
@@ -472,7 +380,7 @@ export class ExportService {
     // Generate zip file
     const zipBuffer = await zip.generateAsync({ type: "nodebuffer" });
     
-    const filename = `${data.project.title.replace(/[^a-z0-9]/gi, "_").toLowerCase()}_${jobId}.zip`;
+    const filename = exportFilename(data.project.title, jobId, "zip");
     const filePath = path.join(exportDir, filename);
 
     await fs.writeFile(filePath, zipBuffer);
@@ -499,12 +407,17 @@ export class ExportService {
     }
     await this.assertProjectOwner(job.projectId, userId);
 
+    let available = job.status !== "completed";
+    if (job.status === "completed" && job.filePath && isLocalExportFile(job.filePath) &&
+        (!job.expiresAt || job.expiresAt >= new Date())) {
+      available = await fs.access(job.filePath).then(() => true).catch(() => false);
+    }
     return {
       id: job.id,
-      status: job.status,
+      status: available ? job.status : "failed",
       format: job.format,
-      downloadUrl: job.status === "completed" ? job.downloadUrl : null,
-      errorMessage: job.errorMessage,
+      downloadUrl: available && job.status === "completed" ? job.downloadUrl : null,
+      errorMessage: available ? job.errorMessage : "The export is unavailable on this host or expired. Generate another export.",
       createdAt: job.createdAt,
       completedAt: job.completedAt,
       expiresAt: job.expiresAt,
@@ -537,6 +450,9 @@ export class ExportService {
     if (job.expiresAt && job.expiresAt < new Date()) {
       throw new Error("Download link has expired");
     }
+    if (!isLocalExportFile(job.filePath)) {
+      throw new Error("The export is unavailable on this host. Generate another export.");
+    }
 
     return {
       filePath: job.filePath,
@@ -548,22 +464,18 @@ export class ExportService {
    * Cleanup expired export files
    */
   async cleanupExpiredExports(): Promise<void> {
-    const expiredJobs = await db
-      .select()
-      .from(exportJobs)
-      .where(eq(exportJobs.status, "completed"));
-
+    const expiredJobs = await db.select({ id: exportJobs.id, filePath: exportJobs.filePath })
+      .from(exportJobs).where(and(
+        eq(exportJobs.status, "completed"), lt(exportJobs.expiresAt, new Date()), isNotNull(exportJobs.filePath),
+      )).limit(100);
     for (const job of expiredJobs) {
-      if (job.expiresAt && job.expiresAt < new Date() && job.filePath) {
-        try {
-          await fs.unlink(job.filePath);
-          await db
-            .update(exportJobs)
-            .set({ filePath: null, downloadUrl: null })
-            .where(eq(exportJobs.id, job.id));
-        } catch (error) {
-          console.error(`Failed to cleanup export file: ${job.filePath}`, error);
+      if (!job.filePath) continue;
+      try {
+        if (await removeLocalExportFile(job.filePath)) {
+          await db.update(exportJobs).set({ filePath: null, downloadUrl: null }).where(eq(exportJobs.id, job.id));
         }
+      } catch {
+        console.warn("Could not clean a local expired export");
       }
     }
   }

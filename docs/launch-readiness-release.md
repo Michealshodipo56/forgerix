@@ -36,3 +36,7 @@ npx tsx src/scripts/migrate-provider-keys.ts
 ```
 
 Only row counts are printed. Each write is authenticated to the account and provider; a concurrent edit aborts the transaction. Confirm an existing test credential still lists its intended provider's models after migrating. Do not deploy a pre-encryption API against migrated rows; rollback requires an encryption-aware release or coordinated restore. Repository export has its own distinct `REPOSITORY_TOKEN_ENCRYPTION_KEY` requirement.
+
+## Browser-free PDF exports
+
+PDF exports use PDFKit with embedded DejaVu and Noto fonts instead of launching Chromium, so the free Render Node fallback does not need a downloaded browser or sandbox exception. Markdown headings, lists, tables, code, and source links/images as literal text are rendered offline; no external resource requests or executable HTML. Source is bounded to 750 kB and 64 documents; page/output limits prevent an oversized export from exhausting a small host. If a limit is exceeded or a script is not covered by the bundled fonts, the job fails explicitly and directs users to Markdown or ZIP for exact source. Common Latin/Greek/Cyrillic, Nigerian currency, technical symbols and common emoji are verified; not every Unicode script is covered. Fonts are redistributed by their npm packages under their accompanying licenses.

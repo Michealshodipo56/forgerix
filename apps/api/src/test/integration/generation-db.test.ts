@@ -1,5 +1,6 @@
 import fs from "node:fs/promises";
 import JSZip from "jszip";
+import { PDFParse } from "pdf-parse";
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle, type PgliteDatabase } from "drizzle-orm/pglite";
 import { describe, expect, it, beforeAll, afterAll, vi } from "vitest";
@@ -8,7 +9,7 @@ const state = vi.hoisted(() => ({ db: undefined as PgliteDatabase<typeof import(
 vi.mock("../../db", () => ({ get db() { return state.db; } }));
 vi.mock("../../services/notifications/inbox", () => ({ recordGenerationNotification: vi.fn() }));
 import * as schema from "../../db/schema";
-import { ExportService } from "../../services/export/export-service";
+import { ExportService, isLocalExportFile, removeLocalExportFile } from "../../services/export/export-service";
 import { DocumentStore } from "../../services/documents/document-store";
 import { GenerationAlreadyRunningError, QueueManager } from "../../services/pipeline/queue-manager";
 import { AGENT_EXECUTION_ORDER, type ProjectContext } from "../../services/pipeline/types";
@@ -114,18 +115,21 @@ describe("isolated PostgreSQL generation and document persistence (synthetic pro
     const next = await queue.createJob({ projectId, context: context(projectId), aiProvider: "mock" });
     expect(next.status).toBe("queued");
   });
-  it("exports real markdown, JSON, and ZIP files with all content; denies cross-account export", async () => {
+  it("exports real markdown, JSON, ZIP, and PDF files with all content; denies cross-account export", async () => {
     const projectId = await createProject();
     const job = await queue.createJob({ projectId, context: context(projectId), aiProvider: "mock" });
     await queue.startJob(job.id);
     await store.storeAgentOutput(projectId, "prd", { rawMarkdown: "# Synthetic PRD" }, job.id);
     await store.storeAgentOutput(projectId, "architecture", { rawMarkdown: "# Synthetic Architecture" }, job.id);
+    await store.storeDocument({ projectId, jobId: job.id, documentType: "prd", title: "Feature: A", content: "First collision marker" });
+    await store.storeDocument({ projectId, jobId: job.id, documentType: "prd", title: "Feature? A", content: "Second collision marker" });
     await queue.completeJob(job.id, projectId);
+    await db.query("update projects set title=$1 where id=$2", ["long-title-" + "x".repeat(220), projectId]);
     const exports = new ExportService();
     const unauthorized = await exports.exportProject(projectId, "other-test-user", { format: "zip" });
     expect(unauthorized.success).toBe(false);
     expect(unauthorized.jobId).toBe("");
-    for (const format of ["markdown", "json", "zip"] as const) {
+    for (const format of ["markdown", "json", "zip", "pdf"] as const) {
       const result = await exports.exportProject(projectId, "synthetic-qa", { format, includeMeta: true });
       expect(result.success).toBe(true);
       let status = await exports.getExportStatus(result.jobId, "synthetic-qa");
@@ -136,21 +140,39 @@ describe("isolated PostgreSQL generation and document persistence (synthetic pro
       expect(status.status).toBe("completed");
       await expect(exports.downloadExport(result.jobId, "other-test-user")).rejects.toThrow("Unauthorized");
       const file = await exports.downloadExport(result.jobId, "synthetic-qa");
+      expect(isLocalExportFile(file.filePath)).toBe(true);
+      expect(Buffer.byteLength(file.filename)).toBeLessThan(200);
       try {
         const buffer = await fs.readFile(file.filePath);
         if (format === "zip") {
           const zip = await JSZip.loadAsync(buffer);
           expect(Object.keys(zip.files).some(name => name.includes("prd"))).toBe(true);
           expect(Object.keys(zip.files).some(name => name.includes("architecture"))).toBe(true);
+          const entries = Object.values(zip.files).filter(entry => !entry.dir && entry.name.startsWith("documents/"));
+          expect(entries).toHaveLength(4);
+          const content = (await Promise.all(entries.map(entry => entry.async("string")))).join("\n");
+          expect(content).toContain("First collision marker");
+          expect(content).toContain("Second collision marker");
         } else if (format === "json") {
           const payload = JSON.parse(buffer.toString()) as { documents: unknown[] };
-          expect(payload.documents).toHaveLength(2);
+          expect(payload.documents).toHaveLength(4);
+        } else if (format === "pdf") {
+          const parser = new PDFParse({ data: Uint8Array.from(buffer) });
+          try {
+            const result = await parser.getText();
+            expect(result.text).toContain("Synthetic PRD");
+            expect(result.text).toContain("Synthetic Architecture");
+            expect(result.text).toContain("First collision marker");
+            expect(result.text).toContain("Second collision marker");
+          } finally { await parser.destroy(); }
         } else {
           expect(buffer.toString()).toContain("Synthetic PRD");
           expect(buffer.toString()).toContain("Synthetic Architecture");
         }
-      } finally { await fs.unlink(file.filePath); }
+      } finally { expect(await removeLocalExportFile(file.filePath)).toBe(true); }
+      expect((await exports.getExportStatus(result.jobId, "synthetic-qa")).status).toBe("failed");
     }
-  }, 15_000);
+    expect(await removeLocalExportFile("/tmp/unrelated-private.json")).toBe(false);
+  }, 30_000);
 
 });

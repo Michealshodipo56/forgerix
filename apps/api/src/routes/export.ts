@@ -1,4 +1,5 @@
 import fs from "fs/promises";
+import { createReadStream } from "node:fs";
 
 import type { FastifyInstance, FastifyRequest, FastifyReply } from "fastify";
 import { z } from "zod";
