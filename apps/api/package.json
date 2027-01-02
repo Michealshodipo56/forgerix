@@ -43,7 +43,7 @@
     "postgres": "^3.4.9",
     "stripe": "^15.12.0",
     "wawoff2": "^2.0.1",
-    "zod": "^3.25.76"
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.4",

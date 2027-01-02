@@ -45,8 +45,8 @@ const createAIProviderSchema = z.object({
   baseUrl: z.string().url().optional(),
   isEnabled: z.boolean().optional(),
   isDefault: z.boolean().optional(),
-  configuration: z.record(z.any()).optional(),
-  rateLimits: z.record(z.any()).optional(),
+  configuration: z.record(z.string(), z.any()).optional(),
+  rateLimits: z.record(z.string(), z.any()).optional(),
 });
 
 const updateAIProviderSchema = z.object({
@@ -55,8 +55,8 @@ const updateAIProviderSchema = z.object({
   baseUrl: z.string().url().optional(),
   isEnabled: z.boolean().optional(),
   isDefault: z.boolean().optional(),
-  configuration: z.record(z.any()).optional(),
-  rateLimits: z.record(z.any()).optional(),
+  configuration: z.record(z.string(), z.any()).optional(),
+  rateLimits: z.record(z.string(), z.any()).optional(),
 });
 
 const updateModelPreferenceSchema = z.object({
@@ -141,7 +141,7 @@ export default async function settingsRoutes(server: FastifyInstance) {
           return reply.code(400).send({
             success: false,
             error: "Invalid settings data",
-            details: error.errors,
+            details: error.issues,
           });
         }
         return reply.code(500).send({
@@ -281,7 +281,7 @@ export default async function settingsRoutes(server: FastifyInstance) {
           return reply.code(400).send({
             success: false,
             error: "Invalid provider data",
-            details: error.errors,
+            details: error.issues,
           });
         }
         return reply.code(400).send({
@@ -319,7 +319,7 @@ export default async function settingsRoutes(server: FastifyInstance) {
           return reply.code(400).send({
             success: false,
             error: "Invalid provider data",
-            details: error.errors,
+            details: error.issues,
           });
         }
         return reply.code(400).send({
@@ -441,7 +441,7 @@ export default async function settingsRoutes(server: FastifyInstance) {
           return reply.code(400).send({
             success: false,
             error: "Invalid preference data",
-            details: error.errors,
+            details: error.issues,
           });
         }
         return reply.code(400).send({

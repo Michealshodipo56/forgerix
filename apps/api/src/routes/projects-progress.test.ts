@@ -2,7 +2,7 @@ import { registerTestJwt, signTestJwt } from "../test/test-auth";
 import Fastify, { type FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const database = vi.hoisted(() => ({ select: vi.fn(), selectDistinctOn: vi.fn() }));
+const database = vi.hoisted(() => ({ select: vi.fn(), selectDistinctOn: vi.fn(), update: vi.fn(), set: vi.fn() }));
 
 vi.mock("../db", () => ({ db: database }));
 vi.mock("../services/pipeline/orchestrator", () => ({ orchestrator: {} }));
@@ -82,4 +82,29 @@ describe("dashboard generation progress", () => {
     expect(reply.statusCode).toBe(200);
     expect(database.selectDistinctOn).not.toHaveBeenCalled();
   });
+
+  it("PATCH title alone does not overwrite omitted visibility, stack or scale defaults", async () => {
+    database.select.mockReturnValue({ from: () => ({ where: () => ({ limit: () => Promise.resolve([{ userId: "owner" }]) }) }) });
+    database.update.mockReturnValue({ set: database.set });
+    database.set.mockReturnValue({ where: () => ({ returning: () => Promise.resolve([{ id: "private-project", title: "Renamed", scaleTarget: "large", isPublic: true }]) }) });
+    const reply = await app.inject({ method: "PATCH", url: "/projects/private-project", payload: { title: "Renamed" }, headers: { authorization: `Bearer ${await signTestJwt("owner")}` } });
+    expect(reply.statusCode).toBe(200);
+    expect(database.set).toHaveBeenCalledWith({ title: "Renamed", updatedAt: expect.any(Date) as unknown });
+    expect(reply.json()).toEqual({ project: { id: "private-project", title: "Renamed", scaleTarget: "large", isPublic: true } });
+  });
+
+  it("PATCH validates explicit scale, visibility, and technology fields without adopting POST defaults", async () => {
+    database.select.mockReturnValue({ from: () => ({ where: () => ({ limit: () => Promise.resolve([{ userId: "owner" }]) }) }) });
+    database.update.mockReturnValue({ set: database.set });
+    database.set.mockReturnValue({ where: () => ({ returning: () => Promise.resolve([{ id: "private-project" }]) }) });
+    const headers = { authorization: `Bearer ${await signTestJwt("owner")}` };
+    const valid = await app.inject({ method: "PATCH", url: "/projects/private-project", payload: { scaleTarget: "small", isPublic: false, techPreferences: { language: "TypeScript" } }, headers });
+    expect(valid.statusCode).toBe(200);
+    expect(database.set).toHaveBeenCalledWith({ scaleTarget: "small", isPublic: false, techPreferences: { language: "TypeScript" }, updatedAt: expect.any(Date) as unknown });
+    database.set.mockClear();
+    const invalid = await app.inject({ method: "PATCH", url: "/projects/private-project", payload: { scaleTarget: "unknown", isPublic: "true" }, headers });
+    expect(invalid.statusCode).toBe(400);
+    expect(database.set).not.toHaveBeenCalled();
+  });
+
 });

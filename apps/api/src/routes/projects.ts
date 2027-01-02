@@ -43,7 +43,7 @@ const memorySchema = z
       .default([]),
     constraints: z.array(z.string()).optional().default([]),
     stack: z.array(z.string()).optional().default([]),
-    preferences: z.record(z.string()).optional().default({}),
+    preferences: z.record(z.string(), z.string()).optional().default({}),
   })
   .optional();
 
@@ -52,7 +52,7 @@ const createProjectSchema = z.object({
   description: z.string().trim().min(1).max(12000),
   /** Full original idea/brief. Defaults to `description` when omitted. */
   prompt: z.string().trim().min(1).max(12000).optional(),
-  techPreferences: z.record(z.any()).optional().default({}),
+  techPreferences: z.record(z.string(), z.any()).optional().default({}),
   memory: memorySchema,
   scaleTarget: z
     .enum(["small", "medium", "large", "enterprise"])
@@ -61,7 +61,17 @@ const createProjectSchema = z.object({
   isPublic: z.boolean().optional().default(false),
 });
 
-const updateProjectSchema = createProjectSchema.partial();
+// Zod 4 applies defaults beneath optional fields. PATCH must not inherit
+// POST defaults, because an omitted field is not a requested update.
+const updateProjectSchema = z.object({
+  title: createProjectSchema.shape.title.optional(),
+  description: createProjectSchema.shape.description.optional(),
+  prompt: createProjectSchema.shape.prompt,
+  techPreferences: z.record(z.string(), z.any()).optional(),
+  memory: memorySchema,
+  scaleTarget: z.enum(["small", "medium", "large", "enterprise"]).optional(),
+  isPublic: z.boolean().optional(),
+});
 
 const addFactSchema = z.object({
   content: z.string().min(1).max(2000),

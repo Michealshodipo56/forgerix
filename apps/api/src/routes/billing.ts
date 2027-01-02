@@ -101,7 +101,7 @@ export default async function billingRoutes(server: FastifyInstance) {
           return reply.code(400).send({
             success: false,
             error: "Invalid request data",
-            details: error.errors,
+            details: error.issues,
           });
         }
         return reply.code(400).send({
@@ -194,7 +194,7 @@ export default async function billingRoutes(server: FastifyInstance) {
           return reply.code(400).send({
             success: false,
             error: "Invalid request data",
-            details: error.errors,
+            details: error.issues,
           });
         }
         return reply.code(400).send({

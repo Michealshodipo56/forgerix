@@ -62,7 +62,7 @@ export default async function teamsRoutes(server: FastifyInstance) {
       return reply.code(201).send({ success: true, data: result });
     } catch (error) {
       if (error instanceof z.ZodError) {
-        return reply.code(400).send({ success: false, error: "Validation error", details: error.errors });
+        return reply.code(400).send({ success: false, error: "Validation error", details: error.issues });
       }
       return reply.code(400).send({
         success: false,
@@ -127,7 +127,7 @@ export default async function teamsRoutes(server: FastifyInstance) {
         return reply.send({ success: true, data: updated });
       } catch (error) {
         if (error instanceof z.ZodError) {
-          return reply.code(400).send({ success: false, error: "Validation error", details: error.errors });
+          return reply.code(400).send({ success: false, error: "Validation error", details: error.issues });
         }
         return reply.code(400).send({
           success: false,

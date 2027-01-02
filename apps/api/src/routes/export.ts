@@ -66,7 +66,7 @@ export default async function exportRoutes(server: FastifyInstance) {
           return reply.code(400).send({
             success: false,
             error: "Invalid export options",
-            details: error.errors,
+            details: error.issues,
           });
         }
         return reply.code(500).send({
