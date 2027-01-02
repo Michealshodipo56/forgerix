@@ -28,7 +28,7 @@ export function inferProviderFromKey(key: string): SupportedProvider | null {
 }
 
 function usableKey(value: string | undefined): value is string {
-  return Boolean(value && !/placeholder|your[_-]?key|changeme/i.test(value));
+  return Boolean(value?.trim() && !/placeholder|your[_-]?key|changeme|^undefined$|^null$/i.test(value.trim()));
 }
 
 /** Resolve a server-managed credential without guessing an ambiguous key's
@@ -37,19 +37,32 @@ function usableKey(value: string | undefined): value is string {
  * environment variables. */
 export function listServerProviderConfigs(): Array<{ provider: SupportedProvider; apiKey: string }> {
   const configs = new Map<SupportedProvider, string>();
+  const dedicatedDeepSeek = process.env.DEEPSEEK_API_KEY;
+  // The named variable is explicit provider authorization, but keys with a
+  // recognizable different vendor prefix must never be sent to DeepSeek.
+  const deepseekKey = usableKey(dedicatedDeepSeek) && !inferProviderFromKey(dedicatedDeepSeek)
+    ? dedicatedDeepSeek : undefined;
   const entries: Array<[SupportedProvider, string | undefined]> = [
     ["openai", process.env.OPENAI_API_KEY], ["openrouter", process.env.OPENROUTER_API_KEY],
     ["anthropic", process.env.ANTHROPIC_API_KEY], ["google", process.env.GOOGLE_API_KEY || process.env.GEMINI_API_KEY],
-    ["groq", process.env.GROQ_API_KEY], ["deepseek", process.env.DEEPSEEK_API_KEY],
+    ["groq", process.env.GROQ_API_KEY], ["deepseek", deepseekKey],
     ["agentrouter", process.env.AGENTROUTER_API_KEY], ["evomap", process.env.EVOMAP_API_KEY],
   ];
   const generalKey = process.env.GENERAL_API_KEY;
   const hint = (process.env.GENERAL_API_PROVIDER || "").toLowerCase();
   if (usableKey(generalKey)) {
     const provider = isSupportedProvider(hint) ? hint : inferProviderFromKey(generalKey);
-    // An explicitly configured shared key is the sole platform credential.
-    // Account-owned credentials are resolved separately by the unified catalog.
-    if (provider) return [{ provider, apiKey: generalKey }];
+    // Preserve the existing shared credential. The dedicated DeepSeek
+    // variable, if explicitly configured and different, is the only opt-in
+    // additional platform provider; other unrelated variables stay masked.
+    // Account-owned credentials remain separate.
+    if (provider) {
+      const platform = [{ provider, apiKey: generalKey }];
+      if (provider !== "deepseek" && deepseekKey && deepseekKey !== generalKey) {
+        platform.push({ provider: "deepseek", apiKey: deepseekKey });
+      }
+      return platform;
+    }
     // An unrecognized shared key must not silently route to another vendor.
     return [];
   }

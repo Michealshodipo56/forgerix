@@ -486,7 +486,7 @@ export default function AgentsPage() {
     [dynamicModels],
   );
 
-  // Clamp agent models to detected key models; default to the weakest DeepSeek option.
+  // Preserve saved choices and use the authenticated catalog order for unassigned agents.
   useEffect(() => {
     if (!hydrated || catalogLoading) return;
     setAgents((prev) => {
@@ -500,19 +500,24 @@ export default function AgentsPage() {
         }
         if (!a.model) {
           changed = true;
-          return { ...a, model: fallback, provider: providerForModel(fallback) };
+          return { ...a, model: fallback, provider: providerForModel(fallback, dynamicModels.find(model => model.id === fallback)?.provider) };
         }
-        if (availableModels.includes(a.model)) return a;
+        if (availableModels.includes(a.model)) {
+          const provider = providerForModel(a.model, dynamicModels.find(model => model.id === a.model)?.provider);
+          if (a.provider === provider) return a;
+          changed = true;
+          return { ...a, provider };
+        }
         changed = true;
         return {
           ...a,
           model: fallback,
-          provider: providerForModel(fallback),
+          provider: providerForModel(fallback, dynamicModels.find(model => model.id === fallback)?.provider),
         };
       });
       return changed ? next : prev;
     });
-  }, [availableModels, hydrated, catalogLoading]);
+  }, [availableModels, dynamicModels, hydrated, catalogLoading]);
 
   const activeAgents = agents.filter(a => a.active).length;
 
@@ -527,10 +532,10 @@ export default function AgentsPage() {
   const changeModel = useCallback((id: string, model: string) => {
     setAgents((prev) =>
       prev.map((a) =>
-        a.id === id ? { ...a, model, provider: providerForModel(model) } : a,
+        a.id === id ? { ...a, model, provider: providerForModel(model, dynamicModels.find(item => item.id === model)?.provider) } : a,
       ),
     );
-  }, []);
+  }, [dynamicModels]);
 
   // API key handlers
   const toggleKeyVisibility = (provider: KeyProvider) => {

@@ -5,11 +5,32 @@ import { getAIProvider } from "./factory";
 
 type Model = { id: string; name: string };
 
-/** Prefer the live-verified stable platform model over the provider's preview-first ordering.
- * Account-owned models and explicit selections keep their original ordering/identity. */
+/** Exact text-capable model IDs, used only when a server's authenticated
+ * catalog actually advertises them. Never infer a model from its display name. */
+const DEEPSEEK_TEXT_PREFERENCE: Partial<Record<SupportedProvider, readonly string[]>> = {
+  deepseek: ["deepseek-flash", "deepseek-v4-flash", "deepseek-v4-pro"],
+  evomap: ["evomap-deepseek-flash", "evomap-deepseek-v4-flash", "deepseek-flash", "deepseek-v4-flash", "evomap-deepseek-v4-pro", "deepseek-v4-pro"],
+  openrouter: ["deepseek/deepseek-flash", "deepseek/deepseek-v4-flash", "deepseek/deepseek-v4-pro"],
+};
+
+function deepSeekRank(provider: SupportedProvider, modelId: string): number {
+  const index = DEEPSEEK_TEXT_PREFERENCE[provider]?.indexOf(modelId) ?? -1;
+  return index < 0 ? Infinity : (modelId.includes("flash") ? index : 100 + index);
+}
+
+/** Prefer genuinely discovered DeepSeek text models, then the verified stable
+ * EvoMap fallback. Account-owned models and explicit selections are untouched. */
 export function orderModelCatalog(models: Model[], provider: SupportedProvider, source: "account" | "server"): Model[] {
-  if (provider !== "evomap" || source !== "server") return models;
-  const preferredIndex = models.findIndex(model => model.id === "evomap-glm-5.1");
+  if (source !== "server") return models;
+  let preferredIndex = -1;
+  let bestRank = Infinity;
+  models.forEach((model, index) => {
+    const rank = deepSeekRank(provider, model.id);
+    if (rank < bestRank) { bestRank = rank; preferredIndex = index; }
+  });
+  if (preferredIndex < 0 && provider === "evomap") {
+    preferredIndex = models.findIndex(model => model.id === "evomap-glm-5.1");
+  }
   if (preferredIndex <= 0) return models;
   return [models[preferredIndex], ...models.slice(0, preferredIndex), ...models.slice(preferredIndex + 1)];
 }
@@ -108,7 +129,22 @@ export async function getUnifiedCatalog(userId?: string) {
       name: `${model.name} · ${entry.provider} · ${entry.source === "account" ? "Your key" : "Platform"}`,
     }));
   }));
-  return results.flat();
+  const catalog = results.flat();
+  // An explicitly configured dedicated DeepSeek provider can be listed after
+  // the existing general EvoMap key. Prefer its verified text model only within
+  // the platform segment; preserve the account segment and all model identities.
+  const firstServer = catalog.findIndex(model => model.source === "server");
+  let preferred = -1;
+  let bestRank = Infinity;
+  catalog.forEach((model, index) => {
+    if (model.source !== "server") return;
+    const rank = deepSeekRank(model.provider, model.modelId);
+    if (rank < bestRank) { bestRank = rank; preferred = index; }
+  });
+  if (firstServer >= 0 && preferred > firstServer) {
+    return [...catalog.slice(0, firstServer), catalog[preferred], ...catalog.slice(firstServer, preferred), ...catalog.slice(preferred + 1)];
+  }
+  return catalog;
 }
 
 export async function resolveModelSelection(userId: string, selection?: string) {
