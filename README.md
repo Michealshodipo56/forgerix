@@ -116,6 +116,7 @@ npm run dev:web
 | JWT_SECRET / COOKIE_SECRET | Server-side authentication configuration |
 | SETTINGS_ENCRYPTION_KEY | Sensitive settings protection |
 | OPENAI_API_KEY / ANTHROPIC_API_KEY | Server-side AI provider access |
+| DEEPSEEK_API_KEY | Optional dedicated server-only direct DeepSeek credential; retains the existing shared provider |
 | NEXT_PUBLIC_API_URL | Browser-accessible API origin |
 | NEON_AUTH_BASE_URL | Auth service integration when configured |
 
@@ -135,6 +136,12 @@ The root scripts invoke available workspace checks. Strict `npm run lint` still 
 ## Deployment
 
 The web application and API can be deployed separately. Configure the API origin, CORS, database, Redis, authentication and provider credentials before enabling real generation. Docker Compose development and production configuration files are included; review their settings before deployment.
+
+### Optional DeepSeek platform default
+
+The default is chosen from the authenticated live catalog, never from a stale or invented model ID. If the existing EvoMap credential advertises a supported DeepSeek text model, it becomes the preferred platform selection automatically. Otherwise, the verified EvoMap GLM fallback remains selected; personal and explicitly saved model choices remain unchanged.
+
+To connect a separate direct DeepSeek credential without replacing EvoMap, create or use an existing authorized API key through the [official DeepSeek API console documentation](https://api-docs.deepseek.com/). In the API host's secret environment settings (Render service → Environment), add **DEEPSEEK_API_KEY** with the value supplied privately by the owner. Keep **GENERAL_API_KEY**, **GENERAL_API_PROVIDER**, and **EVOMAP_BASE_URL** unchanged. Do not commit the value or put it in frontend environment variables. The API validates the separate key against DeepSeek's authenticated model catalog at runtime and prefers the advertised text `deepseek-flash` (or a supported advertised alternative) for unselected platform requests. If the key is missing, invalid, or no supported text model is returned, the existing verified fallback remains active; no automatic paid failover is attempted. Actual inference requires an active provider allowance or funding. Verify any other active API host separately before moving traffic back to it.
 
 ## Further reading
 
