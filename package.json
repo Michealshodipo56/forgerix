@@ -38,5 +38,8 @@
     "eslint-import-resolver-typescript": "^4.4.5",
     "husky": "^9.1.7",
     "prettier": "^3.8.5"
+  },
+  "dependencies": {
+    "next": "14.2.35"
   }
 }
