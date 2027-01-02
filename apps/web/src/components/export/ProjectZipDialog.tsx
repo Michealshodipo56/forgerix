@@ -16,7 +16,7 @@ export function ProjectZipDialog({ onClose }: { onClose: () => void }) {
   const descriptionId = useId();
   const { projects, isLoaded } = useProjects();
   const [projectId, setProjectId] = useState("");
-  const [format, setFormat] = useState<"docx" | "markdown">("docx");
+  const [format, setFormat] = useState<"docx" | "markdown">("markdown");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const project = projects.find(({ id }) => id === projectId);
@@ -97,8 +97,8 @@ export function ProjectZipDialog({ onClose }: { onClose: () => void }) {
         )}
         <label className={styles.field}>Format
           <select value={format} disabled={busy} onChange={event => setFormat(event.target.value === "markdown" ? "markdown" : "docx")}>
+            <option value="markdown">Markdown documents (.md)</option>
             <option value="docx">Word documents (.docx)</option>
-            <option value="markdown">Markdown source (.md)</option>
           </select>
         </label>
         {error && <p className={styles.error} role="alert">{error}</p>}
