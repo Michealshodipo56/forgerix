@@ -71,7 +71,7 @@ export default async function domainsRoutes(server: FastifyInstance) {
           return reply.code(400).send({
             success: false,
             error: "Validation error",
-            details: error.errors,
+            details: error.issues,
           });
         }
 

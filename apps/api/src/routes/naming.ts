@@ -69,8 +69,8 @@ export default async function namingRoutes(server: FastifyInstance) {
         if (error instanceof z.ZodError) {
           return reply.code(400).send({
             success: false,
-            error: error.errors[0]?.message ?? "Check your brainstorm settings.",
-            details: error.errors,
+            error: error.issues[0]?.message ?? "Check your brainstorm settings.",
+            details: error.issues,
           });
         }
 
