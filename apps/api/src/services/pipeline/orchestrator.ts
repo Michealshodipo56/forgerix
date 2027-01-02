@@ -385,7 +385,7 @@ export class PipelineOrchestrator {
           : await (async () => {
               const key = selection ?? "";
               const cached = resolvedModels.get(key);
-              if (cached) return cached;
+              if (cached !== undefined) return cached;
               const resolved = resolveModelSelection(context.userId, selection);
               resolvedModels.set(key, resolved);
               try { return await resolved; }
@@ -1316,7 +1316,7 @@ Respond in JSON format with validation results.`,
       jobId: job.id,
       projectId: job.projectId,
       status: job.status as any,
-      currentAgent: (this.activeAgents.get(jobId)?.[0] ?? job.currentAgent) as AgentType | undefined,
+      currentAgent: this.activeAgents.get(jobId)?.[0] ?? job.currentAgent ?? undefined,
       activeAgents: job.status === "running" ? this.activeAgents.get(jobId) ?? (job.currentAgent ? [job.currentAgent as AgentType] : []) : [],
       completedAgents: completed,
       failedAgents: (job.failedAgents as AgentType[]) || [],
@@ -1356,7 +1356,7 @@ Respond in JSON format with validation results.`,
       jobId: job.id,
       projectId: job.projectId,
       status: job.status as any,
-      currentAgent: (this.activeAgents.get(jobId)?.[0] ?? job.currentAgent) as AgentType | undefined,
+      currentAgent: this.activeAgents.get(jobId)?.[0] ?? job.currentAgent ?? undefined,
       activeAgents: job.status === "running" ? this.activeAgents.get(jobId) ?? (job.currentAgent ? [job.currentAgent as AgentType] : []) : [],
       completedAgents: completed,
       failedAgents: (job.failedAgents as AgentType[]) || [],

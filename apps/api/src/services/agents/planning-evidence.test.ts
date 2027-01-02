@@ -8,7 +8,7 @@ describe("compact upstream evidence without deleting the authoritative documents
   it("supplies an explicitly labelled complete Business Analysis handoff and retains every required field", () => {
     const handoff = planningHandoff("business_analysis", { rawMarkdown: source });
     expect(handoff).toContain("full source document stays saved");
-    expect(handoff!.length).toBeLessThan(source.length / 10);
+    expect(handoff?.length).toBeLessThan(source.length / 10);
     for (const label of labels) expect(handoff).toContain(label);
     expect(source).toContain("Synthetic source evidence");
   });
