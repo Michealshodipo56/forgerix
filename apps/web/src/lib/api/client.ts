@@ -1,4 +1,5 @@
 import { getApiBaseUrl, getApiOrigin, shouldUseDevApiProxy } from "./base-url";
+import { safeRepositoryUrl } from "./repository-url";
 
 export { getApiOrigin, getApiBaseUrl };
 
@@ -48,6 +49,12 @@ export async function getBearerToken(): Promise<string | null> {
   return getNeonAccessToken();
 }
 
+export class ApiCallError extends Error {
+  constructor(message: string, readonly status: number, readonly repositoryUrl?: string) {
+    super(message);
+  }
+}
+
 export async function apiCall<T>(
   endpoint: string,
   options: RequestInit = {},
@@ -82,8 +89,10 @@ export async function apiCall<T>(
     const error = (await response.json().catch(() => ({}))) as {
       error?: string;
       message?: string;
+      repositoryUrl?: unknown;
     };
-    throw new Error(error.error || error.message || response.statusText);
+    throw new ApiCallError(error.error || error.message || response.statusText, response.status,
+      safeRepositoryUrl(error.repositoryUrl, "github") ?? safeRepositoryUrl(error.repositoryUrl, "gitlab") ?? undefined);
   }
 
   return response.json() as Promise<T>;
