@@ -4,6 +4,7 @@ import React, { useEffect, useId, useRef, useState } from "react";
 
 import { Button } from "@/components/foundation/Button";
 import { useProjects } from "@/context/ProjectsContext";
+import { downloadProjectWordArchive } from "@/lib/document-download";
 import { downloadMarkdownZip } from "@/lib/markdownZip";
 import { projectsAPI } from "@/lib/projects";
 
@@ -15,6 +16,7 @@ export function ProjectZipDialog({ onClose }: { onClose: () => void }) {
   const descriptionId = useId();
   const { projects, isLoaded } = useProjects();
   const [projectId, setProjectId] = useState("");
+  const [format, setFormat] = useState<"docx" | "markdown">("docx");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const project = projects.find(({ id }) => id === projectId);
@@ -34,6 +36,11 @@ export function ProjectZipDialog({ onClose }: { onClose: () => void }) {
     setBusy(true);
     setError("");
     try {
+      if (format === "docx") {
+        await downloadProjectWordArchive(project.id, project.name, dialog.current ?? undefined);
+        close();
+        return;
+      }
       const documents = await projectsAPI.getProjectDocuments(project.id, {
         skipCache: true,
       });
@@ -65,7 +72,7 @@ export function ProjectZipDialog({ onClose }: { onClose: () => void }) {
       <form className={styles.form} onSubmit={(event) => void submit(event)}>
         <div>
           <h2 id={titleId}>Download project documents</h2>
-          <p id={descriptionId}>Choose a project to download its ready Markdown documents in a single ZIP.</p>
+          <p id={descriptionId}>Choose a project to download its ready documents in a single ZIP.</p>
         </div>
         {projects.length > 0 ? (
           <label className={styles.field}>
@@ -88,6 +95,12 @@ export function ProjectZipDialog({ onClose }: { onClose: () => void }) {
         ) : (
           <p role="status">{isLoaded ? "No projects available." : "Loading projects…"}</p>
         )}
+        <label className={styles.field}>Format
+          <select value={format} disabled={busy} onChange={event => setFormat(event.target.value === "markdown" ? "markdown" : "docx")}>
+            <option value="docx">Word documents (.docx)</option>
+            <option value="markdown">Markdown source (.md)</option>
+          </select>
+        </label>
         {error && <p className={styles.error} role="alert">{error}</p>}
         <div className={styles.actions}>
           <Button type="button" variant="ghost" onClick={close} disabled={busy}>Cancel</Button>
