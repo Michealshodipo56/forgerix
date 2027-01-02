@@ -20,7 +20,7 @@ async function assertProjectOwnership(projectId: string, userId: string): Promis
   }
 }
 
-export default async function documentRoutes(server: FastifyInstance) {
+export default function documentRoutes(server: FastifyInstance): Promise<void> {
   // Every route here reads or writes generated document content that
   // belongs to a specific project — require the caller to be signed in and
   // to own that project before touching it.
@@ -315,4 +315,5 @@ export default async function documentRoutes(server: FastifyInstance) {
       }
     }
   );
+  return Promise.resolve();
 }
