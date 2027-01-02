@@ -31,11 +31,17 @@ const STATIC_RDAP_SERVERS: Record<string, string> = {
   dev: "https://pubapi.registry.google/rdap/",
   app: "https://pubapi.registry.google/rdap/",
   ai: "https://rdap.identitydigital.services/rdap/",
-  io: "https://rdap.identitydigital.services/rdap/",
-  co: "https://rdap.identitydigital.services/rdap/",
   xyz: "https://rdap.centralnic.com/xyz/",
   tech: "https://rdap.radix.host/rdap/",
 };
+
+/** This feature searches second-level names, not arbitrary hostnames. */
+export function isSearchDomain(domain: string): boolean {
+  const name = domain.trim().toLowerCase();
+  const labels = name.split(".");
+  if (labels.length !== 2 || name.length > 253) return false;
+  return labels.every((label) => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label));
+}
 
 const BOOTSTRAP_URL = "https://data.iana.org/rdap/dns.json";
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24h
@@ -81,6 +87,7 @@ function extractTld(domain: string): string {
 export async function checkDomainAvailability(domain: string): Promise<DomainAvailability> {
   const normalized = domain.trim().toLowerCase();
   const tld = extractTld(normalized);
+  if (!isSearchDomain(normalized)) return { domain: normalized, tld, status: "unverified" };
 
   const map = await loadBootstrapMap();
   const base = map.get(tld);
@@ -94,8 +101,21 @@ export async function checkDomainAvailability(domain: string): Promise<DomainAva
       signal: AbortSignal.timeout(6000),
       headers: { Accept: "application/rdap+json" },
     });
-    if (res.status === 404) return { domain: normalized, tld, status: "available" };
-    if (res.ok) return { domain: normalized, tld, status: "registered" };
+    // An HTTP 404 alone could be a gateway error or an invalid registry path.
+    // Require the standard RDAP error response before describing availability.
+    const data = await res.json().catch(() => null) as {
+      errorCode?: number; objectClassName?: string; ldhName?: string; unicodeName?: string;
+    } | null;
+    if (res.status === 404 && data?.errorCode === 404) {
+      return { domain: normalized, tld, status: "available" };
+    }
+    // A positive result must describe this exact domain, not a redirect page
+    // or a different registration.
+    const returnedName = data?.ldhName ?? data?.unicodeName;
+    if (res.ok && data?.objectClassName === "domain" &&
+      returnedName?.toLowerCase().replace(/\.$/, "") === normalized) {
+      return { domain: normalized, tld, status: "registered" };
+    }
     return { domain: normalized, tld, status: "unverified" };
   } catch {
     return { domain: normalized, tld, status: "unverified" };
