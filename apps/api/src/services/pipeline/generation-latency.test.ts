@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { agentScheduler } from "./agent-scheduler";
-import { generationBudget } from "./generation-budget";
+import { generationBudget, generationOptionsForAgent, withGenerationGuidance } from "./generation-budget";
 import { AGENT_DEPENDENCIES, AGENT_EXECUTION_ORDER, type AgentType } from "./types";
 
 describe("verified independent generation stages", () => {
@@ -31,5 +31,25 @@ describe("verified independent generation stages", () => {
     expect(small).toContain("every required heading, field, acceptance criterion");
     expect(generationBudget("enterprise", "security", true)).toContain("2,500–3,500");
     expect(generationBudget("enterprise", "security", true)).toContain("Previous output was incomplete");
+    expect(generationBudget("small", "security")).toContain("650–950");
+    expect(generationBudget("small", "prompt_generator")).toContain("all four tool prompts");
+  });
+  it("sets observed-heavy stages to the larger ceiling on attempt one, without growing cheap agents", () => {
+    for (const agent of ["database", "security", "scalability", "testing", "prompt_generator"] as const) {
+      expect(generationOptionsForAgent(agent, { maxTokens: 8192, model: "evomap-deepseek-flash" }, false, "evomap")).toEqual({ maxTokens: 16384, model: "evomap-deepseek-flash" });
+    }
+    expect(generationOptionsForAgent("validation", { maxTokens: 3500, model: "evomap-deepseek-flash" }, false, "evomap")?.maxTokens).toBe(8192);
+    expect(generationOptionsForAgent("analyzer", { maxTokens: 2000 })?.maxTokens).toBe(2000);
+    expect(generationOptionsForAgent("database", { maxTokens: 8192, model: "evomap-glm-5.1" }, false, "evomap")?.maxTokens).toBe(8192);
+    expect(generationOptionsForAgent("analyzer", { maxTokens: 2000 }, true)?.maxTokens).toBe(4000);
+  });
+  it("adds budget to the specialist system instruction while preserving all user evidence", () => {
+    const messages = [{role: "system" as const, content: "Exact specialist rule"}, {role: "user" as const, content: "Original project evidence"}];
+    const result = withGenerationGuidance(messages, "Complete all headings.");
+    expect(result).toHaveLength(2);
+    expect(result[0].content).toContain("Exact specialist rule");
+    expect(result[0].content).toContain("Complete all headings.");
+    expect(result[1]).toEqual(messages[1]);
+    expect(messages[0].content).toBe("Exact specialist rule");
   });
 });
