@@ -42,6 +42,7 @@ import { Spinner } from "@/components/foundation/Spinner";
 import GenerationLogs from "@/components/GenerationLogs";
 import GenerationProgress from "@/components/GenerationProgress";
 import { useGeneration } from "@/context/GenerationContext";
+import { downloadSavedDocument } from "@/lib/document-download";
 import { readAgentGenerationOptions } from "@/lib/agentPipeline";
 import { deriveProjectDocuments } from "@/lib/projectDocumentState";
 import { normalizeDomain } from "@/lib/applyDomainChecks";
@@ -401,18 +402,10 @@ export default function ProjectDetailPage() {
     }
   };
 
-  const handleDownloadDocument = (doc: ProjectDocument) => {
-    if (!doc.content) {
-      showToast("Nothing to download yet — generate this document first.");
-      return;
-    }
-    const blob = new Blob([doc.content], { type: "text/markdown" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${doc.title.replace(/\s+/g, "_")}.md`;
-    a.click();
-    URL.revokeObjectURL(url);
+  const handleDownloadDocument = async (doc: ProjectDocument) => {
+    if (!doc.content.trim()) { showToast("Nothing to download yet — generate this document first."); return; }
+    try { await downloadSavedDocument(doc.id, doc.title); showToast("PDF downloaded", "success"); }
+    catch (error) { showToast(error instanceof Error ? error.message : "PDF download failed", "error"); }
   };
 
   const handleRegenerateDocument = (doc: ProjectDocument) => {
@@ -912,9 +905,9 @@ export default function ProjectDetailPage() {
                         <button
                           type="button"
                           className={styles.iconAction}
-                          aria-label={`Download ${doc.title}`}
+                          aria-label={`Download ${doc.title} as PDF`} title="Download PDF"
                           disabled={!doc.content.trim()}
-                          onClick={() => handleDownloadDocument(doc)}
+                          onClick={() => void handleDownloadDocument(doc)}
                         >
                           <Download size={14} />
                         </button>
@@ -1169,6 +1162,11 @@ export default function ProjectDetailPage() {
               }}>{isCancelling ? "Stopping…" : "Stop generation"}</button>}
             <GenerationProgress
               jobId={generationStatus.jobId}
+              onOpenDocument={(doc) => {
+                if (doc.status !== "ready" || !doc.content) return;
+                const saved = displayDocuments.find(item => item.id === doc.id);
+                setSelectedDocument(saved ?? { id: doc.id, projectId: project.id, title: doc.title, documentType: doc.documentType, content: doc.content, version: 1, isActive: true, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() });
+              }}
               onComplete={() =>
                 setGenerationStatus((prev) => ({
                   ...prev,
