@@ -127,6 +127,7 @@ export class OpenRouterProvider implements AIProvider {
           prompt_tokens: number;
           completion_tokens: number;
           total_tokens: number;
+          completion_tokens_details?: { reasoning_tokens?: number };
         };
       };
 
@@ -168,6 +169,10 @@ export class OpenRouterProvider implements AIProvider {
           }
         : undefined;
 
+      if (body.thinking?.type === "disabled") {
+        const reasoning = data.usage?.completion_tokens_details?.reasoning_tokens;
+        console.info(`[ai] provider=${this.name} outcome=complete maxTokens=${body.max_tokens ?? "default"} completionTokens=${data.usage?.completion_tokens ?? "unknown"} reasoningTokens=${typeof reasoning === "number" ? reasoning : "unknown"} elapsedMs=${Date.now() - started}`);
+      }
       return { content, usage };
     } catch (e: unknown) {
       if (e instanceof Error && (e.message.includes("API Rate") || e.message.includes("API Unauthorized") || e.message.includes("API error"))) {
