@@ -21,6 +21,7 @@ import { useToast } from "@/components/feedback/Toast";
 import { Badge } from "@/components/foundation/Badge";
 import { Button } from "@/components/foundation/Button";
 import type { ProjectDocument } from "@/lib/projects";
+import { downloadSavedDocument, type DocumentFileFormat } from "@/lib/document-download";
 
 import { DocumentSearch } from "./DocumentSearch";
 import { DocumentToc } from "./DocumentToc";
@@ -64,6 +65,8 @@ export function DocumentViewer({
   const [isEditing, setIsEditing] = useState(false);
   const [editedContent, setEditedContent] = useState(document.content);
   const [saving, setSaving] = useState(false);
+  const [downloadFormat, setDownloadFormat] = useState<DocumentFileFormat>("pdf");
+  const [downloading, setDownloading] = useState(false);
   const [viewMode, setViewMode] = useState<"preview" | "raw">("preview");
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -204,17 +207,15 @@ export function DocumentViewer({
     }
   };
 
-  const handleDownload = () => {
-    const blob = new Blob([displayedDoc.content], { type: "text/markdown" });
-    const url = URL.createObjectURL(blob);
-    const link = window.document.createElement("a");
-    link.href = url;
-    link.download = `${displayedDoc.title.replace(/[^a-z0-9]/gi, "_").toLowerCase()}_v${displayedDoc.version}.md`;
-    window.document.body.appendChild(link);
-    link.click();
-    window.document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-    showToast("Document downloaded", "success");
+  const handleDownload = async () => {
+    if (downloading || !displayedDoc.content.trim()) return;
+    setDownloading(true);
+    try {
+      await downloadSavedDocument(displayedDoc.id, displayedDoc.title, downloadFormat, viewerRef.current ?? undefined);
+      showToast("Document downloaded", "success");
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : "Document download failed", "error");
+    } finally { setDownloading(false); }
   };
 
   const handleRestoreVersion = (restoredDoc: ProjectDocument) => {
@@ -252,11 +253,8 @@ export function DocumentViewer({
   };
 
   const showToc = !isEditing && viewMode === "preview" && !showHistory;
-  const previewHtml = renderMarkdown(displayedDoc.content, {
-    searchQuery,
-    toc,
-  });
-  const rawHtml = highlightRawContent(displayedDoc.content, searchQuery);
+  const previewHtml = useMemo(() => renderMarkdown(displayedDoc.content, { searchQuery, toc }), [displayedDoc.content, searchQuery, toc]);
+  const rawHtml = useMemo(() => highlightRawContent(displayedDoc.content, searchQuery), [displayedDoc.content, searchQuery]);
 
   return (
     <Modal
@@ -340,7 +338,7 @@ export function DocumentViewer({
                 disabled={isEditing}
               >
                 <Eye size={14} />
-                Preview
+                Document
               </Button>
               <Button
                 variant={viewMode === "raw" ? "primary" : "ghost"}
@@ -349,7 +347,7 @@ export function DocumentViewer({
                 disabled={isEditing}
               >
                 <Code size={14} />
-                Raw
+                Source
               </Button>
             </div>
 
@@ -358,10 +356,17 @@ export function DocumentViewer({
               Copy
             </Button>
 
-            <Button variant="ghost" size="sm" onClick={handleDownload}>
-              <Download size={14} />
-              Download
-            </Button>
+            <div className={styles.downloadControls}>
+              <select aria-label="Document download format" value={downloadFormat} disabled={downloading || isEditing} onChange={event => setDownloadFormat(event.target.value as DocumentFileFormat)}>
+                <option value="pdf">PDF</option>
+                <option value="docx">Word (.docx)</option>
+                <option value="markdown">Markdown</option>
+              </select>
+              <Button variant="primary" size="sm" onClick={() => void handleDownload()} disabled={downloading || isEditing || !displayedDoc.content.trim()}>
+                <Download size={14} />
+                {downloading ? "Preparing…" : "Download"}
+              </Button>
+            </div>
 
             <Button
               variant={showHistory ? "primary" : "ghost"}
