@@ -28,7 +28,7 @@ describe("download exact saved document without inference", () => {
       expect(archive.statusCode).toBe(200);
       const archiveZip = await JSZip.loadAsync(archive.rawPayload);
       expect(Object.keys(archiveZip.files)).toEqual(["Sample-plan.docx"]);
-      const pdf = await app.inject({ url, headers: owner });
+      const pdf = await app.inject({ url: url+"?format=pdf", headers: owner });
       expect(pdf.statusCode).toBe(200);
       expect(pdf.rawPayload.subarray(0,5).toString()).toBe("%PDF-");
       expect(pdf.headers["content-disposition"]).toBe('attachment; filename="Sample-plan.pdf"');
@@ -37,8 +37,9 @@ describe("download exact saved document without inference", () => {
       expect(docx.headers["content-type"]).toContain("wordprocessingml.document");
       const file = await JSZip.loadAsync(docx.rawPayload, { checkCRC32: true });
       expect(await file.file("word/document.xml").async("string")).toContain("₦20,000");
-      const markdown = await app.inject({ url: url+"?format=markdown", headers: owner });
+      const markdown = await app.inject({ url, headers: owner });
       expect(markdown.statusCode).toBe(200); expect(markdown.body).toBe(content);
+      expect(markdown.headers["content-disposition"]).toBe('attachment; filename="Sample-plan.md"');
       expect(markdown.headers["cache-control"]).toBe("private, no-store");
       store.getDocument.mockResolvedValueOnce({ id: "empty", projectId: "project", title: "Empty", content: " ", createdAt: new Date() });
       expect((await app.inject({ url: "/documents/empty/download", headers: owner })).statusCode).toBe(409);
