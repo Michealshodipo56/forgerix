@@ -29,7 +29,8 @@ import { planAgents, validateGenerationSelection } from "./agent-plan";
 import { agentScheduler } from "./agent-scheduler";
 import { contextBuilder } from "./context-builder";
 import { summarizeJobProgress } from "./job-progress";
-import { generationBudget } from "./generation-budget";
+import { generationBudget, generationOptionsForAgent, withGenerationGuidance } from "./generation-budget";
+import { PromptGeneratorFormatError } from "../agents/prompt-generator-agent";
 import { ArchitectureDocumentFormatError } from "../agents/architecture-markdown";
 import { queueManager } from "./queue-manager";
 import type { AgentType, AgentOutput, ProjectContext } from "./types";
@@ -372,7 +373,7 @@ export class PipelineOrchestrator {
   ): Promise<AgentOutput> {
     let retryCount = 0;
     let retryAfterLength = false;
-    let architectureFeedback = "";
+    let formatFeedback = "";
 
     while (retryCount < MAX_RETRY_COUNT) {
       const current = await queueManager.getJob(jobId);
@@ -426,12 +427,10 @@ export class PipelineOrchestrator {
             if (!activeJob || activeJob.status !== "running") {
               throw new Error("Generation is no longer running.");
             }
-            const response = await underlying.generate([
-              ...messages,
-              { role: "user", content: generationBudget(context.scaleTarget, agentType, retryCount > 0) + architectureFeedback },
-            ], retryAfterLength && options?.maxTokens
-              ? { ...options, maxTokens: Math.max(options.maxTokens, Math.min(options.maxTokens * 2, 16384)) }
-              : options);
+            const response = await underlying.generate(
+              withGenerationGuidance(messages, generationBudget(context.scaleTarget, agentType, retryCount > 0) + formatFeedback),
+              generationOptionsForAgent(agentType, options, retryAfterLength, resolved.provider),
+            );
             const used = response.usage?.totalTokens;
             if (typeof used === "number" && Number.isFinite(used) && used >= 0) reportedTokens = (reportedTokens ?? 0) + used;
             return response;
@@ -1088,9 +1087,11 @@ export class PipelineOrchestrator {
         }
         // Log a bounded, redacted diagnostic, not prompts or credentials.
         retryAfterLength = /truncat|finish reason: length/i.test(rawMessage);
-        architectureFeedback = error instanceof ArchitectureDocumentFormatError
+        formatFeedback = error instanceof ArchitectureDocumentFormatError
           ? ` Previous output was missing these required architecture contract fields: ${error.missing.join(", ")}. Explicitly supply them in the complete revised Markdown without omitting any other required content.`
-          : "";
+          : error instanceof PromptGeneratorFormatError
+            ? ` Previous output violated these exact required fields: ${error.violations.join("; ")}. Correct each in the complete revised JSON.`
+            : "";
         const category = /Required prompt rules unavailable/i.test(rawMessage) ? "missing-rules" : /HTTP (401|403|404)\b|Invalid Key/i.test(rawMessage) ? "credential-or-model" : /no credits|credits remaining|insufficient[_ ]quota|billing/i.test(rawMessage) ? "credits" : /truncat|length/i.test(rawMessage) ? "truncated" : /empty model response/i.test(rawMessage) ? "empty" : /validation|parse|missing or empty section|document must contain/i.test(rawMessage) ? "format" : /timeout|timed out/i.test(rawMessage) ? "timeout" : /429|rate limit/i.test(rawMessage) ? "rate-limit" : "other";
         console.warn(`[generation] job=${jobId} agent=${agentType} category=${category}`);
         const message = toUserFacingAIError(error);
