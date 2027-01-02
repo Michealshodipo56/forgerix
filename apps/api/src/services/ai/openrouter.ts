@@ -27,6 +27,7 @@ interface OpenRouterRequestBody {
   temperature: number;
   max_tokens?: number;
   response_format?: { type: "json_object" };
+  thinking?: { type: "disabled" };
 }
 
 export class OpenRouterProvider implements AIProvider {
@@ -55,6 +56,15 @@ export class OpenRouterProvider implements AIProvider {
       messages,
       temperature: options?.temperature ?? 0.7,
     };
+
+    // DeepSeek Flash defaults to thinking mode. Reasoning counts against the
+    // completion budget and can exhaust it before any document text is emitted.
+    // Only send the verified control to the exact supported model/provider IDs;
+    // leave other providers and model selections unchanged.
+    if ((this.name === "evomap" && ["evomap-deepseek-flash", "evomap-deepseek-v4-flash"].includes(model)) ||
+        (this.name === "deepseek" && ["deepseek-flash", "deepseek-v4-flash"].includes(model))) {
+      body.thinking = { type: "disabled" };
+    }
 
     if (typeof options?.maxTokens === "number" && options.maxTokens > 0) {
       body.max_tokens = options.maxTokens;

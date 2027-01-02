@@ -76,6 +76,35 @@ describe("AI Provider Layer Abstraction", () => {
     });
   });
 
+  describe("DeepSeek Flash completion controls", () => {
+    it.each([
+      ["evomap", "evomap-deepseek-flash"],
+      ["evomap", "evomap-deepseek-v4-flash"],
+      ["deepseek", "deepseek-flash"],
+    ])("uses the non-thinking mode for %s / %s", async (providerName, model) => {
+      fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({ choices: [{ finish_reason: "stop", message: { content: '{"ok":true}' } }] }) });
+      const provider = getAIProvider(providerName, "test-key");
+      const result = await provider.generate([{ role: "user", content: "Return JSON" }], { model, maxTokens: 400, responseFormat: "json" });
+      const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+      expect(body.thinking).toEqual({ type: "disabled" });
+      expect(body.model).toBe(model);
+      expect(body.max_tokens).toBe(400);
+      expect(body.response_format).toEqual({ type: "json_object" });
+      expect(result.content).toBe('{"ok":true}');
+    });
+
+    it.each([["evomap", "evomap-glm-5.1"], ["openrouter", "deepseek/deepseek-flash"]])("does not add provider-specific control for %s / %s", async (providerName, model) => {
+      fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({ choices: [{ finish_reason: "stop", message: { content: "ok" } }] }) });
+      await getAIProvider(providerName, "test-key").generate([{ role: "user", content: "hello" }], { model });
+      expect(JSON.parse(fetchMock.mock.calls[0][1].body)).not.toHaveProperty("thinking");
+    });
+
+    it("rejects an empty completion when its budget is exhausted", async () => {
+      fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({ choices: [{ finish_reason: "length", message: { content: "" } }], usage: { completion_tokens: 400 } }) });
+      await expect(getAIProvider("evomap", "test-key").generate([{ role: "user", content: "hello" }], { model: "evomap-deepseek-flash", maxTokens: 400 })).rejects.toThrow(/finish reason: length/);
+    });
+  });
+
   describe("OpenAI Provider", () => {
     it("should correctly compile parameters and success mapping", async () => {
       fetchMock.mockResolvedValueOnce({
