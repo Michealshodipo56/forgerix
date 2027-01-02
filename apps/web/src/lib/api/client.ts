@@ -1,4 +1,5 @@
-import { getApiBaseUrl, getApiOrigin, shouldUseDevApiProxy } from "./base-url";
+import { getApiBaseUrl, getApiOrigin, shouldUseDevApiProxy, MutationDeliveryUncertainError, MutationNoHostError } from "./base-url";
+import { safeRepositoryUrl } from "./repository-url";
 
 export { getApiOrigin, getApiBaseUrl };
 
@@ -48,6 +49,16 @@ export async function getBearerToken(): Promise<string | null> {
   return getNeonAccessToken();
 }
 
+export class ApiCallError extends Error {
+  readonly status: number;
+  readonly repositoryUrl?: string;
+  constructor(message: string, status: number, repositoryUrl?: string) {
+    super(message);
+    this.status = status;
+    this.repositoryUrl = repositoryUrl;
+  }
+}
+
 export async function apiCall<T>(
   endpoint: string,
   options: RequestInit = {},
@@ -68,6 +79,7 @@ export async function apiCall<T>(
       },
     });
   } catch (err) {
+    if (err instanceof MutationDeliveryUncertainError || err instanceof MutationNoHostError) throw err;
     const hint = shouldUseDevApiProxy()
       ? " Make sure the API server is running (npm run dev in apps/api on port 3001)."
       : " Make sure the backend is running and NEXT_PUBLIC_API_URL points at a live API host.";
@@ -82,8 +94,10 @@ export async function apiCall<T>(
     const error = (await response.json().catch(() => ({}))) as {
       error?: string;
       message?: string;
+      repositoryUrl?: unknown;
     };
-    throw new Error(error.error || error.message || response.statusText);
+    throw new ApiCallError(error.error || error.message || response.statusText, response.status,
+      safeRepositoryUrl(error.repositoryUrl, "github") ?? safeRepositoryUrl(error.repositoryUrl, "gitlab") ?? undefined);
   }
 
   return response.json() as Promise<T>;

@@ -9,6 +9,8 @@ import {
   exportProjectToRepository,
   forgetRepositoryCredential,
   getRepositoryCredentialStatus,
+  RepositoryExportPartialError,
+  RepositoryExportUncertainError,
   type RepositoryExportResult,
   type RepositoryProvider,
 } from "@/lib/api/repositoryExport";
@@ -41,6 +43,9 @@ export function RepositoryExportDialog({ isOpen, onClose, projectId, projectName
   const [showToken, setShowToken] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<RepositoryExportResult | null>(null);
+  const [partialUrl, setPartialUrl] = useState<string | null>(null);
+  const [partialMessage, setPartialMessage] = useState("");
+  const [uncertainMessage, setUncertainMessage] = useState("");
   const [status, setStatus] = useState<{ available: boolean; saved: boolean } | null>(null);
   const [checking, setChecking] = useState(false);
   const [replaceToken, setReplaceToken] = useState(false);
@@ -68,6 +73,9 @@ export function RepositoryExportDialog({ isOpen, onClose, projectId, projectName
       setRepositoryName(defaultRepositoryName(projectName));
       setAccessToken("");
       setResult(null);
+      setPartialUrl(null);
+      setPartialMessage("");
+      setUncertainMessage("");
       setShowToken(false);
     }
   }, [isOpen, projectName]);
@@ -96,7 +104,16 @@ export function RepositoryExportDialog({ isOpen, onClose, projectId, projectName
       setAccessToken("");
       toast({ title: `Repository created on ${provider === "github" ? "GitHub" : "GitLab"}.`, variant: "success" });
     } catch (error) {
-      toast({ title: error instanceof Error ? error.message : "Repository export failed.", variant: "error" });
+      if (error instanceof RepositoryExportPartialError) {
+        setPartialUrl(error.repositoryUrl);
+        setPartialMessage(error.message);
+        setAccessToken("");
+      } else if (error instanceof RepositoryExportUncertainError) {
+        setUncertainMessage(error.message);
+        setAccessToken("");
+      } else {
+        toast({ title: error instanceof Error ? error.message : "Repository export failed.", variant: "error" });
+      }
     } finally {
       setSubmitting(false);
     }
@@ -124,7 +141,21 @@ export function RepositoryExportDialog({ isOpen, onClose, projectId, projectName
       description="Create a new repository containing the project README and generated documents."
     >
       <div className={styles.content}>
-        {result ? (
+        {uncertainMessage ? (
+          <div className={styles.success} role="alert">
+            <h3>Repository creation not confirmed</h3>
+            <p>{uncertainMessage}</p>
+            <button type="button" className={styles.secondaryButton} onClick={close}>Done</button>
+          </div>
+        ) : partialUrl ? (
+          <div className={styles.success} role="alert">
+            <h3>Repository created, upload incomplete</h3>
+            <p>{partialMessage}</p>
+            <p>Open the existing repository to finish setup instead of creating it again.</p>
+            <a href={partialUrl} target="_blank" rel="noopener noreferrer" className={styles.primaryButton}>Open repository <ExternalLink size={15} /></a>
+            <button type="button" className={styles.secondaryButton} onClick={close}>Done</button>
+          </div>
+        ) : result ? (
           <div className={styles.success}>
             <span className={styles.successIcon}><Check size={24} /></span>
             <h3>Repository created</h3>
