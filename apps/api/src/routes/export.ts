@@ -1,4 +1,5 @@
 import fs from "fs/promises";
+import { createReadStream } from "node:fs";
 
 import type { FastifyInstance, FastifyRequest, FastifyReply } from "fastify";
 import { z } from "zod";
@@ -142,8 +143,7 @@ export default async function exportRoutes(server: FastifyInstance) {
         }
 
         // Stream file
-        const fileStream = await fs.readFile(filePath);
-        return reply.send(fileStream);
+        return reply.send(createReadStream(filePath));
 
       } catch (error) {
         server.log.error(error);

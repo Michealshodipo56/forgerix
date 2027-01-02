@@ -3,6 +3,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 
 import { db } from "../db";
+import { removeLocalExportFile } from "../services/export/export-service";
 import {
   agentExecutions,
   documents,
@@ -522,7 +523,7 @@ export default async function projectRoutes(server: FastifyInstance) {
         return reply.status(403).send({ error: "Forbidden" });
       }
 
-      await db.transaction(async (tx) => {
+      const exportFiles = await db.transaction(async (tx) => {
         // Find associated generation jobs
         const jobs = await tx
           .select({ id: generationJobs.id })
@@ -545,8 +546,9 @@ export default async function projectRoutes(server: FastifyInstance) {
         // 2. Delete share links
         await tx.delete(shareLinks).where(eq(shareLinks.projectId, id));
 
-        // 3. Delete export jobs
-        await tx.delete(exportJobs).where(eq(exportJobs.projectId, id));
+        // 3. Delete export jobs. Remove their local files only after commit.
+        const exports = await tx.delete(exportJobs).where(eq(exportJobs.projectId, id))
+          .returning({ filePath: exportJobs.filePath });
 
         // 4. Delete generated documents (matching projectId OR jobId)
         if (jobIds.length > 0) {
@@ -567,7 +569,11 @@ export default async function projectRoutes(server: FastifyInstance) {
 
         // 7. Delete the project record itself
         await tx.delete(projects).where(eq(projects.id, id));
+        return exports;
       });
+      for (const { filePath } of exportFiles) {
+        if (filePath) await removeLocalExportFile(filePath).catch(() => server.log.warn("Could not remove deleted project export"));
+      }
 
       return reply.send({ success: true });
     } catch (error) {
