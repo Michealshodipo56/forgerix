@@ -32,6 +32,7 @@ export interface AuthContextType {
   error: string | null;
   clearError: () => void;
   setUser: (user: User | null) => void;
+  setProfileAvatar: (userId: string, avatarUrl: string | null) => void;
   login: (email: string, password: string) => Promise<void>;
   register: (email: string, password: string, name: string) => Promise<void>;
   logout: () => Promise<void>;
@@ -53,6 +54,7 @@ export const AuthContext = createContext<AuthContextType>({
   error: null,
   clearError: () => {},
   setUser: () => {},
+  setProfileAvatar: () => {},
   login: async () => {},
   register: async () => {},
   logout: async () => {},

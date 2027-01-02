@@ -5,6 +5,7 @@ import {
   Bell,
   LogOut,
   Settings,
+  KeyRound,
   User as UserIcon,
   Search,
   Download,
@@ -182,12 +183,12 @@ export function Navbar({ onMenuClick, className, onSearchChange }: NavbarProps) 
                 </span>
               </div>
               <Link
-                href="/profile"
+                href="/settings#settings-profile"
                 className={styles.dropdownItem}
                 onClick={() => setOpen(false)}
               >
                 <UserIcon size={15} />
-                Profile & API Keys
+                Profile
               </Link>
               <Link
                 href="/settings"
@@ -196,6 +197,14 @@ export function Navbar({ onMenuClick, className, onSearchChange }: NavbarProps) 
               >
                 <Settings size={15} />
                 Preferences
+              </Link>
+              <Link
+                href="/integrations"
+                className={styles.dropdownItem}
+                onClick={() => setOpen(false)}
+              >
+                <KeyRound size={15} />
+                AI providers
               </Link>
               <button
                 type="button"

@@ -60,7 +60,7 @@ export function MatchedDomains({ domains: initialDomains }: MatchedDomainsProps)
           <Globe size={15} className={styles.icon} />
           <h2>Matched Domains</h2>
           <span className={styles.count}>
-            {checking ? "Checking…" : `${availableCount} available`}
+            {checking ? "Checking…" : `${availableCount} unregistered`}
           </span>
         </div>
         <button
@@ -77,8 +77,7 @@ export function MatchedDomains({ domains: initialDomains }: MatchedDomainsProps)
       {checkError && <p className={styles.checkError}>{checkError}</p>}
 
       <p className={styles.disclaimer}>
-        Availability is checked live via registry lookup (RDAP). Prices are typical
-        reference rates — confirm the exact price at the registrar before buying.
+        RDAP checks whether a name has a registry record. Unregistered names can still be reserved or restricted. Confirm registration eligibility and the exact price at the registrar.
       </p>
 
       <div className={styles.layout}>
@@ -99,7 +98,7 @@ export function MatchedDomains({ domains: initialDomains }: MatchedDomainsProps)
                   {isTaken && <span className={styles.taken}>Taken</span>}
                   {isUnverified && <span className={styles.unverified}>Unverified</span>}
                   {isAvailable && domain.verified && (
-                    <span className={styles.availableBadge}>Available</span>
+                    <span className={styles.availableBadge}>Unregistered</span>
                   )}
                 </div>
                 <div className={styles.right}>

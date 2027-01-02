@@ -6,7 +6,7 @@ export interface DomainCheckResult {
   domain: string;
   tld: string;
   status: AvailabilityStatus;
-  /** true = confirmed available, false = confirmed registered, null = unverifiable (no RDAP for this TLD). */
+  /** true = registry returned a matching RDAP not-found response, false = confirmed registered, null = unverifiable (no RDAP for this TLD). */
   available: boolean | null;
   /** false when this TLD has no RDAP service and the result couldn't be confirmed. */
   verified: boolean;

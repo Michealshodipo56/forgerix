@@ -1,11 +1,11 @@
 export interface Domain {
   name: string;
   tld: string;
-  /** true = registry confirmed available, false = confirmed taken, null = not verified */
+  /** true = registry reports no matching record, false = confirmed taken, null = not verified */
   available: boolean | null;
   /** Whether availability came from a live registry (RDAP) lookup. */
   verified: boolean;
-  /** Typical registry reference price — only shown when confirmed available. */
+  /** Typical registry reference price — only shown when registry reports no matching record. */
   price: string | null;
   /** Brand the domain was generated for, when the naming agent provided one. */
   brand?: string;

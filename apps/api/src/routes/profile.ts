@@ -1,6 +1,6 @@
 import fs from "fs/promises";
 
-import type { FastifyInstance, FastifyRequest } from "fastify";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 
 import {
@@ -11,6 +11,7 @@ import {
   getSessionIdFromRefreshToken,
   syncGoogleAvatar,
 } from "../services/user";
+import { AvatarValidationError, MAX_AVATAR_BYTES } from "../services/user/avatar-thumbnail";
 
 const updateProfileSchema = z.object({
   name: z.string().min(2).max(128).optional(),
@@ -62,7 +63,7 @@ export default async function profileRoutes(server: FastifyInstance) {
       const userId = await requireAuth(request);
       const profile = await profileService.getProfile(userId);
       if (!profile) return reply.status(404).send({ error: "User not found" });
-      return reply.send({ user: profile });
+      return reply.header("Cache-Control", "private, no-store").send({ user: profile });
     } catch {
       return reply.status(401).send({ error: "Unauthorized" });
     }
@@ -78,7 +79,8 @@ export default async function profileRoutes(server: FastifyInstance) {
     try {
       const userId = await requireAuth(request);
       const imageUrl = await syncGoogleAvatar(userId);
-      return reply.send({ imageUrl });
+      const profile = await profileService.getProfile(userId);
+      return reply.header("Cache-Control", "private, no-store").send({ imageUrl, avatarUrl: profile?.avatarUrl ?? null });
     } catch (error) {
       return reply.status(401).send({
         error: error instanceof Error ? error.message : "Unauthorized",
@@ -91,7 +93,7 @@ export default async function profileRoutes(server: FastifyInstance) {
       const userId = await requireAuth(request);
       const data = updateProfileSchema.parse(request.body);
       const profile = await profileService.updateProfile(userId, data);
-      return reply.send({ user: profile });
+      return reply.header("Cache-Control", "private, no-store").send({ user: profile });
     } catch (error) {
       const message =
         error instanceof Error ? error.message : "Failed to update profile";
@@ -113,10 +115,13 @@ export default async function profileRoutes(server: FastifyInstance) {
     });
   });
 
-  await server.post("/auth/avatar", async (request, reply) => {
+  const saveAvatar = async (request: FastifyRequest, reply: FastifyReply) => {
+    let userId: string;
+    try { userId = await requireAuth(request); } catch {
+      return reply.status(401).send({ error: "Unauthorized" });
+    }
     try {
-      const userId = await requireAuth(request);
-      const file = await request.file();
+      const file = await request.file({ limits: { fileSize: MAX_AVATAR_BYTES + 1, files: 1, fields: 0, parts: 1 } });
 
       if (!file) {
         return reply.status(400).send({ error: "No file uploaded" });
@@ -129,23 +134,34 @@ export default async function profileRoutes(server: FastifyInstance) {
         file.mimetype,
       );
 
-      return reply.send({ user: profile });
+      return reply.header("Cache-Control", "private, no-store").send({ user: profile });
     } catch (error) {
-      const message =
-        error instanceof Error ? error.message : "Failed to upload avatar";
-      return reply.status(400).send({ error: message });
+      if (error instanceof AvatarValidationError) {
+        return reply.status(400).send({ error: error.message });
+      }
+      if (error instanceof Error && "code" in error && error.code === "FST_REQ_FILE_TOO_LARGE") {
+        return reply.status(400).send({ error: "Avatar must be 32 KB or smaller" });
+      }
+      request.log.warn("Profile thumbnail upload failed");
+      return reply.status(500).send({ error: "Failed to upload avatar" });
     }
-  });
+  };
+  // New clients target the versioned route. An older Oracle backend cannot
+  // silently accept an upload and replace a durable image with a local file.
+  server.post("/auth/avatar-thumbnail", saveAvatar);
+  await server.post("/auth/avatar", saveAvatar);
 
   await server.delete("/auth/avatar", async (request, reply) => {
+    let userId: string;
+    try { userId = await requireAuth(request); } catch {
+      return reply.status(401).send({ error: "Unauthorized" });
+    }
     try {
-      const userId = await requireAuth(request);
       const profile = await profileService.deleteAvatar(userId);
-      return reply.send({ user: profile });
-    } catch (error) {
-      const message =
-        error instanceof Error ? error.message : "Failed to remove avatar";
-      return reply.status(400).send({ error: message });
+      return reply.header("Cache-Control", "private, no-store").send({ user: profile });
+    } catch {
+      request.log.warn("Profile thumbnail removal failed");
+      return reply.status(500).send({ error: "Failed to remove avatar" });
     }
   });
 

@@ -57,13 +57,15 @@ function initials(name: string | null): string {
 
 export default function SettingsPage() {
   const { toast } = useToast();
-  const { user, loading: authLoading, logout } = useAuth();
+  const { user, loading: authLoading, logout, setProfileAvatar } = useAuth();
   const usage = useUsage();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // ── Profile ──────────────────────────────────────────────────────────
-  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [profileData, setProfile] = useState<UserProfile | null>(null);
+  const profile = profileData?.id === user?.id ? profileData : null;
   const [avatarUploading, setAvatarUploading] = useState(false);
+  const [failedAvatar, setFailedAvatar] = useState<string | null>(null);
 
   const [editingName, setEditingName] = useState(false);
   const [nameInput, setNameInput] = useState("");
@@ -284,6 +286,8 @@ export default function SettingsPage() {
     try {
       const updated = await profileApi.uploadAvatar(file);
       setProfile(updated);
+      setProfileAvatar(updated.id, updated.avatarUrl);
+      setFailedAvatar(null);
       toast({ title: "Avatar updated", variant: "success" });
     } catch (err) {
       toast({
@@ -293,6 +297,22 @@ export default function SettingsPage() {
     } finally {
       setAvatarUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
+
+  const removeAvatar = async () => {
+    if (!profile?.avatarUrl || avatarUploading) return;
+    setAvatarUploading(true);
+    try {
+      const updated = await profileApi.deleteAvatar();
+      setProfile(updated);
+      setProfileAvatar(updated.id, updated.avatarUrl);
+      setFailedAvatar(null);
+      toast({ title: "Profile picture removed", variant: "success" });
+    } catch (err) {
+      toast({ title: err instanceof Error ? err.message : "Failed to remove profile picture", variant: "error" });
+    } finally {
+      setAvatarUploading(false);
     }
   };
 
@@ -412,8 +432,8 @@ export default function SettingsPage() {
           {/* Profile Summary Card */}
           <div id="settings-profile" className={`${styles.card} ${styles.profileCard}`}>
             <div className={styles.avatarWrapper}>
-              {avatarSrc ? (
-                <img src={avatarSrc} alt={displayName || "Avatar"} className={styles.avatarImg} />
+              {avatarSrc && avatarSrc !== failedAvatar ? (
+                <img src={avatarSrc} alt={displayName || "Avatar"} className={styles.avatarImg} onError={() => setFailedAvatar(avatarSrc)} />
               ) : (
                 <div className={styles.avatarFallback}>{initials(displayName)}</div>
               )}
@@ -426,6 +446,12 @@ export default function SettingsPage() {
                 <Pencil size={12} />
               </button>
             </div>
+
+            {profile?.avatarUrl && (
+              <button type="button" onClick={() => void removeAvatar()} disabled={avatarUploading} className={styles.removeAvatarBtn}>
+                Remove profile picture
+              </button>
+            )}
 
             {editingName ? (
               <div className={styles.inlineEditRow}>
