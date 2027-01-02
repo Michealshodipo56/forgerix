@@ -148,7 +148,7 @@ export default async function profileRoutes(server: FastifyInstance) {
   };
   // New clients target the versioned route. An older Oracle backend cannot
   // silently accept an upload and replace a durable image with a local file.
-  await server.post("/auth/avatar-thumbnail", saveAvatar);
+  server.post("/auth/avatar-thumbnail", saveAvatar);
   await server.post("/auth/avatar", saveAvatar);
 
   await server.delete("/auth/avatar", async (request, reply) => {
