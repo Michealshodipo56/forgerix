@@ -4,7 +4,7 @@ import { lexer, type Token, type Tokens } from "marked";
 import PDFDocument from "pdfkit";
 import { decompress } from "wawoff2";
 
-import type { ExportOptions, ProjectExportData } from "./types";
+import type { DocumentExportData, ExportOptions, ProjectExportData } from "./types";
 
 // These bounds are intentionally independent of AI quotas. Oversized projects
 // fail clearly, rather than returning partial exports or exhausting a small host.
@@ -97,6 +97,12 @@ function sourceBytes(data: ProjectExportData): number {
     data.documents.reduce((total, doc) => total + Buffer.byteLength(doc.title + doc.content + doc.type), 0);
 }
 
+// Marked escapes inline token text for HTML. Decode once before rendering
+// into our own safe output format (which performs its own escaping).
+function decodeInlineText(value: string): string {
+  const entities: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'", apos: "'" };
+  return value.replace(/&(amp|lt|gt|quot|#39|apos);/g, (entity, key: string) => entities[key] ?? entity);
+}
 type TokenRecord = Token & { text?: string; tokens?: Token[]; href?: string; raw?: string };
 function inline(tokens: Token[] | undefined, fallback = ""): string {
   if (!tokens?.length) return fallback;
@@ -110,7 +116,7 @@ function inline(tokens: Token[] | undefined, fallback = ""): string {
       }
       case "image": return `[Image: ${token.text ?? ""}${token.href ? " (" + token.href + ")" : ""}]`;
       case "html": return token.raw ?? token.text ?? "";
-      default: return inline(token.tokens, token.text ?? token.raw ?? "");
+      default: return token.tokens?.length ? inline(token.tokens, token.text ?? "") : decodeInlineText(token.text ?? token.raw ?? "");
     }
   }).join("");
 }
@@ -290,6 +296,13 @@ class ProjectPdfLayout {
     }
   }
 
+  renderSingle(document: DocumentExportData): void {
+    const tokens = lexer(document.content, { gfm: true });
+    const first = tokens.find(token => token.type !== "space");
+    if (first?.type !== "heading" || (first as Tokens.Heading).depth !== 1) this.heading(document.title, 24);
+    this.blocks(tokens);
+  }
+
   render(data: ProjectExportData, options: ExportOptions): void {
     this.heading(data.project.title || "Untitled project", 24);
     this.line();
@@ -324,6 +337,16 @@ export async function renderProjectPdf(data: ProjectExportData, options: ExportO
   if (data.documents.length > MAX_DOCUMENTS || sourceBytes(data) > MAX_PDF_SOURCE_BYTES) {
     throw new Error("PDF is too large. Export fewer documents or use Markdown or ZIP.");
   }
+  return renderPdf(data.project.title, options, layout => layout.render(data, options));
+}
+
+/** Export exactly the saved document, not its entire project or metadata. */
+export async function renderDocumentPdf(document: DocumentExportData): Promise<Buffer> {
+  if (Buffer.byteLength(document.title + document.content) > MAX_PDF_SOURCE_BYTES) throw new Error("PDF is too large. Download the Markdown source or Word document.");
+  return renderPdf(document.title, { format: "pdf", paperSize: "A4", includeMeta: false }, layout => layout.renderSingle(document));
+}
+
+async function renderPdf(title: string, options: ExportOptions, render: (layout: ProjectPdfLayout) => void): Promise<Buffer> {
   if (exporting) throw new Error("Another PDF export is currently being prepared. Please retry shortly.");
   exporting = true;
   try {
@@ -334,7 +357,7 @@ export async function renderProjectPdf(data: ProjectExportData, options: ExportO
         top: margin(options.margins?.top), bottom: margin(options.margins?.bottom),
         left: margin(options.margins?.left), right: margin(options.margins?.right),
       },
-      info: { Title: data.project.title, Author: "Forgerix" },
+      info: { Title: title, Author: "Forgerix" },
     });
     let bytes = 0;
     const chunks: Buffer[] = [];
@@ -351,7 +374,7 @@ export async function renderProjectPdf(data: ProjectExportData, options: ExportO
       pdf.once("end", () => resolve(Buffer.concat(chunks)));
     });
     try {
-      new ProjectPdfLayout(pdf, options).render(data, options);
+      render(new ProjectPdfLayout(pdf, options));
       pdf.end();
       return await complete;
     } catch (error) {

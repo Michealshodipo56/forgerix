@@ -496,3 +496,36 @@ html.dark .rawContent {
     padding: 14px;
   }
 }
+
+/* A real document surface: white paper with comfortable reading width, even
+   when the surrounding application is set to dark mode. */
+.viewer { background: #e9edf3; padding: clamp(14px, 3vw, 28px); min-width: 0; }
+html.dark .viewer, [data-theme="dark"] .viewer { background: #101828; }
+.markdown, html.dark .markdown, [data-theme="dark"] .markdown {
+  width: 100%; box-sizing: border-box; max-width: 794px; min-height: 560px; margin: 0 auto;
+  padding: clamp(22px, 5vw, 52px) clamp(20px, 4.6vw, 47px);
+  background: #fff; color: #263448; border: 1px solid #d7dfe9; border-radius: 3px;
+  box-shadow: 0 10px 34px rgba(15, 23, 42, .10); overflow-wrap: anywhere;
+  font-family: ui-sans-serif, system-ui, sans-serif; font-size: 14px; line-height: 1.76;
+}
+.markdown h1, html.dark .markdown h1 { color: #14213a; border-color: #dbe3ed; font-size: clamp(1.55rem, 4vw, 2.05rem); letter-spacing: -.04em; margin-bottom: 22px; }
+.markdown h2, html.dark .markdown h2 { color: #244575; border-color: #dce4ee; margin-top: 30px; }
+.markdown h3, .markdown h4, html.dark .markdown h3, html.dark .markdown h4 { color: #263448; }
+.markdown strong, html.dark .markdown strong { color: #14213a; }
+.markdown code, [data-theme="dark"] .markdown code { background: #edf2f8; color: #344f7d; }
+.markdown pre, [data-theme="dark"] .markdown pre { background: #172238; max-width: 100%; border-color: #394762; }
+.markdown pre code, [data-theme="dark"] .markdown pre code { background: transparent; color: #e7edf5; }
+.markdown blockquote, [data-theme="dark"] .markdown blockquote { color: #526276; background: #f0f5fb; border-color: #6685b5; }
+.markdown ol { padding-left: 25px; margin: 10px 0; }
+.markdown ol > li { list-style-type: decimal; }
+.markdown li > p { margin: 4px 0; }
+.markdown :global(.document-table-wrap) { max-width: 100%; overflow-x: auto; margin: 18px 0; border: 1px solid #d7e0eb; border-radius: 5px; }
+.markdown table { border-collapse: collapse; width: 100%; font-size: 12.5px; line-height: 1.5; text-align: left; }
+.markdown th, .markdown td { border: 1px solid #d7e0eb; padding: 9px 12px; vertical-align: top; min-width: 76px; }
+.markdown th { background: #eaf0f8; color: #20385b; font-weight: 650; }
+.markdown tr:nth-child(even) td { background: #f9fbfd; }
+.markdown a { color: #2255a1; text-decoration: underline; }
+.downloadControls { display: flex; align-items: center; gap: 4px; }
+.downloadControls select { color: #334155; background: #fff; border: 1px solid #d5dde8; border-radius: 6px; padding: 7px 8px; font-size: 12px; min-width: 72px; }
+html.dark .downloadControls select, [data-theme="dark"] .downloadControls select { color: #edf2f9; background: #1e293b; border-color: #46536a; }
+@media (max-width: 560px) { .viewer { padding: 7px; } .markdown { padding: 16px; min-height: 420px; } .markdown th, .markdown td { padding: 7px 8px; } }

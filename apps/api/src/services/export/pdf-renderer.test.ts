@@ -1,7 +1,7 @@
 import { PDFParse } from "pdf-parse";
 import { describe, expect, it } from "vitest";
 
-import { renderProjectPdf, MAX_PDF_SOURCE_BYTES } from "./pdf-renderer";
+import { renderProjectPdf, renderDocumentPdf, MAX_PDF_SOURCE_BYTES } from "./pdf-renderer";
 import type { ProjectExportData } from "./types";
 
 const now = "2027-01-02T01:00:00.000Z";
@@ -28,6 +28,15 @@ async function parsePdf(data: Buffer) {
 }
 
 describe("browser-free PDF rendering", () => {
+  it("renders a single saved document without project summary or repeated cover", async () => {
+    const data = project("# Synthetic PRD\n\nOnly this document. ₦20,000.");
+    const result = await parsePdf(await renderDocumentPdf(data.documents[0]));
+    expect(result.text).toContain("Only this document.");
+    expect(result.text).toContain("₦20,000");
+    expect(result.text).not.toContain("Design a library checkout tool.");
+    expect(result.text.match(/Synthetic PRD/g)).toHaveLength(1);
+  }, 20_000);
+
   it("creates a real readable Unicode PDF with headings, lists, code, tables and literal source references", async () => {
     const markdown = [
       "# Requirements", "",

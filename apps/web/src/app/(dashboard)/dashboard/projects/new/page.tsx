@@ -7,22 +7,16 @@ import {
   Sparkles,
   Send,
   RefreshCw,
-  Download,
-  Copy,
-  Check,
   Globe,
   ExternalLink,
   FileText,
   Map as MapIcon,
-  BookOpen,
   Code2,
   Users,
   Shield,
   BarChart3,
   ChevronDown,
   ChevronUp,
-  X,
-  XCircle,
   Loader2,
   DownloadCloud,
   ArrowUpRight,
@@ -49,6 +43,7 @@ import { colorForDocumentType, CONTENT_AGENT_DOCS, type GenerationDoc } from "@/
 import { formatGenerationError } from "@/lib/generationError";
 import { projectsAPI } from "@/lib/projects";
 
+import { downloadProjectWordArchive } from "@/lib/document-download";
 import { downloadMarkdownZip } from "@/lib/markdownZip";
 
 import styles from "./page.module.css";
@@ -122,200 +117,6 @@ const LEGACY_TEMPLATE_IDEAS: Record<string, string> = {
   "AI Tool / Platform":
     "An AI-powered tool that takes a plain-language task description and returns structured, editable output.",
 };
-
-// ── Document Viewer Modal ──────────────────────────────────────────────────────
-function DocModal({
-  doc,
-  onClose,
-}: {
-  doc: ProjectDocument;
-  onClose: () => void;
-}) {
-  const [copied, setCopied] = useState(false);
-
-  const handleCopy = async () => {
-    await navigator.clipboard.writeText(doc.content);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
-
-  const handleDownload = () => {
-    const blob = new Blob([doc.content], { type: "text/markdown" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${doc.title.replace(/\s+/g, "_")}.md`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-
-  return (
-    <div className={styles.modalOverlay} onClick={onClose}>
-      <motion.div
-        className={styles.docModal}
-        initial={{ opacity: 0, scale: 0.95, y: 10 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.95, y: 10 }}
-        transition={{ duration: 0.2 }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className={styles.docModalHeader}>
-          <div className={styles.docModalTitle}>
-            <div
-              className={styles.docModalIcon}
-              style={{ background: `${doc.color}22`, color: doc.color }}
-            >
-              {doc.icon}
-            </div>
-            <span>{doc.title}</span>
-          </div>
-          <div className={styles.docModalActions}>
-            <button
-              type="button"
-              className={styles.docActionBtn}
-              onClick={handleCopy}
-              title="Copy to clipboard"
-            >
-              {copied ? <Check size={15} /> : <Copy size={15} />}
-              <span>{copied ? "Copied!" : "Copy"}</span>
-            </button>
-            <button
-              type="button"
-              className={styles.docActionBtn}
-              onClick={handleDownload}
-              title="Download as markdown"
-            >
-              <Download size={15} />
-              <span>Download</span>
-            </button>
-            <button
-              type="button"
-              className={styles.docModalClose}
-              onClick={onClose}
-              aria-label="Close"
-            >
-              <X size={18} />
-            </button>
-          </div>
-        </div>
-        <div className={styles.docModalBody}>
-          <pre className={styles.docContent}>{doc.content}</pre>
-        </div>
-      </motion.div>
-    </div>
-  );
-}
-
-// ── Document Card ──────────────────────────────────────────────────────────────
-function DocCard({
-  doc,
-  onClick,
-  onDownload,
-}: {
-  doc: ProjectDocument;
-  onClick: () => void;
-  onDownload: () => void;
-}) {
-  const [copied, setCopied] = useState(false);
-
-  const handleCopy = async (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (doc.status !== "ready" || !doc.content) return;
-    await navigator.clipboard.writeText(doc.content);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1800);
-  };
-
-  return (
-    <motion.div
-      className={styles.docCard}
-      whileHover={{ y: -2, scale: 1.01 }}
-      transition={{ duration: 0.18 }}
-    >
-      <div className={styles.docCardHeader}>
-        <div
-          className={styles.docCardIcon}
-          style={{ background: `${doc.color}20`, color: doc.color }}
-        >
-          {doc.icon}
-        </div>
-        <div className={styles.docBadgeContainer}>
-          {doc.aiModel && (
-            <span
-              className={styles.modelBadge}
-              title={`Generated using model: ${doc.aiModel}`}
-            >
-              <Cpu size={10} />
-              {doc.aiModel.split("/").pop() || doc.aiModel}
-            </span>
-          )}
-          <div
-            className={`${styles.docStatusBadge} ${
-              doc.status === "generating"
-                ? styles.docStatusGen
-                : doc.status === "failed"
-                  ? styles.docStatusFailed
-                : doc.status === "pending"
-                  ? styles.docStatusPending
-                  : ""
-            }`}
-          >
-            {doc.status === "generating" ? (
-              <Loader2 size={10} className={styles.spin} />
-            ) : doc.status === "failed" ? (
-              <XCircle size={10} />
-            ) : doc.status === "pending" ? null : (
-              <Check size={10} />
-            )}
-            <span>
-              {doc.status === "generating"
-                ? "Generating"
-                : doc.status === "failed"
-                  ? "Failed"
-                  : doc.status === "pending"
-                    ? "Queued"
-                    : "Ready"}
-            </span>
-          </div>
-        </div>
-      </div>
-      <h3 className={styles.docCardTitle}>{doc.title}</h3>
-      <div className={styles.docCardActions}>
-        <button
-          type="button"
-          className={styles.docOpenBtn}
-          onClick={onClick}
-          title="Open document"
-          disabled={doc.status !== "ready" || !doc.content}
-        >
-          <BookOpen size={13} />
-          <span>Open</span>
-        </button>
-        <button
-          type="button"
-          className={styles.docIconBtn}
-          onClick={handleCopy}
-          title="Copy"
-          disabled={doc.status !== "ready" || !doc.content}
-        >
-          {copied ? <Check size={13} /> : <Copy size={13} />}
-        </button>
-        <button
-          type="button"
-          className={styles.docIconBtn}
-          onClick={(e) => {
-            e.stopPropagation();
-            onDownload();
-          }}
-          title="Download"
-          disabled={doc.status !== "ready" || !doc.content}
-        >
-          <Download size={13} />
-        </button>
-      </div>
-    </motion.div>
-  );
-}
 
 // ── Domain Row ────────────────────────────────────────────────────────────────
 function DomainRow({ domain }: { domain: Domain }) {
@@ -552,12 +353,13 @@ function NewProjectPageInner() {
   const [zipError, setZipError] = useState("");
   const downloadableDocuments = documents.filter((doc) => doc.status === "ready" && doc.content.trim());
 
-  const handleDownloadAll = async () => {
+  const handleDownloadAll = async (format: "docx" | "markdown" = "docx") => {
     if (zipBusy || !downloadableDocuments.length) return;
     setZipBusy(true);
     setZipError("");
     try {
-      await downloadMarkdownZip(session?.title || "Project", downloadableDocuments);
+      if (format === "docx" && session?.projectId) await downloadProjectWordArchive(session.projectId, session.title || "Project");
+      else await downloadMarkdownZip(session?.title || "Project", downloadableDocuments);
     } catch {
       setZipError("Could not prepare the document ZIP. Please try again.");
     } finally {
@@ -579,15 +381,6 @@ function NewProjectPageInner() {
     }
   };
 
-  const handleDownloadDoc = (doc: ProjectDocument) => {
-    const blob = new Blob([doc.content], { type: "text/markdown" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${doc.title.replace(/\s+/g, "_")}.md`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
 
   // Auto-resize textarea
   useEffect(() => {
@@ -607,6 +400,7 @@ function NewProjectPageInner() {
         </Link>
         <div className={styles.headerRight}>
           {generated && (
+            <>
             <button
               type="button"
               className={styles.downloadAllBtn}
@@ -614,8 +408,12 @@ function NewProjectPageInner() {
               disabled={zipBusy || downloadableDocuments.length === 0}
             >
               <DownloadCloud size={15} />
-              <span>{zipBusy ? "Preparing ZIP…" : "Download ZIP"}</span>
+              <span>{zipBusy ? "Preparing ZIP…" : "Word ZIP"}</span>
             </button>
+            <button type="button" className={styles.downloadAllBtn} onClick={() => void handleDownloadAll("markdown")} disabled={zipBusy || downloadableDocuments.length === 0}>
+              <span>Markdown ZIP</span>
+            </button>
+            </>
           )}
         </div>
       </div>

@@ -16,6 +16,8 @@ import {
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
+import { useToast } from "@/components/feedback/Toast";
+import { downloadProjectWordArchive, downloadSavedDocument } from "@/lib/document-download";
 import { MatchedDomains } from "@/components/domains/MatchedDomains";
 import { useGeneration } from "@/context/GenerationContext";
 import { withoutIdeaMashes } from "@/lib/brandDomains";
@@ -78,6 +80,8 @@ function DocCard({
   onOpen?: (document: GenerationDoc) => void;
 }) {
   const [copied, setCopied] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+  const { toast } = useToast();
   const ready = doc.status === "ready" && Boolean(doc.content);
 
   const handleCopy = async () => {
@@ -87,15 +91,12 @@ function DocCard({
     setTimeout(() => setCopied(false), 1800);
   };
 
-  const handleDownload = () => {
-    if (!ready) return;
-    const blob = new Blob([doc.content], { type: "text/markdown" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${doc.title.replace(/\s+/g, "_")}.md`;
-    a.click();
-    URL.revokeObjectURL(url);
+  const handleDownload = async () => {
+    if (!ready || downloading) return;
+    setDownloading(true);
+    try { await downloadSavedDocument(doc.id, doc.title); toast({ title: "PDF downloaded", variant: "success" }); }
+    catch (error) { toast({ title: error instanceof Error ? error.message : "PDF download failed", variant: "error" }); }
+    finally { setDownloading(false); }
   };
 
   return (
@@ -155,8 +156,8 @@ function DocCard({
         <button type="button" className={styles.docIconBtn} onClick={() => void handleCopy()} disabled={!ready}>
           {copied ? <Check size={13} /> : <Copy size={13} />}
         </button>
-        <button type="button" className={styles.docIconBtn} onClick={handleDownload} disabled={!ready}>
-          <Download size={13} />
+        <button type="button" className={styles.docIconBtn} onClick={() => void handleDownload()} disabled={!ready || downloading} aria-label={`Download ${doc.title} as PDF`} title="Download PDF">
+          {downloading ? <Loader2 size={13} className={styles.spin} /> : <Download size={13} />}
         </button>
       </div>
     </div>
@@ -230,12 +231,13 @@ export default function GenerationProgress({
   const [zipError, setZipError] = useState("");
   const downloadableDocuments = documents.filter((doc) => doc.status === "ready" && doc.content.trim());
 
-  const handleDownloadAll = async () => {
+  const handleDownloadAll = async (format: "docx" | "markdown" = "docx") => {
     if (zipBusy || !downloadableDocuments.length) return;
     setZipBusy(true);
     setZipError("");
     try {
-      await downloadMarkdownZip(session?.title || "Project", downloadableDocuments);
+      if (format === "docx" && session?.projectId) await downloadProjectWordArchive(session.projectId, session.title || "Project");
+      else await downloadMarkdownZip(session?.title || "Project", downloadableDocuments);
     } catch {
       setZipError("Could not prepare the document ZIP. Please try again.");
     } finally {
@@ -260,7 +262,10 @@ export default function GenerationProgress({
               disabled={zipBusy || downloadableDocuments.length === 0}
             >
               <DownloadCloud size={14} />
-              <span>{zipBusy ? "Preparing ZIP…" : "Download ZIP"}</span>
+              <span>{zipBusy ? "Preparing ZIP…" : "Word ZIP"}</span>
+            </button>
+            <button type="button" className={styles.downloadAllBtn} onClick={() => void handleDownloadAll("markdown")} disabled={zipBusy || downloadableDocuments.length === 0}>
+              <span>Markdown ZIP</span>
             </button>
             {completed && session?.projectId && (
               <Link href={`/dashboard/projects/${session.projectId}`} className={styles.workspaceBtn}>
