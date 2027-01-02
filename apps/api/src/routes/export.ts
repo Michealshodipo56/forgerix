@@ -143,8 +143,7 @@ export default async function exportRoutes(server: FastifyInstance) {
         }
 
         // Stream file
-        const fileStream = await fs.readFile(filePath);
-        return reply.send(fileStream);
+        return reply.send(createReadStream(filePath));
 
       } catch (error) {
         server.log.error(error);
