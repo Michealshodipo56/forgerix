@@ -1,3 +1,5 @@
+"use client";
+
 import React, { useState } from "react";
 
 import { resolveAssetUrl } from "@/lib/api/client";
