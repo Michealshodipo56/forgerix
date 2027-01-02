@@ -34,6 +34,7 @@ export interface AIProviderConfig {
   providerId: string;
   providerName: string;
   apiKey?: string;
+  hasKey?: boolean;
   baseUrl?: string;
   isEnabled: boolean;
   isDefault: boolean;

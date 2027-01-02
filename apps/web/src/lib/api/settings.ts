@@ -33,6 +33,8 @@ export interface AIProviderConfig {
   id: string;
   providerId: string;
   providerName: string;
+  hasKey?: boolean;
+  /** Compatibility with older API responses; not exposed by current servers. */
   apiKey?: string;
   baseUrl?: string;
   isEnabled: boolean;

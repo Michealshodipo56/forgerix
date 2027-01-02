@@ -1,4 +1,3 @@
-import bcrypt from "bcrypt";
 import { eq, and, sql } from "drizzle-orm";
 
 import { db } from "../../db";
@@ -7,6 +6,8 @@ import {
   userAIProviders,
   userModelPreferences
 } from "../../db/schema";
+
+import { openConfiguredProviderKey, providerWriteKey, sealProviderKey } from "./provider-key-encryption";
 
 import type { 
   UserSettings, 
@@ -19,28 +20,6 @@ import type {
 } from "./types";
 
 export class SettingsService {
-  private readonly ENCRYPTION_KEY = process.env.SETTINGS_ENCRYPTION_KEY || "default-key-change-in-production";
-
-  /**
-   * Encrypt sensitive data like API keys
-   */
-  private encryptApiKey(apiKey: string): string {
-    // In production, use proper encryption
-    // For demo purposes, using base64 encoding
-    return Buffer.from(apiKey).toString("base64");
-  }
-
-  /**
-   * Decrypt sensitive data like API keys
-   */
-  private decryptApiKey(encryptedKey: string): string {
-    try {
-      return Buffer.from(encryptedKey, "base64").toString("utf-8");
-    } catch {
-      return encryptedKey; // Return as-is if decryption fails
-    }
-  }
-
   /**
    * Get user settings, creating defaults if not exists
    */
@@ -119,7 +98,7 @@ export class SettingsService {
   /**
    * Get user AI providers
    */
-  async getUserAIProviders(userId: string): Promise<AIProviderConfig[]> {
+  async getUserAIProviders(userId: string, includeSecrets = false): Promise<AIProviderConfig[]> {
     const providers = await db
       // Select only fields used by the API. Some existing installations predate
       // connection_status/last_tested_at; selecting the whole current schema
@@ -144,7 +123,8 @@ export class SettingsService {
       id: provider.id,
       providerId: provider.providerId,
       providerName: provider.providerName,
-      apiKey: provider.apiKey ? this.decryptApiKey(provider.apiKey) : undefined,
+      hasKey: Boolean(provider.apiKey),
+      apiKey: includeSecrets && provider.apiKey ? openConfiguredProviderKey(userId, provider.providerId, provider.apiKey) : undefined,
       baseUrl: provider.baseUrl || undefined,
       isEnabled: provider.isEnabled,
       isDefault: provider.isDefault,
@@ -179,7 +159,7 @@ export class SettingsService {
         is_enabled, is_default, configuration, rate_limits
       ) values (
         ${userId}, ${request.providerId}, ${request.providerName},
-        ${request.apiKey ? this.encryptApiKey(request.apiKey) : null},
+        ${request.apiKey ? sealProviderKey(providerWriteKey(), userId, request.providerId, request.apiKey) : null},
         ${request.baseUrl || null}, ${request.isEnabled ?? false},
         ${request.isDefault ?? false}, ${JSON.stringify(request.configuration || {})}::jsonb,
         ${JSON.stringify(request.rateLimits || {})}::jsonb
@@ -204,7 +184,7 @@ export class SettingsService {
       id: provider.id,
       providerId: provider.provider_id,
       providerName: provider.provider_name,
-      apiKey: request.apiKey,
+      hasKey: Boolean(request.apiKey),
       baseUrl: provider.base_url || undefined,
       isEnabled: provider.is_enabled,
       isDefault: provider.is_default,
@@ -225,7 +205,7 @@ export class SettingsService {
   ): Promise<AIProviderConfig> {
     // Verify ownership
     const [existing] = await db
-      .select({ id: userAIProviders.id })
+      .select({ id: userAIProviders.id, providerId: userAIProviders.providerId, apiKey: userAIProviders.apiKey })
       .from(userAIProviders)
       .where(and(
         eq(userAIProviders.userId, userId),
@@ -252,7 +232,7 @@ export class SettingsService {
 
     // Encrypt API key if provided
     if (updates.apiKey !== undefined) {
-      updateData.apiKey = updates.apiKey ? this.encryptApiKey(updates.apiKey) : null;
+      updateData.apiKey = updates.apiKey ? sealProviderKey(providerWriteKey(existing.apiKey), userId, existing.providerId, updates.apiKey) : null;
     }
 
     const [updated] = await db
@@ -266,6 +246,7 @@ export class SettingsService {
         id: userAIProviders.id,
         providerId: userAIProviders.providerId,
         providerName: userAIProviders.providerName,
+        apiKey: userAIProviders.apiKey,
         baseUrl: userAIProviders.baseUrl,
         isEnabled: userAIProviders.isEnabled,
         isDefault: userAIProviders.isDefault,
@@ -279,7 +260,7 @@ export class SettingsService {
       id: updated.id,
       providerId: updated.providerId,
       providerName: updated.providerName,
-      apiKey: updates.apiKey,
+      hasKey: Boolean(updated.apiKey),
       baseUrl: updated.baseUrl || undefined,
       isEnabled: updated.isEnabled,
       isDefault: updated.isDefault,
@@ -337,36 +318,25 @@ export class SettingsService {
     }
 
     try {
-      // Mock implementation - replace with actual provider testing
-      const apiKey = this.decryptApiKey(provider.apiKey);
-      
-      // Simulate API test based on provider type
-      await new Promise(resolve => setTimeout(resolve, 1000));
-      
-      // For demo purposes, randomly succeed/fail
-      const success = Math.random() > 0.2; // 80% success rate
-      
-      if (success) {
-        return {
-          success: true,
-          details: {
-            provider: provider.providerName,
-            status: "connected",
-            modelsAvailable: ["gpt-4", "gpt-3.5-turbo"],
-            rateLimits: provider.rateLimits,
-          },
-        };
-      } else {
-        return {
-          success: false,
-          error: "Authentication failed",
-        };
+      const { isSupportedProvider } = await import("../ai/provider-config");
+      if (!isSupportedProvider(provider.providerId)) {
+        return { success: false, error: "Unsupported AI provider." };
       }
-    } catch (error) {
+      const { listModels } = await import("../ai/unified-catalog");
+      const result = await listModels(openConfiguredProviderKey(userId, provider.providerId, provider.apiKey), provider.providerId);
+      if (result.validation !== "valid" || !result.models.length) {
+        return { success: false, error: result.message || "Provider returned no usable models." };
+      }
       return {
-        success: false,
-        error: error instanceof Error ? error.message : "Connection failed",
+        success: true,
+        details: {
+          provider: provider.providerName,
+          status: "connected",
+          modelsAvailable: result.models.map(model => model.id),
+        },
       };
+    } catch {
+      return { success: false, error: "Could not verify the provider connection." };
     }
   }
 
@@ -470,7 +440,7 @@ export class SettingsService {
    */
   async exportUserSettings(userId: string): Promise<SettingsExportData> {
     const settings = await this.getUserSettings(userId);
-    const aiProviders = await this.getUserAIProviders(userId);
+    const aiProviders = await this.getUserAIProviders(userId, false);
     const modelPreferences = await this.getUserModelPreferences(userId);
 
     // Remove API keys from export for security

@@ -1,5 +1,7 @@
 "use client";
 
+import { useAuth } from "@/lib/auth";
+import { readAccountValue, writeAccountValue } from "@/lib/accountStorage";
 import { motion, AnimatePresence } from "framer-motion";
 import type { Variants } from "framer-motion";
 import {
@@ -16,7 +18,6 @@ import {
   Zap,
   RefreshCcw,
   Save,
-  Copy,
   ExternalLink,
   ChevronDown,
   ChevronUp,
@@ -52,6 +53,7 @@ import {
   type KeySlot,
 } from "@/lib/accountAiKey";
 import { modelsApi } from "@/lib/api/models";
+import { settingsApi } from "@/lib/api/settings";
 import AgentActivity from "./AgentActivity";
 
 import styles from "./page.module.css";
@@ -76,7 +78,8 @@ interface ApiKey {
   name: string;
   logoColor: string;
   description: string;
-  key: string;
+  hasKey: boolean;
+  accountProviderId?: string;
   status: ConnectionStatus;
   lastTested?: string;
   providerHint?: string;
@@ -84,7 +87,6 @@ interface ApiKey {
 }
 
 const AGENTS_STORAGE_KEY = "promptforge_agent_configs";
-const AVAILABLE_MODELS_STORAGE_KEY = "promptforge_available_models";
 
 // ── Static Data ───────────────────────────────────────────────────────────────
 const INITIAL_AGENTS: AgentConfig[] = [
@@ -201,7 +203,7 @@ const INITIAL_AGENTS: AgentConfig[] = [
 ];
 
 const ACCOUNT_KEY_BLURB =
-  "Saved to your account (encrypted), not this browser. Sign in on any device to use it.";
+  "Saved to your account, not this browser. Sign in on any device to use it.";
 
 const INITIAL_KEYS: ApiKey[] = [
   {
@@ -209,7 +211,7 @@ const INITIAL_KEYS: ApiKey[] = [
     name: "Claude Key",
     logoColor: "#d97757",
     description: ACCOUNT_KEY_BLURB,
-    key: "",
+    hasKey: false,
     status: "unset",
   },
   {
@@ -217,7 +219,7 @@ const INITIAL_KEYS: ApiKey[] = [
     name: "Google API Key",
     logoColor: "#4285f4",
     description: ACCOUNT_KEY_BLURB,
-    key: "",
+    hasKey: false,
     status: "unset",
   },
   {
@@ -225,7 +227,7 @@ const INITIAL_KEYS: ApiKey[] = [
     name: "Any Key",
     logoColor: "#8b5cf6",
     description: "Paste any supported provider key (OpenRouter, OpenAI, Groq, DeepSeek, and others). Saved to your account.",
-    key: "",
+    hasKey: false,
     status: "unset",
   },
 ];
@@ -248,9 +250,9 @@ function providerLabel(providerId?: string): string {
 
 const CATEGORIES = ["Planning", "Architecture", "Implementation", "Quality", "Infrastructure"];
 
-function loadPersistedAgents(): AgentConfig[] {
+function loadPersistedAgents(accountId: string | undefined): AgentConfig[] {
   try {
-    const raw = localStorage.getItem(AGENTS_STORAGE_KEY);
+    const raw = readAccountValue("local", AGENTS_STORAGE_KEY, accountId);
     if (!raw) return INITIAL_AGENTS;
     const saved = JSON.parse(raw) as { id: string; model: string; active: boolean; provider?: ModelProvider }[];
     return INITIAL_AGENTS.map((agent) => {
@@ -268,10 +270,10 @@ function loadPersistedAgents(): AgentConfig[] {
   }
 }
 
-function persistAgents(agents: AgentConfig[]) {
+function persistAgents(accountId: string | undefined, agents: AgentConfig[]) {
   try {
-    localStorage.setItem(
-      AGENTS_STORAGE_KEY,
+    writeAccountValue("local",
+      AGENTS_STORAGE_KEY, accountId,
       JSON.stringify(
         agents.map(({ id, model, active, provider }) => ({ id, model, active, provider })),
       ),
@@ -332,6 +334,7 @@ function StatusPill({ status }: { status: ConnectionStatus }) {
 
 // ── Component ─────────────────────────────────────────────────────────────────
 export default function AgentsPage() {
+  const accountId = useAuth().user?.id;
   const { toast } = useToast();
 
   const [agents, setAgents] = useState<AgentConfig[]>(INITIAL_AGENTS);
@@ -405,18 +408,19 @@ export default function AgentsPage() {
 
   useEffect(() => {
     const hydrate = async () => {
-      setAgents(loadPersistedAgents());
+      setAgents(loadPersistedAgents(accountId));
 
       let keys = INITIAL_KEYS;
       try {
         const providers = await migrateLegacyLocalKeyToAccount();
         keys = INITIAL_KEYS.map((entry) => {
           const match = matchAccountProviderForSlot(providers, entry.provider);
-          if (!match?.apiKey) return entry;
+          if (!match || !(match.hasKey ?? Boolean(match.apiKey))) return entry;
           return {
             ...entry,
-            key: match.apiKey,
-            status: "checking" as ConnectionStatus,
+            hasKey: true,
+            accountProviderId: match.id,
+            status: "unverified" as ConnectionStatus,
             providerHint: entry.provider === "general" ? match.providerId : undefined,
             detectedProvider: match.providerId,
           };
@@ -433,7 +437,7 @@ export default function AgentsPage() {
       void refreshCatalog();
     };
     void hydrate();
-  }, [refreshCatalog, toast]);
+  }, [refreshCatalog, toast, accountId]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -473,8 +477,8 @@ export default function AgentsPage() {
 
   useEffect(() => {
     if (!hydrated) return;
-    persistAgents(agents);
-  }, [agents, hydrated]);
+    persistAgents(accountId, agents);
+  }, [agents, hydrated, accountId]);
 
 
   const availableModels = useMemo(
@@ -561,7 +565,7 @@ export default function AgentsPage() {
         k.provider === provider
           ? {
               ...k,
-              key: "",
+              hasKey: false,
               status: "unset" as ConnectionStatus,
               lastTested: undefined,
               detectedProvider: undefined,
@@ -577,26 +581,39 @@ export default function AgentsPage() {
   };
 
   const handleKeySave = async (provider: KeyProvider) => {
-    const draftKey = editingKey[provider];
-    const existingKey = apiKeys.find((key) => key.provider === provider)?.key ?? "";
+    const draftKey = editingKey[provider]?.trim();
+    const existing = apiKeys.find((key) => key.provider === provider);
 
-    // If user explicitly cleared out the input box:
-    if (draftKey !== undefined && draftKey.trim() === "") {
-      if (existingKey) {
-        await handleKeyRemove(provider);
-        return;
-      } else {
+    if (!draftKey) {
+      if (!existing?.hasKey) {
         toast({ title: "Enter an API key before saving", variant: "error" });
         return;
       }
-    }
-
-    const newKey = sanitizeApiKey((draftKey ?? existingKey).trim());
-    if (!newKey) {
-      toast({ title: "Enter an API key before saving", variant: "error" });
+      setSavingKeys((prev) => new Set(prev).add(provider));
+      try {
+        const { data: rows } = await settingsApi.getAIProviders();
+        const row = matchAccountProviderForSlot(rows, provider);
+        if (!row) throw new Error("Saved key is unavailable.");
+        const { data: result } = await settingsApi.testAIProvider(row.id);
+        setApiKeys((prev) => prev.map(item => item.provider === provider
+          ? { ...item, status: result.success ? "connected" : "unverified", lastTested: new Date().toLocaleTimeString() }
+          : item));
+        toast({ title: result.success ? "Saved key verified" : (result.error || "Could not verify saved key"), variant: result.success ? "success" : "error" });
+        await refreshCatalog();
+      } catch {
+        toast({ title: "Could not verify saved key", variant: "error" });
+      } finally {
+        setSavingKeys((prev) => { const next = new Set(prev); next.delete(provider); return next; });
+      }
       return;
     }
-    
+
+    const newKey = sanitizeApiKey(draftKey);
+    if (!newKey) {
+      toast({ title: "Enter a valid API key", variant: "error" });
+      return;
+    }
+
     setSavingKeys((prev) => new Set(prev).add(provider));
     // Never claim success until provider validation and account persistence finish.
     setApiKeys((prev) =>
@@ -604,7 +621,6 @@ export default function AgentsPage() {
         k.provider === provider
           ? {
               ...k,
-              key: newKey,
               status: "checking",
             }
           : k,
@@ -644,7 +660,7 @@ export default function AgentsPage() {
         if (item.provider === savedSlot) {
           return {
             ...item,
-            key: newKey,
+            hasKey: true,
             status: result.validation === "valid" ? "connected" : result.validation,
             lastTested: new Date().toLocaleTimeString(),
             detectedProvider: providerId,
@@ -654,7 +670,7 @@ export default function AgentsPage() {
         if (provider === "general" && savedSlot !== "general" && item.provider === "general") {
           return {
             ...item,
-            key: "",
+            hasKey: false,
             status: "unset" as ConnectionStatus,
             detectedProvider: undefined,
             providerHint: undefined,
@@ -662,7 +678,7 @@ export default function AgentsPage() {
         }
         return item;
       }));
-      setEditingKey((prev) => ({ ...prev, [provider]: newKey }));
+      setEditingKey((prev) => { const next = { ...prev }; delete next[provider]; return next; });
       setSavedKeys((prev) => new Set([...prev, savedSlot]));
       const slotName = INITIAL_KEYS.find((item) => item.provider === savedSlot)?.name || "API";
       toast({
@@ -684,8 +700,8 @@ export default function AgentsPage() {
       setApiKeys((prev) => prev.map((item) => item.provider === provider
         ? {
             ...item,
-            key: existingKey,
-            status: existingKey ? "save_failed" : "unset",
+            hasKey: Boolean(existing?.hasKey),
+            status: existing?.hasKey ? "save_failed" : "unset",
           }
         : item));
     }
@@ -832,7 +848,7 @@ export default function AgentsPage() {
           <AlertCircle size={14} className={styles.byokIcon} />
           <p className={styles.byokText}>
             Add an API key below to detect available models. Saving stores it on your
-            account (encrypted), not in this browser, so you can use it on any device
+            account, not in this browser, so you can use it on any device
             after signing in. Agent dropdowns combine available platform models and models from your enabled personal keys.
           </p>
         </div>
@@ -841,7 +857,7 @@ export default function AgentsPage() {
           {apiKeys.map((keyEntry) => {
             const isExpanded = expandedKey === keyEntry.provider;
             const isVisible = visibleKeys.has(keyEntry.provider);
-            const draft = editingKey[keyEntry.provider] ?? keyEntry.key;
+            const draft = editingKey[keyEntry.provider] ?? "";
             const isSaved = savedKeys.has(keyEntry.provider);
             const isSaving = savingKeys.has(keyEntry.provider);
 
@@ -900,7 +916,7 @@ export default function AgentsPage() {
                               aria-label="API key provider"
                               value={keyEntry.providerHint || keyEntry.detectedProvider || ""}
                               onChange={(event) => setApiKeys((prev) => prev.map((item) => item.provider === "general"
-                                ? { ...item, providerHint: event.target.value || undefined, status: item.key ? "unverified" : "unset" }
+                                ? { ...item, providerHint: event.target.value || undefined, status: item.hasKey ? "unverified" : "unset" }
                                 : item))}
                             >
                               {ANY_PROVIDER_OPTIONS.map((option) => (
@@ -919,6 +935,7 @@ export default function AgentsPage() {
                             type={isVisible ? "text" : "password"}
                             className={styles.keyInput}
                             placeholder={
+                              keyEntry.hasKey ? "Saved key — paste a replacement" :
                               keyEntry.provider === "general"
                                 ? "Paste any supported API key"
                                 : keyEntry.provider === "anthropic"
@@ -952,31 +969,19 @@ export default function AgentsPage() {
                           ) : isSaved ? (
                             <><CheckCircle2 size={14} /> Saved</>
                           ) : (
-                            <><Save size={14} /> Save</>
+                            <><Save size={14} /> {keyEntry.hasKey && !draft ? "Verify" : "Save"}</>
                           )}
                         </button>
                       </div>
 
                       <div className={styles.keyActions}>
-                        {(keyEntry.key.length > 0 || draft.length > 0) && (
+                        {(keyEntry.hasKey || draft.length > 0) && (
                           <button
                             type="button"
                             className={`${styles.keySecAction} ${styles.keyRemoveAction}`}
                             onClick={() => void handleKeyRemove(keyEntry.provider)}
                           >
                             <Trash2 size={12} /> Remove key
-                          </button>
-                        )}
-                        {draft && (
-                          <button
-                            type="button"
-                            className={styles.keySecAction}
-                            onClick={() => {
-                              void navigator.clipboard.writeText(draft);
-                              toast({ title: "API key copied to clipboard", variant: "success" });
-                            }}
-                          >
-                            <Copy size={12} /> Copy
                           </button>
                         )}
                         <a
