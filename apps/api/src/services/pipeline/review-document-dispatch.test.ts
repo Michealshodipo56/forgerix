@@ -44,7 +44,8 @@ describe("review document pipeline dispatch", () => {
         expect(result.data.rawMarkdown).toBe(markdown);
         expect(result.tokensUsed).toBe(12);
         const [messages, options] = mocks.generate.mock.calls[0];
-        expect(messages[0].content).toBe(requireDocumentRules(agent));
+        expect(messages[0].content.startsWith(requireDocumentRules(agent) + "\n\nDOCUMENT OUTPUT BUDGET")).toBe(true);
+        expect(messages[0].content).toContain("Retain every required heading");
         expect(options.model).toBe("selected-model");
         expect(mocks.generate).toHaveBeenCalledTimes(1);
       },
