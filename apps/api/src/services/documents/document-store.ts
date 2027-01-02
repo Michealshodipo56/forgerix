@@ -3,6 +3,8 @@ import { and, eq, max, ne } from "drizzle-orm";
 import { documents, generationJobs, projects } from "../../db/schema";
 import type { AgentType } from "../pipeline/types";
 
+export type DocumentTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
 export interface CreateDocumentInput {
   projectId: string;
   jobId?: string;
@@ -22,11 +24,11 @@ export class DocumentStore {
   /**
    * Store a generated document
    */
-  async storeDocument(input: CreateDocumentInput) {
+  async storeDocument(input: CreateDocumentInput, transaction?: DocumentTransaction) {
     // Serialize versions per project. The old implementation inserted every
     // regenerated document as active v1, leaving multiple "current" copies.
     // Title distinguishes the three legacy analysis documents that share a type.
-    return db.transaction(async tx => {
+    const store = async (tx: DocumentTransaction) => {
       await tx.select({ id: projects.id }).from(projects)
         .where(eq(projects.id, input.projectId)).for("update");
       if (input.jobId) {
@@ -54,7 +56,8 @@ export class DocumentStore {
         isActive: true,
       }).returning();
       return document;
-    });
+    };
+    return transaction ? store(transaction) : db.transaction(store);
   }
 
   /**
@@ -65,13 +68,14 @@ export class DocumentStore {
     agentType: AgentType,
     output: any,
     jobId?: string,
-    agentExecutionId?: string
+    agentExecutionId?: string,
+    transaction?: DocumentTransaction
   ) {
     const documentType = this.getDocumentTypeForAgent(agentType);
     const title = this.getTitleForAgent(agentType);
     const content = this.formatContentForAgent(agentType, output);
 
-    return this.storeDocument({
+    const input = {
       projectId,
       jobId,
       agentExecutionId,
@@ -82,7 +86,8 @@ export class DocumentStore {
         agentType,
         generatedAt: new Date().toISOString(),
       },
-    });
+    };
+    return transaction ? this.storeDocument(input, transaction) : this.storeDocument(input);
   }
 
   /**

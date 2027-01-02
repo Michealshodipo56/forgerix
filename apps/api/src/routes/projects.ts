@@ -20,6 +20,8 @@ import {
   type MemoryFact,
   type ProjectMemory,
 } from "../services/memory/project-memory";
+import { InvalidGenerationSelectionError } from "../services/pipeline/agent-plan";
+import { generateSchema } from "../services/pipeline/generation-request";
 import { summarizeJobProgress } from "../services/pipeline/job-progress";
 import { orchestrator } from "../services/pipeline/orchestrator";
 import type { AgentType, ProjectContext } from "../services/pipeline/types";
@@ -66,17 +68,6 @@ const addFactSchema = z.object({
   tags: z.array(z.string()).optional().default([]),
 });
 
-const generateSchema = z.object({
-  aiProvider: z.string().optional().default("evomap"),
-  aiModel: z.string().optional(),
-  generationOptions: z.record(z.any()).optional(),
-  /** Agent IDs selected by the user. An empty selection must not start all agents. */
-  enabledAgents: z.array(z.string()).min(1).optional(),
-  /** Per-agent model overrides keyed by backend agent type. */
-  agentModels: z.record(z.string()).optional(),
-  /** Optional BYOK — user's provider API key (not persisted on the project). */
-  apiKey: z.string().min(1).optional(),
-});
 
 async function getOwnedProject(id: string, userId: string) {
   const [project] = await db
@@ -486,8 +477,8 @@ export default async function projectRoutes(server: FastifyInstance) {
         aiProvider: body.aiProvider,
         aiModel: body.aiModel,
         generationOptions: body.generationOptions,
-        enabledAgents: body.enabledAgents as import("../services/pipeline/types").AgentType[] | undefined,
-        agentModels: body.agentModels as Partial<Record<import("../services/pipeline/types").AgentType, string>> | undefined,
+        enabledAgents: body.enabledAgents,
+        agentModels: body.agentModels,
         apiKey: body.apiKey,
         backfillDescriptionOnAnalyzer: isFirstGeneration,
       });
@@ -496,6 +487,9 @@ export default async function projectRoutes(server: FastifyInstance) {
     } catch (error) {
       if (error instanceof GenerationAlreadyRunningError) {
         return reply.status(409).send({ error: error.message });
+      }
+      if (error instanceof z.ZodError || error instanceof InvalidGenerationSelectionError) {
+        return reply.status(400).send({ error: "Invalid generation options. Choose valid agents and models." });
       }
       server.log.error(error);
       return reply.status(500).send({

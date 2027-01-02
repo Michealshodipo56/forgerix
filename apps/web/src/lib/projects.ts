@@ -327,7 +327,8 @@ class ProjectsAPI {
     const data = await this.request<{ data?: ProjectDocument[] } | ProjectDocument[]>(
       `/projects/${id}/documents`,
     );
-    const documents = Array.isArray(data) ? data : data.data ?? [];
+    const documents = Array.isArray(data) ? data : data?.data;
+    if (!Array.isArray(documents)) throw new Error("Invalid project documents response.");
     return documents;
   }
 

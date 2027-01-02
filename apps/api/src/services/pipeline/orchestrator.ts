@@ -1,7 +1,7 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
 import { db } from "../../db";
-import { projects } from "../../db/schema";
+import { agentExecutions, generationJobs, projects } from "../../db/schema";
 import {
   analyzerAgent,
   businessAnalysisAgent,
@@ -25,7 +25,7 @@ import { billingService } from "../billing";
 import { documentStore } from "../documents";
 
 import { agentExecutionTracker } from "./agent-execution-tracker";
-import { planAgents } from "./agent-plan";
+import { planAgents, validateGenerationSelection } from "./agent-plan";
 import { agentScheduler } from "./agent-scheduler";
 import { contextBuilder } from "./context-builder";
 import { summarizeJobProgress } from "./job-progress";
@@ -87,6 +87,8 @@ export class PipelineOrchestrator {
    * Start a new generation pipeline
    */
   async startGeneration(input: StartGenerationInput): Promise<string> {
+    // An invalid subset must never collapse into a full generation.
+    validateGenerationSelection(input.enabledAgents, input.agentModels, input.aiModel);
     // Fail closed: a denied or unavailable billing check must not start a paid job.
     const limitCheck = await billingService.checkPlanLimits(input.userId, "generation");
     if (!limitCheck.allowed) {
@@ -247,7 +249,7 @@ export class PipelineOrchestrator {
         }
 
         // Set current agent
-        await queueManager.setCurrentAgent(jobId, nextAgent);
+        if (!(await queueManager.setCurrentAgent(jobId, nextAgent))) break;
         this.emitProgress(jobId, "agent_started", `Starting ${agentScheduler.getAgentDisplayName(nextAgent)}`);
 
         // Execute agent
@@ -259,46 +261,15 @@ export class PipelineOrchestrator {
         if (!latest || latest.status !== "running") break;
 
         if (result.success) {
-          // Update context with result
-          context = contextBuilder.updateContext(context, nextAgent, result.data);
-          await queueManager.updateContext(jobId, context);
+          // Complete the agent only when the document, context, execution and
+          // progress commit together under the same project row lock used by
+          // cancellation. A late response cannot leave a hidden execution or
+          // context entry behind, even if cancellation races the write.
+          const persisted = await this.persistAgentSuccess(jobId, context, nextAgent, result);
+          if (!persisted) break;
+          context = persisted;
 
-          // A successful agent without a stored document is not a successful
-          // generation. Surface the failure instead of showing an empty card.
-          await documentStore.storeAgentOutput(
-            job.projectId,
-            nextAgent,
-            result.data,
-            jobId,
-          );
-
-          // First generation: replace the raw prompt shown as the project
-          // description with the analyzer's concise 1-2 sentence summary.
-          if (nextAgent === "analyzer" && context.metadata?.backfillDescription) {
-            try {
-              const analyzerOutput = result.data as { description?: unknown } | undefined;
-              const shortDescription =
-                typeof analyzerOutput?.description === "string"
-                  ? analyzerOutput.description.trim()
-                  : "";
-              if (shortDescription) {
-                await db
-                  .update(projects)
-                  .set({ description: shortDescription.slice(0, 2000) })
-                  .where(eq(projects.id, job.projectId));
-              }
-            } catch (error) {
-              console.error("Failed to backfill project description:", error);
-            }
-          }
-
-          // Mark agent as completed
-          await queueManager.addCompletedAgent(jobId, nextAgent);
-          
-          // Track tokens
           if (result.tokensUsed) {
-            await queueManager.addTokens(jobId, result.tokensUsed);
-            
             // Track usage for billing
             try {
               const cost = this.calculateTokenCost(context.aiProvider, context.aiModel, result.tokensUsed);
@@ -346,6 +317,47 @@ export class PipelineOrchestrator {
     }
   }
 
+  private async persistAgentSuccess(
+    jobId: string,
+    context: ProjectContext,
+    agentType: AgentType,
+    result: AgentOutput,
+  ): Promise<ProjectContext | null> {
+    return db.transaction(async (tx) => {
+      const [project] = await tx.select({ id: projects.id }).from(projects)
+        .where(eq(projects.id, context.projectId)).for("update");
+      if (!project) return null;
+      const [job] = await tx.select().from(generationJobs).where(and(
+        eq(generationJobs.id, jobId), eq(generationJobs.projectId, context.projectId),
+      )).limit(1);
+      if (job?.status !== "running") return null;
+      const updated = contextBuilder.updateContext(context, agentType, result.data);
+      await documentStore.storeAgentOutput(context.projectId, agentType, result.data,
+        jobId, result.executionId, tx);
+      const completedAgents = (job.completedAgents as AgentType[]) || [];
+      const now = new Date();
+      await tx.update(generationJobs).set({
+        context: updated,
+        completedAgents: [...new Set([...completedAgents, agentType])],
+        currentAgent: null,
+        totalTokens: (job.totalTokens ?? 0) + (result.tokensUsed ?? 0),
+        updatedAt: now,
+      }).where(eq(generationJobs.id, jobId));
+      if (result.executionId) {
+        await tx.update(agentExecutions).set({ status: "completed", output: result.data,
+          tokensUsed: result.tokensUsed ?? 0, completedAt: now, updatedAt: now,
+        }).where(and(eq(agentExecutions.id, result.executionId), eq(agentExecutions.jobId, jobId)));
+      }
+      if (agentType === "analyzer" && context.metadata?.backfillDescription) {
+        const analyzer = result.data as { description?: unknown } | undefined;
+        const description = typeof analyzer?.description === "string" ? analyzer.description.trim() : "";
+        if (description) await tx.update(projects).set({ description: description.slice(0, 2000) })
+          .where(eq(projects.id, context.projectId));
+      }
+      return updated;
+    });
+  }
+
   /**
    * Execute a single agent
    */
@@ -359,10 +371,8 @@ export class PipelineOrchestrator {
     let retryAfterLength = false;
 
     while (retryCount < MAX_RETRY_COUNT) {
-      if (retryCount > 0) {
-        const current = await queueManager.getJob(jobId);
-        if (current?.status === "cancelled") return { success: false, errors: ["Generation cancelled."] };
-      }
+      const current = await queueManager.getJob(jobId);
+      if (!current || current.status !== "running") return { success: false, errors: ["Generation is no longer running."] };
       let executionId: string | undefined;
       try {
         // Create execution tracker — use per-agent model if configured
@@ -405,14 +415,20 @@ export class PipelineOrchestrator {
         const underlying = resolved.aiProvider;
         const aiProvider: typeof underlying = {
           name: underlying.name,
-          generate: (messages, options) => underlying.generate([
-            ...messages,
-            { role: "user", content: retryCount > 0
-              ? "The previous attempt did not complete successfully. Produce a concise, complete answer in the exact required format. Include every mandatory heading and field. Prioritize coverage over elaboration; use short bullets and avoid repetition. Do not repeat the source documents." 
-              : "Be precise and economical. Include every required section and field, use concise concrete bullets, and avoid repeating upstream material." },
-          ], retryAfterLength && options?.maxTokens
-            ? { ...options, maxTokens: Math.max(options.maxTokens, Math.min(options.maxTokens * 2, 16384)) }
-            : options),
+          generate: async (messages, options) => {
+            const activeJob = await queueManager.getJob(jobId);
+            if (!activeJob || activeJob.status !== "running") {
+              throw new Error("Generation is no longer running.");
+            }
+            return underlying.generate([
+              ...messages,
+              { role: "user", content: retryCount > 0
+                ? "The previous attempt did not complete successfully. Produce a concise, complete answer in the exact required format. Include every mandatory heading and field. Prioritize coverage over elaboration; use short bullets and avoid repetition. Do not repeat the source documents."
+                : "Be precise and economical. Include every required section and field, use concise concrete bullets, and avoid repeating upstream material." },
+            ], retryAfterLength && options?.maxTokens
+              ? { ...options, maxTokens: Math.max(options.maxTokens, Math.min(options.maxTokens * 2, 16384)) }
+              : options);
+          },
         };
 
         // Execute agent based on type
@@ -1053,22 +1069,19 @@ export class PipelineOrchestrator {
           };
         }
 
-        // Success
-        await agentExecutionTracker.updateExecution(execution.id, {
-          status: "completed",
-          output,
-          tokensUsed,
-          completedAt: new Date(),
-        });
-
+        // The caller commits this validated result atomically with the document.
         return {
           success: true,
           data: output,
           tokensUsed,
+          executionId: execution.id,
         };
       } catch (error) {
         retryCount++;
         const rawMessage = error instanceof Error ? error.message : "Unknown error";
+        if (rawMessage === "Generation is no longer running.") {
+          return { success: false, errors: [rawMessage] };
+        }
         // Log a bounded, redacted diagnostic, not prompts or credentials.
         retryAfterLength = /truncat|finish reason: length/i.test(rawMessage);
         const category = /Required prompt rules unavailable/i.test(rawMessage) ? "missing-rules" : /HTTP (401|403|404)\b|Invalid Key/i.test(rawMessage) ? "credential-or-model" : /no credits|credits remaining|insufficient[_ ]quota|billing/i.test(rawMessage) ? "credits" : /truncat|length/i.test(rawMessage) ? "truncated" : /empty model response/i.test(rawMessage) ? "empty" : /validation|parse|missing or empty section|document must contain/i.test(rawMessage) ? "format" : /timeout|timed out/i.test(rawMessage) ? "timeout" : /429|rate limit/i.test(rawMessage) ? "rate-limit" : "other";

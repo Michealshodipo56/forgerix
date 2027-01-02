@@ -60,6 +60,8 @@ export interface AgentOutput {
   data?: any;
   errors?: string[];
   tokensUsed?: number;
+  /** Validated execution; only finalized when the document and context commit. */
+  executionId?: string;
   validationErrors?: string[];
 }
 
@@ -118,6 +120,10 @@ export const AGENT_EXECUTION_ORDER: AgentType[] = [
   "prompt_generator",
   "validation",
 ];
+
+export function isAgentType(value: unknown): value is AgentType {
+  return typeof value === "string" && AGENT_EXECUTION_ORDER.includes(value as AgentType);
+}
 
 export const AGENT_DEPENDENCIES: Record<AgentType, AgentType[]> = {
   analyzer: [],

@@ -1,4 +1,20 @@
-import { AGENT_EXECUTION_ORDER, type AgentType } from "./types";
+import { AGENT_EXECUTION_ORDER, isAgentType, type AgentType } from "./types";
+
+export class InvalidGenerationSelectionError extends Error {
+  constructor() { super("Choose one or more valid agents and valid model overrides."); }
+}
+
+export function validateGenerationSelection(requested?: AgentType[], overrides?: Partial<Record<AgentType, string>>, primaryModel?: string): void {
+  if (requested !== undefined && (!requested.length || requested.some(agent => !isAgentType(agent)))) {
+    throw new InvalidGenerationSelectionError();
+  }
+  if (primaryModel !== undefined && (typeof primaryModel !== "string" || !primaryModel.trim())) {
+    throw new InvalidGenerationSelectionError();
+  }
+  if (overrides && Object.entries(overrides).some(([agent, model]) => !isAgentType(agent) || typeof model !== "string" || !model.trim())) {
+    throw new InvalidGenerationSelectionError();
+  }
+}
 
 export function planAgents(
   requestedAgents: AgentType[],
@@ -7,6 +23,7 @@ export function planAgents(
   enabledAgents: AgentType[];
   seedDocuments: Partial<Record<AgentType, unknown>>;
 } {
+  validateGenerationSelection(requestedAgents);
   const requested = new Set(requestedAgents);
   const seedDocuments: Partial<Record<AgentType, unknown>> = {};
   for (const agent of AGENT_EXECUTION_ORDER) {
