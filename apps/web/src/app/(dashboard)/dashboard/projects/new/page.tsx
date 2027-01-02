@@ -353,7 +353,7 @@ function NewProjectPageInner() {
   const [zipError, setZipError] = useState("");
   const downloadableDocuments = documents.filter((doc) => doc.status === "ready" && doc.content.trim());
 
-  const handleDownloadAll = async (format: "docx" | "markdown" = "docx") => {
+  const handleDownloadAll = async (format: "docx" | "markdown" = "markdown") => {
     if (zipBusy || !downloadableDocuments.length) return;
     setZipBusy(true);
     setZipError("");
@@ -408,10 +408,10 @@ function NewProjectPageInner() {
               disabled={zipBusy || downloadableDocuments.length === 0}
             >
               <DownloadCloud size={15} />
-              <span>{zipBusy ? "Preparing ZIP…" : "Word ZIP"}</span>
+              <span>{zipBusy ? "Preparing ZIP…" : "Markdown ZIP"}</span>
             </button>
-            <button type="button" className={styles.downloadAllBtn} onClick={() => void handleDownloadAll("markdown")} disabled={zipBusy || downloadableDocuments.length === 0}>
-              <span>Markdown ZIP</span>
+            <button type="button" className={styles.downloadAllBtn} onClick={() => void handleDownloadAll("docx")} disabled={zipBusy || downloadableDocuments.length === 0}>
+              <span>Word ZIP</span>
             </button>
             </>
           )}
