@@ -480,7 +480,7 @@ export default function DomainsPage() {
 
               {!isSearching && hasSearched && (
                 <AnimatePresence>
-                  <motion.div className={styles.availabilitySummary} initial={{opacity:0}} animate={{opacity:1}}><div><strong>{results.filter(r=>r.status==="available").length}</strong><span>Available</span></div><div><strong>{results.filter(r=>r.status==="taken").length}</strong><span>Taken</span></div><div><strong>{results.filter(r=>r.status==="unverified").length}</strong><span>Unverified</span></div></motion.div>
+                  <motion.div className={styles.availabilitySummary} initial={{opacity:0}} animate={{opacity:1}}><div><strong>{results.filter(r=>r.status==="available").length}</strong><span>Unregistered</span></div><div><strong>{results.filter(r=>r.status==="taken").length}</strong><span>Taken</span></div><div><strong>{results.filter(r=>r.status==="unverified").length}</strong><span>Unverified</span></div></motion.div>
                   <motion.div
                     className={styles.resultsGrid}
                     initial={{ opacity: 0 }}
@@ -597,10 +597,9 @@ export default function DomainsPage() {
         {/* Feature Banner */}
         <div className={styles.featureBanner}>
           <span className={styles.featureBannerLabel}>HOW PRICING WORKS</span>
-          <p className={styles.featureBannerTitle}>Real availability, reference pricing.</p>
+          <p className={styles.featureBannerTitle}>Registry status, reference pricing.</p>
           <p className={styles.featureBannerSub}>
-            Availability is checked live via RDAP. Prices shown are typical registrar rates — click Register for the
-            exact live price.
+            RDAP checks whether a name has a registry record. Unregistered names may still be reserved or restricted; confirm eligibility and the exact price at the registrar.
           </p>
         </div>
 
@@ -677,7 +676,7 @@ function DomainCard({
               isAvailable ? styles.statusAvailable : isTaken ? styles.statusTaken : styles.statusUnverified
             }`}
           >
-            {isAvailable ? "Available" : isTaken ? "Taken" : "Not verified"}
+            {isAvailable ? "Unregistered" : isTaken ? "Taken" : "Not verified"}
           </span>
           <span className={styles.priceTag}>{result.priceLabel}</span>
         </div>
@@ -775,7 +774,7 @@ function BrainstormSection({
             <h2 className={styles.brainstormResultsTitle}>{brainstormResults.length} name ideas</h2>
             <p className={styles.brainstormResultsSub}>
               Generated with <strong>{selectedStyle}</strong> style, <strong>{selectedRandomness.toLowerCase()}</strong>{" "}
-              randomness. Green check = confirmed available right now.
+              randomness. Green check = no matching registry record at the time of checking. Confirm at the registrar.
             </p>
           </div>
           <button type="button" className={styles.brainstormRestartBtn} onClick={onReset}>
@@ -1028,7 +1027,7 @@ function BrainstormResultCard({
       }}
     >
       {isVerifiedAvailable && (
-        <span className={styles.brainstormCheckBadge} title=".com confirmed available">
+        <span className={styles.brainstormCheckBadge} title=".com has no matching registry record; confirm at registrar">
           <Check size={13} strokeWidth={3} />
         </span>
       )}
