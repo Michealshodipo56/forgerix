@@ -85,11 +85,18 @@ export const profileApi = {
     const formData = new FormData();
     formData.append("file", await prepareAvatar(file));
 
-    const res = await apiCall<{ user: UserProfile }>("/auth/avatar", {
-      method: "POST",
-      body: formData,
-    });
-    return res.user;
+    try {
+      const res = await apiCall<{ user: UserProfile }>("/auth/avatar-thumbnail", {
+        method: "POST",
+        body: formData,
+      });
+      return res.user;
+    } catch (error) {
+      if (error instanceof Error && /not found/i.test(error.message)) {
+        throw new Error("The active backend needs an update before it can save durable profile pictures. Please try again later.");
+      }
+      throw error;
+    }
   },
 
   async deleteAvatar(): Promise<UserProfile> {

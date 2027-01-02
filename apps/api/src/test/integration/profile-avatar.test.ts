@@ -59,7 +59,7 @@ async function app() {
 function upload(data: Buffer, mime = "image/jpeg") {
   const boundary = "synthetic-avatar-fixture";
   return {
-    method: "POST" as const, url: "/auth/avatar",
+    method: "POST" as const, url: "/auth/avatar-thumbnail",
     headers: { "content-type": `multipart/form-data; boundary=${boundary}`, "x-synthetic-account": "owner" },
     payload: Buffer.concat([
       Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="avatar.jpg"\r\nContent-Type: ${mime}\r\n\r\n`),

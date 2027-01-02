@@ -1,6 +1,6 @@
 import fs from "fs/promises";
 
-import type { FastifyInstance, FastifyRequest } from "fastify";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 
 import {
@@ -115,7 +115,7 @@ export default async function profileRoutes(server: FastifyInstance) {
     });
   });
 
-  await server.post("/auth/avatar", async (request, reply) => {
+  const saveAvatar = async (request: FastifyRequest, reply: FastifyReply) => {
     let userId: string;
     try { userId = await requireAuth(request); } catch {
       return reply.status(401).send({ error: "Unauthorized" });
@@ -145,7 +145,11 @@ export default async function profileRoutes(server: FastifyInstance) {
       request.log.warn("Profile thumbnail upload failed");
       return reply.status(500).send({ error: "Failed to upload avatar" });
     }
-  });
+  };
+  // New clients target the versioned route. An older Oracle backend cannot
+  // silently accept an upload and replace a durable image with a local file.
+  await server.post("/auth/avatar-thumbnail", saveAvatar);
+  await server.post("/auth/avatar", saveAvatar);
 
   await server.delete("/auth/avatar", async (request, reply) => {
     let userId: string;

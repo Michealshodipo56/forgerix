@@ -43,4 +43,7 @@ test("legacy profile route delegates to canonical settings and shared avatar is 
   assert.match(legacy, /redirect\("\/settings#settings-profile"\)/);
   assert.match(provider, /profileAvatar\?\.userId === neonUser\?\.id/);
   assert.match(provider, /revision === avatarRevision.current/);
+  const client = await readFile(new URL("../src/lib/api/profile.ts", import.meta.url), "utf8");
+  assert.match(client, /apiCall<.*>\("\/auth\/avatar-thumbnail"/);
+  assert.match(client, /active backend needs an update/);
 });
