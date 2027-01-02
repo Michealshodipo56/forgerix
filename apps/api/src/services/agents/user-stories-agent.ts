@@ -234,7 +234,9 @@ Begin creating the user stories:`;
       {
         model: context?.aiModel,
         temperature: 0.7,
-        maxTokens: 4000,
+        // 12–20 stories plus personas, epics and sprint assignments need room
+        // for complete JSON without relying on a costly truncated retry.
+        maxTokens: 8192,
         responseFormat: "json",
       }
     );
