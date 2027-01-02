@@ -48,6 +48,13 @@ export interface PromptGeneratorOutput {
   optimization_prompts: string[];
 }
 
+/** Only static schema checks, never arbitrary model-generated text. */
+export class PromptGeneratorFormatError extends Error {
+  constructor(readonly violations: string[]) {
+    super(`PromptGenerator output validation failed: ${violations.join("; ")}`);
+  }
+}
+
 export class PromptGeneratorAgent {
   private generatePrompt(input: PromptGeneratorInput): string {
     const analyzer = input.analyzerOutput || {};
@@ -153,7 +160,7 @@ Handoff line in cursor_blueprint must target Cursor.`;
       {
         model: context?.aiModel,
         temperature: 0.55,
-        maxTokens: 5000,
+        maxTokens: 8192,
         responseFormat: "json",
       },
     );
@@ -192,10 +199,8 @@ Handoff line in cursor_blueprint must target Cursor.`;
           ? parsed.optimization_prompts
           : [],
       };
-    } catch (error) {
-      throw new Error(
-        `Failed to parse PromptGenerator output: ${error instanceof Error ? error.message : "Unknown error"}`,
-      );
+    } catch {
+      throw new PromptGeneratorFormatError(["Return one complete valid JSON object; escape embedded Markdown strings and newline characters"]);
     }
   }
 
@@ -270,9 +275,7 @@ Handoff line in cursor_blueprint must target Cursor.`;
     }
 
     if (errors.length > 0) {
-      throw new Error(
-        `PromptGenerator output validation failed:\n${errors.join("\n")}`,
-      );
+      throw new PromptGeneratorFormatError(errors);
     }
   }
 
