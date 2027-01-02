@@ -10,7 +10,7 @@ const CONTENT = "http://schemas.openxmlformats.org/package/2006/content-types";
 const XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
 
 function escapeXml(value: string): string {
-  if (/[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(value)) throw new Error("Document contains characters that Word cannot represent. Download the Markdown source instead.");
+  if (Array.from(value).some(character => { const code = character.charCodeAt(0); return code < 32 && code !== 9 && code !== 10 && code !== 13; })) throw new Error("Document contains characters that Word cannot represent. Download the Markdown source instead.");
   return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
 }
 // Marked escapes inline token text for HTML. Decode once before rendering
