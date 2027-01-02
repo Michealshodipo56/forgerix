@@ -29,7 +29,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { DocumentViewer } from "@/components/documents/DocumentViewer";
 import { MatchedDomains } from "@/components/domains/MatchedDomains";
@@ -43,6 +43,7 @@ import GenerationLogs from "@/components/GenerationLogs";
 import GenerationProgress from "@/components/GenerationProgress";
 import { useGeneration } from "@/context/GenerationContext";
 import { readAgentGenerationOptions } from "@/lib/agentPipeline";
+import { deriveProjectDocuments } from "@/lib/projectDocumentState";
 import { normalizeDomain } from "@/lib/applyDomainChecks";
 import { withoutIdeaMashes } from "@/lib/brandDomains";
 import type { Domain } from "@/lib/domainDecoration";
@@ -73,22 +74,7 @@ const PROJECT_TYPES: {
   { id: "other", label: "Other", icon: <Sparkles size={14} /> },
 ];
 
-const DEFAULT_DOCUMENTS = [
-  "PRD",
-  "System Architecture",
-  "Database Schema",
-  "API Specification",
-  "Frontend Blueprint",
-  "Backend Blueprint",
-  "Security Review",
-  "Testing Strategy",
-  "DevOps Pipeline",
-  "Scalability Plan",
-  "Cursor Prompts",
-];
-
-/** The 11 pipeline agents that produce user-facing documents, in generation order.
- *  Titles match the backend's documentStore.getTitleForAgent() exactly. */
+/** Content-document titles match the backend document store exactly. */
 const CONTENT_AGENT_DOCS: { agentType: string; title: string }[] = [
   { agentType: "business_analysis", title: "Business Analysis" },
   { agentType: "prd", title: "Product Requirements Document" },
@@ -171,6 +157,9 @@ export default function ProjectDetailPage() {
 
   const [project, setProject] = useState<Project | null>(null);
   const [documents, setDocuments] = useState<ProjectDocument[]>([]);
+  const [documentsLoading, setDocumentsLoading] = useState(true);
+  const [documentsFailed, setDocumentsFailed] = useState(false);
+  const documentLoadRevision = useRef(0);
   const [generationStatus, setGenerationStatus] = useState<GenerationStatus>({
     status: "idle",
     progress: 0,
@@ -268,18 +257,30 @@ export default function ProjectDetailPage() {
   }, [params.id, router]);
 
   const loadDocuments = useCallback(async () => {
+    const revision = ++documentLoadRevision.current;
+    setDocumentsLoading(true);
+    setDocumentsFailed(false);
     try {
       const data = await projectsAPI.getProjectDocuments(params.id as string);
-      setDocuments(Array.isArray(data) ? data : []);
+      if (!Array.isArray(data)) throw new Error("Invalid project document response");
+      if (revision === documentLoadRevision.current) setDocuments(data);
     } catch {
-      setDocuments([]);
+      if (revision === documentLoadRevision.current) {
+        setDocuments([]);
+        setDocumentsFailed(true);
+      }
+    } finally {
+      if (revision === documentLoadRevision.current) setDocumentsLoading(false);
     }
   }, [params.id]);
 
   useEffect(() => {
     if (params.id) {
+      setSelectedDocument(null);
+      setDocumentSearch("");
       void Promise.all([loadProject(), loadDocuments()]);
     }
+    return () => { documentLoadRevision.current++; };
   }, [params.id, loadProject, loadDocuments]);
 
   useEffect(() => {
@@ -297,27 +298,18 @@ export default function ProjectDetailPage() {
     }
   }, [currentSession?.jobId, currentSession?.status, currentSession?.progress, loadDocuments]);
 
-  const displayDocuments = useMemo(() => {
-    if (documents.length > 0) return documents;
-    return DEFAULT_DOCUMENTS.map((title, index) => ({
-      id: `placeholder_${index}`,
-      projectId: params.id as string,
-      documentType: title.toLowerCase().replace(/\s+/g, "_"),
-      title,
-      content: "",
-      version: 1,
-      isActive: true,
-      createdAt: project?.updatedAt || new Date().toISOString(),
-      updatedAt: project?.updatedAt || new Date().toISOString(),
-    }));
-  }, [documents, params.id, project?.updatedAt]);
-
-  const documentCount = documents.length || displayDocuments.length;
+  const documentState = useMemo(() => deriveProjectDocuments(
+    params.id as string, documents, documentsLoading, documentsFailed,
+  ), [params.id, documents, documentsLoading, documentsFailed]);
+  const displayDocuments = documentState.documents;
+  const documentCount = displayDocuments.length;
+  const readyDocumentCount = displayDocuments.filter((doc) => doc.content.trim()).length;
+  const documentStatusKnown = documentState.phase === "empty" || documentState.phase === "ready";
 
   const missingContentDocs = useMemo(() => {
-    const presentTitles = new Set(documents.map((d) => d.title));
+    const presentTitles = new Set(displayDocuments.map((d) => d.title));
     return CONTENT_AGENT_DOCS.filter((d) => !presentTitles.has(d.title));
-  }, [documents]);
+  }, [displayDocuments]);
 
   const statusClass = useMemo(() => {
     if (!project) return styles.statusDraft;
@@ -642,7 +634,7 @@ export default function ProjectDetailPage() {
                 </span>
                 <span className={styles.metaChip}>
                   <FileText size={13} />
-                  {documentCount} Documents
+                  {documentState.phase === "loading" ? "Loading documents…" : documentState.phase === "error" ? "Documents unavailable" : `${documentCount} Documents`}
                 </span>
               </div>
             </div>
@@ -653,7 +645,7 @@ export default function ProjectDetailPage() {
               type="button"
               className={styles.outlineBtn}
               onClick={() => setShareOpen(true)}
-              disabled={!documents.some((doc) => doc.isActive !== false && doc.content.trim())}
+              disabled={!documentStatusKnown || !readyDocumentCount}
             >
               <Share2 size={14} />
               Share
@@ -669,10 +661,11 @@ export default function ProjectDetailPage() {
             <button
               type="button"
               className={styles.primaryBtn}
-              onClick={handleRegenerateAll}
+              disabled={!documentStatusKnown || project.status === "generating"}
+              onClick={documentCount ? handleRegenerateAll : () => void handleStartGeneration()}
             >
               <Sparkles size={14} />
-              Regenerate All
+              {documentCount ? "Regenerate All" : "Generate Blueprint"}
             </button>
           </div>
         </div>
@@ -682,7 +675,7 @@ export default function ProjectDetailPage() {
         {(
           [
             { id: "overview", label: "Overview" },
-            { id: "documents", label: `Documents (${documentCount})` },
+            { id: "documents", label: documentStatusKnown ? `Documents (${documentCount})` : "Documents" },
             { id: "generation", label: "Generation History" },
             { id: "activity", label: "Activity" },
           ] as const
@@ -838,7 +831,7 @@ export default function ProjectDetailPage() {
                 <div className={styles.statusStats}>
                   <div className={styles.kvRow}>
                     <span className={styles.kvLabel}>Total Documents:</span>
-                    <span className={styles.kvValue}>{documentCount}</span>
+                    <span className={styles.kvValue}>{documentStatusKnown ? documentCount : "—"}</span>
                   </div>
                   <div className={styles.kvRow}>
                     <span className={styles.kvLabel}>Last Generated:</span>
@@ -860,16 +853,32 @@ export default function ProjectDetailPage() {
           <div className={styles.bottomGrid}>
             <section className={styles.documentsCard}>
               <div className={styles.documentsHeader}>
-                <h2>Documents ({documentCount})</h2>
-                <button
-                  type="button"
-                  className={styles.regenSelectedBtn}
-                  onClick={handleRegenerateAll}
-                >
-                  <RefreshCw size={12} />
-                  Regenerate All
-                </button>
+                <h2>{documentStatusKnown ? `Documents (${documentCount})` : "Documents"}</h2>
+                {documentStatusKnown && documentCount > 0 && (
+                  <button
+                    type="button"
+                    className={styles.regenSelectedBtn}
+                    disabled={project.status === "generating"}
+                    onClick={handleRegenerateAll}
+                  >
+                    <RefreshCw size={12} />
+                    Regenerate All
+                  </button>
+                )}
               </div>
+              {documentState.phase === "loading" ? (
+                <p role="status" className={styles.emptyState}>Loading project documents…</p>
+              ) : documentState.phase === "error" ? (
+                <div className={styles.emptyState} role="alert">
+                  <p>Could not load project documents.</p>
+                  <button type="button" className={styles.outlineSmallBtn} onClick={() => void loadDocuments()}>Try again</button>
+                </div>
+              ) : documentState.phase === "empty" ? (
+                <div className={styles.emptyState}>
+                  <FileText size={24} />
+                  <p>No documents generated yet. Your selected planning documents will appear here after generation.</p>
+                </div>
+              ) : (
               <ul className={styles.docList}>
                 {displayDocuments.slice(0, 6).map((doc) => (
                   <li key={doc.id}>
@@ -880,7 +889,7 @@ export default function ProjectDetailPage() {
                       <div className={styles.docInfo}>
                         <span className={styles.docTitle}>{doc.title}</span>
                         <div className={styles.docMeta}>
-                          <span className={styles.docBadge}>Completed</span>
+                          <span className={styles.docBadge}>{doc.content.trim() ? "Completed" : "Empty"}</span>
                           <span className={styles.docTime}>
                             {timeAgo(doc.updatedAt)}
                           </span>
@@ -891,7 +900,7 @@ export default function ProjectDetailPage() {
                           type="button"
                           className={styles.iconAction}
                           aria-label={`Regenerate ${doc.title}`}
-                          disabled={addDocLoading !== null}
+                          disabled={addDocLoading !== null || project.status === "generating"}
                           onClick={() => handleRegenerateDocument(doc)}
                         >
                           {addDocLoading === TITLE_TO_AGENT[doc.title] ? (
@@ -904,6 +913,7 @@ export default function ProjectDetailPage() {
                           type="button"
                           className={styles.iconAction}
                           aria-label={`Download ${doc.title}`}
+                          disabled={!doc.content.trim()}
                           onClick={() => handleDownloadDocument(doc)}
                         >
                           <Download size={14} />
@@ -912,9 +922,7 @@ export default function ProjectDetailPage() {
                           type="button"
                           className={styles.iconAction}
                           aria-label={`More actions for ${doc.title}`}
-                          onClick={() => {
-                            if (doc.content) setSelectedDocument(doc);
-                          }}
+                          onClick={() => setSelectedDocument(doc)}
                         >
                           <MoreHorizontal size={14} />
                         </button>
@@ -923,14 +931,17 @@ export default function ProjectDetailPage() {
                   </li>
                 ))}
               </ul>
-              <button
-                type="button"
-                className={styles.viewAllLink}
-                onClick={() => setActiveTab("documents")}
-              >
-                View all documents
-                <ArrowRight size={13} />
-              </button>
+              )}
+              {documentState.phase === "ready" && (
+                <button
+                  type="button"
+                  className={styles.viewAllLink}
+                  onClick={() => setActiveTab("documents")}
+                >
+                  View all documents
+                  <ArrowRight size={13} />
+                </button>
+              )}
             </section>
 
             <section className={styles.configCard}>
@@ -1033,7 +1044,7 @@ export default function ProjectDetailPage() {
             </section>
           </div>
 
-          {documents.length > 0 && missingContentDocs.length > 0 && (
+          {documentState.phase === "ready" && missingContentDocs.length > 0 && (
             <section className={styles.documentsCard}>
               <div className={styles.documentsHeader}>
                 <h2>Add More Documents</h2>
@@ -1096,7 +1107,14 @@ export default function ProjectDetailPage() {
 
       {activeTab === "documents" && (
         <section className={styles.panelCard}>
-          {displayDocuments.length === 0 ? (
+          {documentState.phase === "loading" ? (
+            <p className={styles.emptyState} role="status">Loading project documents…</p>
+          ) : documentState.phase === "error" ? (
+            <div className={styles.emptyState} role="alert">
+              <h3>Could not load project documents</h3>
+              <button type="button" className={styles.outlineSmallBtn} onClick={() => void loadDocuments()}>Try again</button>
+            </div>
+          ) : documentState.phase === "empty" ? (
             <div className={styles.emptyState}>
               <FileText size={32} />
               <h3>No documents yet</h3>
@@ -1104,6 +1122,7 @@ export default function ProjectDetailPage() {
               <button
                 type="button"
                 className={styles.primaryBtn}
+                disabled={project.status === "generating"}
                 onClick={() => void handleStartGeneration()}
               >
                 <Play size={14} />
@@ -1112,13 +1131,13 @@ export default function ProjectDetailPage() {
             </div>
           ) : (
             <>
-            <div className={styles.documentLibraryToolbar}><div><h2>Document library</h2><p>{displayDocuments.length} generated documents</p></div><input aria-label="Search project documents" placeholder="Find a document…" value={documentSearch} onChange={e => setDocumentSearch(e.target.value)}/></div>
+            <div className={styles.documentLibraryToolbar}><div><h2>Document library</h2><p>{displayDocuments.length} documents</p></div><input aria-label="Search project documents" placeholder="Find a document…" value={documentSearch} onChange={e => setDocumentSearch(e.target.value)}/></div>
             <div className={styles.documentsGrid}>
               {displayDocuments.filter(doc => doc.title.toLowerCase().includes(documentSearch.toLowerCase())).map((doc) => (
                 <article key={doc.id} className={styles.docCard}>
                   <h3 className={styles.docCardTitle}><FileText size={18}/> {doc.title}</h3>
                   <div className={styles.docMeta}>
-                    <span className={styles.docBadge}>Completed</span>
+                    <span className={styles.docBadge}>{doc.content.trim() ? "Completed" : "Empty"}</span>
                     <span className={styles.docTime}>
                       {timeAgo(doc.updatedAt)}
                     </span>
@@ -1126,10 +1145,7 @@ export default function ProjectDetailPage() {
                   <button
                     type="button"
                     className={styles.viewDocBtn}
-                    onClick={() => {
-                      if (doc.content) setSelectedDocument(doc);
-                      else showToast("Document preview coming soon");
-                    }}
+                    onClick={() => setSelectedDocument(doc)}
                   >
                     View Document
                   </button>
@@ -1179,6 +1195,7 @@ export default function ProjectDetailPage() {
               <button
                 type="button"
                 className={styles.primaryBtn}
+                disabled={project.status === "generating"}
                 onClick={() => void handleStartGeneration()}
               >
                 <Sparkles size={14} />
@@ -1204,18 +1221,20 @@ export default function ProjectDetailPage() {
                 {formatFullDate(project.createdAt)}
               </span>
             </li>
+            {documentState.phase === "ready" && readyDocumentCount > 0 && (
             <li className={styles.activityItem}>
               <span className={styles.activityDot} />
               <div className={styles.activityBody}>
                 <div className={styles.activityTitle}>Documents generated</div>
                 <div className={styles.activitySub}>
-                  {documentCount} planning documents are ready to review
+                  {readyDocumentCount} planning documents are ready to review
                 </div>
               </div>
               <span className={styles.activityTime}>
                 {formatFullDate(project.updatedAt)}
               </span>
             </li>
+            )}
             <li className={styles.activityItem}>
               <span className={styles.activityDot} />
               <div className={styles.activityBody}>
@@ -1492,7 +1511,7 @@ export default function ProjectDetailPage() {
       <ConfirmModal
         isOpen={regenerateAllConfirmOpen}
         title="Regenerate All Documents"
-        description="This re-runs the full pipeline and overwrites every document in this project."
+        description="This re-runs the configured agents and creates new document versions. Documents from switched-off agents are retained."
         confirmLabel="Regenerate All"
         variant="danger"
         onConfirm={() => void handleStartGeneration()}
