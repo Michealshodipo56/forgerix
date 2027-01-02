@@ -4,6 +4,15 @@ import { settingsService } from "../settings";
 import { getAIProvider } from "./factory";
 
 type Model = { id: string; name: string };
+
+/** Prefer the live-verified stable platform model over the provider's preview-first ordering.
+ * Account-owned models and explicit selections keep their original ordering/identity. */
+export function orderModelCatalog(models: Model[], provider: SupportedProvider, source: "account" | "server"): Model[] {
+  if (provider !== "evomap" || source !== "server") return models;
+  const preferredIndex = models.findIndex(model => model.id === "evomap-glm-5.1");
+  if (preferredIndex <= 0) return models;
+  return [models[preferredIndex], ...models.slice(0, preferredIndex), ...models.slice(preferredIndex + 1)];
+}
 type Validation = "valid" | "invalid" | "unverified";
 
 interface DetectionResult {
@@ -93,7 +102,7 @@ export async function getUnifiedCatalog(userId?: string) {
   const entries = await credentials(userId);
   const results = await Promise.all(entries.map(async entry => {
     const result = await listModels(entry.apiKey, entry.provider);
-    return result.models.map(model => ({
+    return orderModelCatalog(result.models, entry.provider, entry.source).map(model => ({
       id: `${entry.source}:${entry.credentialId}:${model.id}`,
       modelId: model.id, provider: entry.provider, source: entry.source,
       name: `${model.name} · ${entry.provider} · ${entry.source === "account" ? "Your key" : "Platform"}`,

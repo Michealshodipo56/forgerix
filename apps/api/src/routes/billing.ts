@@ -296,11 +296,6 @@ export default async function billingRoutes(server: FastifyInstance) {
    */
   await server.post(
     "/billing/webhook",
-    {
-      config: {
-        rawBody: true,
-      },
-    },
     async (request: FastifyRequest, reply: FastifyReply) => {
       try {
         const signature = request.headers["stripe-signature"] as string;
@@ -312,7 +307,13 @@ export default async function billingRoutes(server: FastifyInstance) {
           });
         }
 
-        await billingService.handleWebhook((request as any).rawBody, signature);
+        // Do not verify a reconstructed JSON body: Stripe signatures cover the original bytes.
+        // Raw body support is not configured in this deployment; keep this route fail-closed.
+        const rawBody = (request as FastifyRequest & { rawBody?: Buffer | string }).rawBody;
+        if (rawBody === undefined) {
+          return reply.code(503).send({ success: false, error: "Webhook raw-body verification is unavailable" });
+        }
+        await billingService.handleWebhook(rawBody, signature);
 
         return reply.send({
           success: true,

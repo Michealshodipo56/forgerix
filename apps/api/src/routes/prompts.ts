@@ -4,6 +4,7 @@ import { generationRateLimit } from "../middleware/rate-limit";
 
 import { promptEnhancerAgent } from "../services/agents/prompt-enhancer-agent";
 import { resolveModelSelection } from "../services/ai/unified-catalog";
+import { toUserFacingAIError } from "../services/ai/user-facing-error";
 
 const enhanceSchema = z.object({
   prompt: z.string().trim().min(1, "prompt cannot be empty").max(4000),
@@ -63,7 +64,7 @@ export default async function promptsRoutes(server: FastifyInstance) {
         server.log.error(error);
         return reply.code(500).send({
           success: false,
-          error: error instanceof Error ? error.message : "Internal server error",
+          error: toUserFacingAIError(error).replace(/^Document generation failed\./, "Prompt enhancement failed."),
         });
       }
     },
