@@ -60,6 +60,8 @@ export interface AgentOutput {
   data?: any;
   errors?: string[];
   tokensUsed?: number;
+  /** Validated execution; only finalized when the document and context commit. */
+  executionId?: string;
   validationErrors?: string[];
 }
 

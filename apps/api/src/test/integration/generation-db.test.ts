@@ -5,14 +5,26 @@ import { PGlite } from "@electric-sql/pglite";
 import { drizzle, type PgliteDatabase } from "drizzle-orm/pglite";
 import { describe, expect, it, beforeAll, afterAll, vi } from "vitest";
 
-const state = vi.hoisted(() => ({ db: undefined as PgliteDatabase<typeof import("../../db/schema")> | undefined }));
+const state = vi.hoisted(() => ({
+  db: undefined as PgliteDatabase<typeof import("../../db/schema")> | undefined,
+  generate: vi.fn(), usage: vi.fn(), limits: vi.fn(),
+}));
 vi.mock("../../db", () => ({ get db() { return state.db; } }));
 vi.mock("../../services/notifications/inbox", () => ({ recordGenerationNotification: vi.fn() }));
+vi.mock("../../services/ai/unified-catalog", () => ({ resolveModelSelection: (_userId: string, model?: string) => Promise.resolve({
+  provider: "synthetic", model: model ?? "fixture-default", aiProvider: { name: "synthetic", generate: state.generate },
+}) }));
+vi.mock("../../services/ai/factory", () => ({ getAIProvider: () => { throw new Error("Unexpected real provider access in isolated QA"); } }));
+vi.mock("../../services/billing", () => ({ billingService: { checkPlanLimits: state.limits, updateUsage: state.usage } }));
 import * as schema from "../../db/schema";
 import { ExportService, isLocalExportFile, removeLocalExportFile } from "../../services/export/export-service";
-import { DocumentStore } from "../../services/documents/document-store";
+import { DocumentStore, documentStore } from "../../services/documents/document-store";
 import { GenerationAlreadyRunningError, QueueManager } from "../../services/pipeline/queue-manager";
-import { AGENT_EXECUTION_ORDER, type ProjectContext } from "../../services/pipeline/types";
+import { PipelineOrchestrator } from "../../services/pipeline/orchestrator";
+import * as agents from "../../services/agents";
+import { REVIEW_DOCUMENT_SECTIONS, REVIEW_DOCUMENT_TITLES, requireDocumentRules } from "../../services/agents/document-rules";
+import type { AIMessage } from "../../services/ai/types";
+import { AGENT_EXECUTION_ORDER, type ProjectContext, type AgentType } from "../../services/pipeline/types";
 
 const db = new PGlite();
 const queue = new QueueManager();
@@ -21,7 +33,7 @@ const store = new DocumentStore();
 beforeAll(async () => {
   await db.waitReady;
   state.db = drizzle(db, { schema });
-  for (const item of [schema.projectStatusEnum, schema.jobStatusEnum, schema.agentTypeEnum, schema.documentTypeEnum, schema.exportFormatEnum, schema.exportStatusEnum]) {
+  for (const item of [schema.projectStatusEnum, schema.jobStatusEnum, schema.agentTypeEnum, schema.agentStatusEnum, schema.documentTypeEnum, schema.exportFormatEnum, schema.exportStatusEnum]) {
     await db.exec(`create type ${item.enumName} as enum (${item.enumValues.map(x => "'" + x + "'").join(",")})`);
   }
   await db.exec(`
@@ -38,6 +50,13 @@ beforeAll(async () => {
       completed_agents jsonb default '[]', failed_agents jsonb default '[]', context jsonb default '{}',
       ai_provider varchar(64), ai_model varchar(128), total_tokens integer default 0,
       retry_count integer default 0, error_message text, started_at timestamptz, completed_at timestamptz,
+      created_at timestamptz default now(), updated_at timestamptz default now()
+    );
+    create table agent_executions (
+      id uuid primary key default gen_random_uuid(), job_id uuid references generation_jobs(id) on delete cascade,
+      agent_type agent_type not null, status agent_status not null default 'waiting', ai_provider varchar(64),
+      ai_model varchar(128), tokens_used integer default 0, retry_count integer default 0, error_message text,
+      validation_errors jsonb default '[]', output jsonb, started_at timestamptz, completed_at timestamptz,
       created_at timestamptz default now(), updated_at timestamptz default now()
     );
     create table documents (
@@ -174,5 +193,175 @@ describe("isolated PostgreSQL generation and document persistence (synthetic pro
     }
     expect(await removeLocalExportFile("/tmp/unrelated-private.json")).toBe(false);
   }, 30_000);
+
+  it("executes the real orchestrator through all sixteen agents and a scoped regeneration using synthetic outputs", async () => {
+    const projectId = await createProject();
+    const orchestrator = new PipelineOrchestrator();
+    const calls: AgentType[] = [];
+    const mocks = {
+      analyzer: agents.analyzerAgent, business_analysis: agents.businessAnalysisAgent, prd: agents.prdAgent,
+      user_stories: agents.userStoriesAgent, architecture: agents.architectureAgent, database: agents.databaseAgent,
+      backend: agents.backendAgent, frontend: agents.frontendAgent, api: agents.apiAgent,
+      roadmap: agents.roadmapAgent, prompt_generator: agents.promptGeneratorAgent, validation: agents.validationAgent,
+    };
+    state.limits.mockResolvedValue({ allowed: true });
+    state.usage.mockResolvedValue(undefined);
+    state.generate.mockImplementation((messages: AIMessage[]) => {
+      const reviewer = (["security", "scalability", "testing", "devops"] as const).find(agent => messages[0]?.content === requireDocumentRules(agent));
+      if (!reviewer) throw new Error("Unexpected synthetic provider request");
+      calls.push(reviewer);
+      const markdown = ["# " + REVIEW_DOCUMENT_TITLES[reviewer], ...REVIEW_DOCUMENT_SECTIONS[reviewer].map((heading, i) =>
+        "## " + (i + 1) + ". " + heading + "\nSynthetic library workflow control and verification."),
+        "## Key Inputs for Downstream Planning\n- Keep the scope boundary."].join("\n\n");
+      return Promise.resolve({ content: markdown, usage: { promptTokens: 5, completionTokens: 7, totalTokens: 12 } });
+    });
+    for (const [agent, impl] of Object.entries(mocks)) {
+      vi.spyOn(impl, "execute").mockImplementation(() => {
+        calls.push(agent as AgentType);
+        return Promise.resolve({ rawMarkdown: `# Synthetic ${agent}\nLibrary checkout fixture`, description: "Synthetic concise summary" } as never);
+      });
+      vi.spyOn(impl, "getTokenEstimate").mockReturnValue({ input: 10, output: 20 });
+    }
+    const input = { projectId, userId: "synthetic-qa", projectName: "Library checkout QA", projectDescription: "An isolated synthetic library checkout plan", aiProvider: "synthetic", aiModel: "fixture-default", agentModels: { security: "fixture-review-model" }, backfillDescriptionOnAnalyzer: true };
+    async function awaitTerminal(jobId: string) {
+      for (let attempt = 0; attempt < 400; attempt++) {
+        const progress = await orchestrator.getJobStatus(jobId);
+        if (progress && ["completed", "failed", "cancelled"].includes(progress.status)) return progress;
+        await new Promise(resolve => setTimeout(resolve, 20));
+      }
+      throw new Error("Synthetic orchestrator job did not reach a terminal state");
+    }
+    try {
+      const jobId = await orchestrator.startGeneration(input);
+      const first = await awaitTerminal(jobId);
+      expect(first.status, first.error).toBe("completed");
+      expect(first.progress).toBe(100);
+      expect(first.failedAgents).toHaveLength(0);
+      expect(calls).toEqual(AGENT_EXECUTION_ORDER);
+      expect(state.usage).toHaveBeenCalledTimes(16);
+      expect(state.generate).toHaveBeenCalledTimes(4);
+      const active = await store.getDocumentsForProject(projectId);
+      expect(active).toHaveLength(16);
+      expect(active.every(doc => doc.version === 1)).toBe(true);
+      const executions = await db.query<{ agent_type: string; status: string; ai_model: string }>("select agent_type,status,ai_model from agent_executions where job_id=$1 order by created_at", [jobId]);
+      expect(executions.rows).toHaveLength(16);
+      expect(executions.rows.every(row => row.status === "completed")).toBe(true);
+      expect(executions.rows.find(row => row.agent_type === "security")?.ai_model).toBe("fixture-review-model");
+      expect((await db.query<{ description: string }>("select description from projects where id=$1", [projectId])).rows[0].description).toBe("Synthetic concise summary");
+      const previous = active.find(doc => doc.title === "Business Analysis");
+      calls.length = 0;
+      const regeneration = await orchestrator.startGeneration({ ...input, enabledAgents: ["business_analysis"] });
+      const second = await awaitTerminal(regeneration);
+      expect(second.status, second.error).toBe("completed");
+      expect(second.progress).toBe(100);
+      expect(calls).toEqual(["business_analysis"]);
+      const regenerated = await store.getDocumentsForProject(projectId);
+      expect(regenerated).toHaveLength(16);
+      expect(regenerated.find(doc => doc.title === "Business Analysis")?.version).toBe(2);
+      expect(regenerated.filter(doc => doc.title !== "Business Analysis").map(doc => doc.id).sort()).toEqual(active.filter(doc => doc.title !== "Business Analysis").map(doc => doc.id).sort());
+      expect((await store.getVersionHistory(projectId, "business_analysis", "Business Analysis")).map(doc => doc.id)).toContain(previous?.id);
+    } finally { vi.restoreAllMocks(); }
+  }, 30_000);
+
+  it("does not persist a provider response received after an in-flight generation is cancelled", async () => {
+    const projectId = await createProject();
+    const orchestrator = new PipelineOrchestrator();
+    state.limits.mockResolvedValue({ allowed: true });
+    let start!: () => void;
+    let release!: () => void;
+    const started = new Promise<void>(resolve => { start = resolve; });
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    const analyzer = vi.spyOn(agents.analyzerAgent, "execute").mockImplementation(async () => {
+      start();
+      await gate;
+      return { rawMarkdown: "# Synthetic late response" } as never;
+    });
+    vi.spyOn(agents.analyzerAgent, "getTokenEstimate").mockReturnValue({ input: 10, output: 20 });
+    try {
+      const jobId = await orchestrator.startGeneration({ projectId, userId: "synthetic-qa", projectName: "Cancelled fixture", projectDescription: "Cancel while mock response is withheld", aiProvider: "synthetic", aiModel: "fixture-default" });
+      await started;
+      await orchestrator.cancelJob(jobId);
+      release();
+      for (let i = 0; i < 100; i++) {
+        const row = (await db.query<{ status: string; output: unknown }>("select status,output from agent_executions where job_id=$1", [jobId])).rows[0];
+        if (row && ["completed", "failed"].includes(row.status)) break;
+        await new Promise(resolve => setTimeout(resolve, 20));
+      }
+      expect(analyzer).toHaveBeenCalledTimes(1);
+      expect((await orchestrator.getJobStatus(jobId))?.status).toBe("cancelled");
+      expect(await store.getDocumentsForProject(projectId)).toHaveLength(0);
+      const job = await queue.getJob(jobId);
+      expect((job.context as ProjectContext).documents).toEqual({});
+      const row = (await db.query<{ status: string; output: unknown }>("select status,output from agent_executions where job_id=$1", [jobId])).rows[0];
+      expect(row.output).toBeNull();
+      expect(row.status).not.toBe("completed");
+    } finally { release(); vi.restoreAllMocks(); }
+  }, 15_000);
+
+  it("rolls back document, context and execution together when persistence fails", async () => {
+    const projectId = await createProject();
+    const orchestrator = new PipelineOrchestrator();
+    state.limits.mockResolvedValue({ allowed: true });
+    vi.spyOn(agents.analyzerAgent, "execute").mockResolvedValue({ rawMarkdown: "# Synthetic rollback fixture" } as never);
+    vi.spyOn(agents.analyzerAgent, "getTokenEstimate").mockReturnValue({ input: 10, output: 20 });
+    const rollbackStore = new DocumentStore();
+    const write = vi.spyOn(documentStore, "storeAgentOutput").mockImplementation(async (...args) => {
+      await rollbackStore.storeAgentOutput(...args);
+      // Inject failure after a real document insert, before context/execution commit.
+      throw new Error("Synthetic storage transaction failure");
+    });
+    try {
+      const jobId = await orchestrator.startGeneration({ projectId, userId: "synthetic-qa", projectName: "Rollback fixture", projectDescription: "Synthetic write failure after the document inserts", aiProvider: "synthetic", aiModel: "fixture-default" });
+      let progress = await orchestrator.getJobStatus(jobId);
+      for (let i = 0; i < 300 && progress?.status !== "failed"; i++) {
+        await new Promise(resolve => setTimeout(resolve, 20));
+        progress = await orchestrator.getJobStatus(jobId);
+      }
+      expect(write).toHaveBeenCalledTimes(1);
+      expect(progress?.status).toBe("failed");
+      expect(progress?.error).toContain("internal processing error");
+      expect(progress?.error).not.toContain("Synthetic storage transaction failure");
+      expect(await store.getDocumentsForProject(projectId)).toHaveLength(0);
+      const job = await queue.getJob(jobId);
+      expect((job.context as ProjectContext).documents).toEqual({});
+      const row = (await db.query<{ status: string; output: unknown }>("select status,output from agent_executions where job_id=$1", [jobId])).rows[0];
+      expect(row.output).toBeNull();
+      expect(row.status).not.toBe("completed");
+    } finally { vi.restoreAllMocks(); }
+  }, 15_000);
+
+  it.each(["cancel", "delete"] as const)("does not start a provider request after %s during preparation", async (action) => {
+    const projectId = await createProject();
+    const orchestrator = new PipelineOrchestrator();
+    state.limits.mockResolvedValue({ allowed: true });
+    state.generate.mockClear();
+    let start!: () => void;
+    let release!: () => void;
+    let finish!: () => void;
+    const started = new Promise<void>(resolve => { start = resolve; });
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    const finished = new Promise<void>(resolve => { finish = resolve; });
+    vi.spyOn(agents.analyzerAgent, "execute").mockImplementation(async (provider) => {
+      start();
+      await gate;
+      try {
+        await provider.generate([{ role: "user", content: "Synthetic never-sent request" }]);
+        return { rawMarkdown: "Unexpected provider output" } as never;
+      } finally { finish(); }
+    });
+    try {
+      const jobId = await orchestrator.startGeneration({ projectId, userId: "synthetic-qa", projectName: "Preparation cancel fixture", projectDescription: "Cancel before mock provider is invoked", aiProvider: "synthetic", aiModel: "fixture-default" });
+      await started;
+      if (action === "cancel") await orchestrator.cancelJob(jobId);
+      else await db.query("delete from projects where id=$1", [projectId]);
+      release();
+      await finished;
+      expect(state.generate).not.toHaveBeenCalled();
+      const status = await orchestrator.getJobStatus(jobId);
+      if (action === "cancel") expect(status?.status).toBe("cancelled");
+      else expect(status).toBeNull();
+      expect(await store.getDocumentsForProject(projectId)).toHaveLength(0);
+    } finally { release(); vi.restoreAllMocks(); }
+  }, 15_000);
 
 });

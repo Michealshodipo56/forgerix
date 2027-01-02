@@ -14,7 +14,7 @@ vi.mock("../ai/unified-catalog", () => ({
 vi.mock("../billing", () => ({ billingService: {} }));
 vi.mock("../documents", () => ({ documentStore: {} }));
 vi.mock("../settings", () => ({ settingsService: { getUserAIProviders: async () => [] } }));
-vi.mock("./queue-manager", () => ({ queueManager: { getJob: () => Promise.resolve(null) } }));
+vi.mock("./queue-manager", () => ({ queueManager: { getJob: () => Promise.resolve({ status: "running" }) } }));
 vi.mock("./context-builder", () => ({ contextBuilder: {} }));
 vi.mock("./agent-execution-tracker", () => ({ agentExecutionTracker: { createExecution: mocks.createExecution, updateExecution: mocks.updateExecution } }));
 import { PipelineOrchestrator } from "./orchestrator";

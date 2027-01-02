@@ -123,7 +123,7 @@ export class QueueManager {
         ...updates,
         updatedAt: new Date(),
       })
-      .where(eq(generationJobs.id, jobId))
+      .where(and(eq(generationJobs.id, jobId), inArray(generationJobs.status, ["queued", "running"])))
       .returning();
 
     return updatedJob;
