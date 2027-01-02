@@ -232,7 +232,7 @@ describe("isolated PostgreSQL generation and document persistence (synthetic pro
       throw new Error("Synthetic orchestrator job did not reach a terminal state");
     }
     try {
-      const jobId = await orchestrator.startGeneration(input);
+      const jobId = await orchestrator.startGeneration({ ...input, enabledAgents: [...AGENT_EXECUTION_ORDER] });
       const first = await awaitTerminal(jobId);
       expect(first.status, first.error).toBe("completed");
       expect(first.progress).toBe(100);
@@ -260,6 +260,19 @@ describe("isolated PostgreSQL generation and document persistence (synthetic pro
       expect(regenerated.find(doc => doc.title === "Business Analysis")?.version).toBe(2);
       expect(regenerated.filter(doc => doc.title !== "Business Analysis").map(doc => doc.id).sort()).toEqual(active.filter(doc => doc.title !== "Business Analysis").map(doc => doc.id).sort());
       expect((await store.getVersionHistory(projectId, "business_analysis", "Business Analysis")).map(doc => doc.id)).toContain(previous?.id);
+
+      // The user-facing Quick plan must generate exactly these three documents.
+      const quickId = await createProject();
+      calls.length = 0;
+      const quick = await orchestrator.startGeneration({ ...input, projectId: quickId, enabledAgents: ["analyzer", "business_analysis", "prd"] });
+      const quickProgress = await awaitTerminal(quick);
+      expect(quickProgress.status, quickProgress.error).toBe("completed");
+      expect(quickProgress.progress).toBe(100);
+      expect(calls).toEqual(["analyzer", "business_analysis", "prd"]);
+      expect((await store.getDocumentsForProject(quickId)).map(doc => doc.title).sort()).toEqual([
+        "Business Analysis", "Product Requirements Document", "Project Analysis",
+      ]);
+      expect(state.generate).toHaveBeenCalledTimes(4);
     } finally { vi.restoreAllMocks(); }
   }, 30_000);
 
@@ -363,5 +376,19 @@ describe("isolated PostgreSQL generation and document persistence (synthetic pro
       expect(await store.getDocumentsForProject(projectId)).toHaveLength(0);
     } finally { release(); vi.restoreAllMocks(); }
   }, 15_000);
+
+  it("rejects an invalid or empty scoped generation before billing or any job creation", async () => {
+    const projectId = await createProject();
+    const orchestrator = new PipelineOrchestrator();
+    state.limits.mockClear();
+    state.generate.mockClear();
+    const input = { projectId, userId: "synthetic-qa", projectName: "Invalid selection fixture", projectDescription: "This invalid selection must not infer", aiProvider: "synthetic" };
+    await expect(orchestrator.startGeneration({ ...input, enabledAgents: ["not-an-agent" as AgentType] })).rejects.toThrow("valid agents");
+    await expect(orchestrator.startGeneration({ ...input, enabledAgents: [] })).rejects.toThrow("valid agents");
+    await expect(orchestrator.startGeneration({ ...input, aiModel: " " })).rejects.toThrow("valid agents");
+    expect(state.limits).not.toHaveBeenCalled();
+    expect(state.generate).not.toHaveBeenCalled();
+    expect(await queue.getLatestJobForProject(projectId)).toBeUndefined();
+  });
 
 });

@@ -121,6 +121,10 @@ export const AGENT_EXECUTION_ORDER: AgentType[] = [
   "validation",
 ];
 
+export function isAgentType(value: unknown): value is AgentType {
+  return typeof value === "string" && AGENT_EXECUTION_ORDER.includes(value as AgentType);
+}
+
 export const AGENT_DEPENDENCIES: Record<AgentType, AgentType[]> = {
   analyzer: [],
   business_analysis: ["analyzer"],

@@ -25,7 +25,7 @@ import { billingService } from "../billing";
 import { documentStore } from "../documents";
 
 import { agentExecutionTracker } from "./agent-execution-tracker";
-import { planAgents } from "./agent-plan";
+import { planAgents, validateGenerationSelection } from "./agent-plan";
 import { agentScheduler } from "./agent-scheduler";
 import { contextBuilder } from "./context-builder";
 import { summarizeJobProgress } from "./job-progress";
@@ -87,6 +87,8 @@ export class PipelineOrchestrator {
    * Start a new generation pipeline
    */
   async startGeneration(input: StartGenerationInput): Promise<string> {
+    // An invalid subset must never collapse into a full generation.
+    validateGenerationSelection(input.enabledAgents, input.agentModels, input.aiModel);
     // Fail closed: a denied or unavailable billing check must not start a paid job.
     const limitCheck = await billingService.checkPlanLimits(input.userId, "generation");
     if (!limitCheck.allowed) {
