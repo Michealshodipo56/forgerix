@@ -9,7 +9,7 @@ describe("editable Word document rendering", () => {
     expect(buffer.subarray(0, 2).toString()).toBe("PK");
     const zip = await JSZip.loadAsync(buffer, { checkCRC32: true });
     for (const part of ["[Content_Types].xml", "_rels/.rels", "word/document.xml", "word/styles.xml", "word/_rels/document.xml.rels"]) expect(zip.file(part)).not.toBeNull();
-    const xml = await zip.file("word/document.xml")!.async("string");
+    const xml = await zip.file("word/document.xml").async("string");
     for (const text of ["Project Plan", "Requirements", "Budget ₦20,000", "café ✅", "Bold text", "italic", "First operation", "Second operation", "Nested case", "Item", "Ready", "const value = 42;", "&lt;script&gt;literal markup&lt;/script&gt;", "https://example.invalid/reference"]) expect(xml).toContain(text);
     expect(xml).toContain('<w:pStyle w:val="Heading1"/>');
     expect(xml).toContain('<w:pStyle w:val="Heading2"/>');
@@ -22,8 +22,8 @@ describe("editable Word document rendering", () => {
     const buffer = await renderDocumentWordZip([{title: "Plan", content: "# Plan\n\nA & B `'x' &amp;`"}, {title: "Plan", content: "# Second"}]);
     const zip = await JSZip.loadAsync(buffer, { checkCRC32: true });
     expect(Object.keys(zip.files)).toEqual(["Plan.docx", "Plan-2.docx"]);
-    const doc = await JSZip.loadAsync(await zip.file("Plan.docx")!.async("nodebuffer"));
-    const xml = await doc.file("word/document.xml")!.async("string");
+    const doc = await JSZip.loadAsync(await zip.file("Plan.docx").async("nodebuffer"));
+    const xml = await doc.file("word/document.xml").async("string");
     expect(xml).toContain("A &amp; B");
     expect(xml).toContain("&apos;x&apos; &amp;amp;");
     expect(xml).not.toContain("A &amp;amp; B");
