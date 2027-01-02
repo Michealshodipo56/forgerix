@@ -10,7 +10,7 @@ export function documentFilename(title: string, format: DocumentFileFormat): str
 }
 /** Read the saved, account-scoped document and convert it deterministically on
  * the server. Never ask the AI to regenerate the text or duplicate an export. */
-export async function downloadSavedDocument(id: string, title: string, format: DocumentFileFormat = "pdf", container?: HTMLElement): Promise<void> {
+export async function downloadSavedDocument(id: string, title: string, format: DocumentFileFormat = "markdown", container?: HTMLElement): Promise<void> {
   const token = await getBearerToken();
   if (!token) throw new Error("Please sign in to download this document.");
   const response = await fetch(`${getApiBaseUrl()}/documents/${encodeURIComponent(id)}/download?format=${format}`, { method: "GET", credentials: "include", headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
