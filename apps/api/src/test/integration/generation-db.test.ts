@@ -210,7 +210,7 @@ describe("isolated PostgreSQL generation and document persistence (synthetic pro
     state.limits.mockResolvedValue({ allowed: true });
     state.usage.mockResolvedValue(undefined);
     state.generate.mockImplementation((messages: AIMessage[]) => {
-      const reviewer = (["security", "scalability", "testing", "devops"] as const).find(agent => messages[0]?.content === requireDocumentRules(agent));
+      const reviewer = (["security", "scalability", "testing", "devops"] as const).find(agent => messages[0]?.content.startsWith(requireDocumentRules(agent) + "\n\nDOCUMENT OUTPUT BUDGET"));
       if (!reviewer) throw new Error("Unexpected synthetic provider request");
       calls.push(reviewer);
       const markdown = ["# " + REVIEW_DOCUMENT_TITLES[reviewer], ...REVIEW_DOCUMENT_SECTIONS[reviewer].map((heading, i) =>
