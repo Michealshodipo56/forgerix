@@ -198,6 +198,9 @@ describe("isolated PostgreSQL generation and document persistence (synthetic pro
     const projectId = await createProject();
     const orchestrator = new PipelineOrchestrator();
     const calls: AgentType[] = [];
+    let inFlight = 0;
+    let peakInFlight = 0;
+    const observed = new Set<string>();
     const mocks = {
       analyzer: agents.analyzerAgent, business_analysis: agents.businessAnalysisAgent, prd: agents.prdAgent,
       user_stories: agents.userStoriesAgent, architecture: agents.architectureAgent, database: agents.databaseAgent,
@@ -216,9 +219,12 @@ describe("isolated PostgreSQL generation and document persistence (synthetic pro
       return Promise.resolve({ content: markdown, usage: { promptTokens: 5, completionTokens: 7, totalTokens: 12 } });
     });
     for (const [agent, impl] of Object.entries(mocks)) {
-      vi.spyOn(impl, "execute").mockImplementation(() => {
+      vi.spyOn(impl, "execute").mockImplementation(async () => {
         calls.push(agent as AgentType);
-        return Promise.resolve({ rawMarkdown: `# Synthetic ${agent}\nLibrary checkout fixture`, description: "Synthetic concise summary" } as never);
+        peakInFlight = Math.max(peakInFlight, ++inFlight);
+        await new Promise(resolve => setTimeout(resolve, agent === "user_stories" ? 180 : agent === "architecture" ? 80 : 25));
+        inFlight--;
+        return { rawMarkdown: `# Synthetic ${agent}\nLibrary checkout fixture`, description: "Synthetic concise summary" } as never;
       });
       vi.spyOn(impl, "getTokenEstimate").mockReturnValue({ input: 10, output: 20 });
     }
@@ -226,6 +232,7 @@ describe("isolated PostgreSQL generation and document persistence (synthetic pro
     async function awaitTerminal(jobId: string) {
       for (let attempt = 0; attempt < 400; attempt++) {
         const progress = await orchestrator.getJobStatus(jobId);
+        if (progress?.activeAgents?.length === 2) observed.add(progress.activeAgents.join(","));
         if (progress && ["completed", "failed", "cancelled"].includes(progress.status)) return progress;
         await new Promise(resolve => setTimeout(resolve, 20));
       }
@@ -237,7 +244,9 @@ describe("isolated PostgreSQL generation and document persistence (synthetic pro
       expect(first.status, first.error).toBe("completed");
       expect(first.progress).toBe(100);
       expect(first.failedAgents).toHaveLength(0);
-      expect(calls).toEqual(AGENT_EXECUTION_ORDER);
+      expect([...calls].sort()).toEqual([...AGENT_EXECUTION_ORDER].sort());
+      expect(peakInFlight).toBe(2);
+      expect(observed.has("user_stories,architecture")).toBe(true);
       expect(state.usage).toHaveBeenCalledTimes(16);
       expect(state.generate).toHaveBeenCalledTimes(4);
       const active = await store.getDocumentsForProject(projectId);

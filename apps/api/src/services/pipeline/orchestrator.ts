@@ -29,6 +29,7 @@ import { planAgents, validateGenerationSelection } from "./agent-plan";
 import { agentScheduler } from "./agent-scheduler";
 import { contextBuilder } from "./context-builder";
 import { summarizeJobProgress } from "./job-progress";
+import { generationBudget } from "./generation-budget";
 import { queueManager } from "./queue-manager";
 import type { AgentType, AgentOutput, ProjectContext } from "./types";
 import { MAX_RETRY_COUNT, RETRY_DELAY_MS } from "./types";
@@ -61,6 +62,7 @@ export interface ProgressUpdate {
   projectId: string;
   status: "queued" | "running" | "completed" | "failed" | "cancelled";
   currentAgent?: AgentType;
+  activeAgents?: AgentType[];
   currentAgentStatus?: "waiting" | "scheduled" | "running" | "generating" | "validating" | "completed" | "failed";
   completedAgents: AgentType[];
   failedAgents: AgentType[];
@@ -80,6 +82,7 @@ export interface ProgressUpdate {
  */
 export class PipelineOrchestrator {
   private progressCallbacks: Map<string, ProgressCallback[]> = new Map();
+  private activeAgents = new Map<string, AgentType[]>();
   /** Per-job BYOK keys — never persisted to generation_jobs.context */
   private jobApiKeys = new Map<string, string>();
 
@@ -180,9 +183,9 @@ export class PipelineOrchestrator {
 
       let context = job.context as ProjectContext;
       let lastAgentError = "";
-      const resolvedModels = new Map<string, Awaited<ReturnType<typeof resolveModelSelection>>>();
+      const resolvedModels = new Map<string, ReturnType<typeof resolveModelSelection>>();
 
-      // Execute agents sequentially
+      // Execute only dependency-ready agents, no more than two requests per job.
       while (true) {
         if (job.status !== "running") break;
         const completedAgents = (job.completedAgents as AgentType[]) || [];
@@ -206,9 +209,9 @@ export class PipelineOrchestrator {
         }
 
         // Get next agent
-        const nextAgent = agentScheduler.getNextAgent(completedAgents, failedAgents);
+        const nextAgents = agentScheduler.getParallelAgents(completedAgents, failedAgents).slice(0, 2);
         
-        if (!nextAgent) {
+        if (nextAgents.length === 0) {
           // No more agents to execute — check if enabled subset is done
           const effectiveAgents = enabledAgents && enabledAgents.length > 0
             ? enabledAgents
@@ -248,47 +251,45 @@ export class PipelineOrchestrator {
           }
         }
 
-        // Set current agent
-        if (!(await queueManager.setCurrentAgent(jobId, nextAgent))) break;
-        this.emitProgress(jobId, "agent_started", `Starting ${agentScheduler.getAgentDisplayName(nextAgent)}`);
-
-        // Execute agent
-        const result = await this.executeAgent(jobId, context, nextAgent, resolvedModels);
-
-        // A cancellation may have arrived while the provider request was in flight.
-        // Do not persist returned output or start another agent in that case.
-        const latest = await queueManager.getJob(jobId);
-        if (!latest || latest.status !== "running") break;
-
-        if (result.success) {
-          // Complete the agent only when the document, context, execution and
-          // progress commit together under the same project row lock used by
-          // cancellation. A late response cannot leave a hidden execution or
-          // context entry behind, even if cancellation races the write.
-          const persisted = await this.persistAgentSuccess(jobId, context, nextAgent, result);
-          if (!persisted) break;
-          context = persisted;
-
-          if (result.tokensUsed) {
-            // Track usage for billing
-            try {
-              const cost = this.calculateTokenCost(context.aiProvider, context.aiModel, result.tokensUsed);
-              await billingService.updateUsage(context.userId, result.tokensUsed, cost);
-            } catch (billingError) {
-              // Log billing error but don't fail the generation
-              console.error("Failed to update billing usage:", billingError);
+        // Persist all accepted outputs serially against the latest context.
+        // Each provider request gets an immutable snapshot of its ready prerequisites.
+        if (!(await queueManager.setCurrentAgent(jobId, nextAgents[0]))) break;
+        this.activeAgents.set(jobId, nextAgents);
+        this.emitProgress(jobId, "agent_started", `Starting ${nextAgents.map(agent => agentScheduler.getAgentDisplayName(agent)).join(" and ")}`);
+        const batchContext = context;
+        const remaining = new Map(nextAgents.map(agent => [agent, this.executeAgent(jobId, batchContext, agent, resolvedModels).then(result => ({ agent, result }), () => ({ agent, result: { success: false, errors: ["Document generation failed due to an internal processing error"] } as AgentOutput }))]));
+        let cancelled = false;
+        while (remaining.size) {
+          const { agent: nextAgent, result } = await Promise.race(remaining.values());
+          remaining.delete(nextAgent);
+          const latest = await queueManager.getJob(jobId);
+          if (!latest || latest.status !== "running") { cancelled = true; break; }
+          if (result.success) {
+            const persisted = await this.persistAgentSuccess(jobId, context, nextAgent, result);
+            if (!persisted) { cancelled = true; break; }
+            context = persisted;
+            if (result.tokensUsed) {
+              try {
+                const cost = this.calculateTokenCost(context.aiProvider, context.aiModel, result.tokensUsed);
+                await billingService.updateUsage(context.userId, result.tokensUsed, cost);
+              } catch (billingError) {
+                console.error("Failed to update billing usage:", billingError);
+              }
             }
+            this.activeAgents.set(jobId, [...remaining.keys()]);
+            this.emitProgress(jobId, "agent_completed", `Completed ${agentScheduler.getAgentDisplayName(nextAgent)}`);
+          } else {
+            const reason = result.errors?.filter(Boolean).join("; ") || "Unknown agent error";
+            lastAgentError = `${agentScheduler.getAgentDisplayName(nextAgent)} failed: ${reason}`;
+            await queueManager.addFailedAgent(jobId, nextAgent);
+            this.activeAgents.set(jobId, [...remaining.keys()]);
+            this.emitProgress(jobId, "agent_failed", lastAgentError);
           }
-
-          this.emitProgress(jobId, "agent_completed", `Completed ${agentScheduler.getAgentDisplayName(nextAgent)}`);
-        } else {
-          // Mark agent as failed — keep going until no dependents can run
-          const reason =
-            result.errors?.filter(Boolean).join("; ") || "Unknown agent error";
-          lastAgentError = `${agentScheduler.getAgentDisplayName(nextAgent)} failed: ${reason}`;
-          await queueManager.addFailedAgent(jobId, nextAgent);
-          this.emitProgress(jobId, "agent_failed", lastAgentError);
+          const current = [...remaining.keys()][0];
+          if (current && !(await queueManager.setCurrentAgent(jobId, current))) { cancelled = true; break; }
         }
+        this.activeAgents.delete(jobId);
+        if (cancelled) break;
 
         // Refresh job state
         job = await queueManager.getJob(jobId);
@@ -314,6 +315,7 @@ export class PipelineOrchestrator {
       }
     } finally {
       this.jobApiKeys.delete(jobId);
+      this.activeAgents.delete(jobId);
     }
   }
 
@@ -365,7 +367,7 @@ export class PipelineOrchestrator {
     jobId: string,
     context: ProjectContext,
     agentType: AgentType,
-    resolvedModels: Map<string, Awaited<ReturnType<typeof resolveModelSelection>>> = new Map()
+    resolvedModels: Map<string, ReturnType<typeof resolveModelSelection>> = new Map()
   ): Promise<AgentOutput> {
     let retryCount = 0;
     let retryAfterLength = false;
@@ -384,9 +386,10 @@ export class PipelineOrchestrator {
               const key = selection ?? "";
               const cached = resolvedModels.get(key);
               if (cached) return cached;
-              const resolved = await resolveModelSelection(context.userId, selection);
+              const resolved = resolveModelSelection(context.userId, selection);
               resolvedModels.set(key, resolved);
-              return resolved;
+              try { return await resolved; }
+              catch (error) { if (resolvedModels.get(key) === resolved) resolvedModels.delete(key); throw error; }
             })();
         const agentModel = resolved.model;
         const execution = await agentExecutionTracker.createExecution({
@@ -413,6 +416,7 @@ export class PipelineOrchestrator {
         // Preserve every required section, but avoid verbose repetitions and
         // use a more compact response on retry rather than repeating the same request.
         const underlying = resolved.aiProvider;
+        let reportedTokens: number | undefined;
         const aiProvider: typeof underlying = {
           name: underlying.name,
           generate: async (messages, options) => {
@@ -420,14 +424,15 @@ export class PipelineOrchestrator {
             if (!activeJob || activeJob.status !== "running") {
               throw new Error("Generation is no longer running.");
             }
-            return underlying.generate([
+            const response = await underlying.generate([
               ...messages,
-              { role: "user", content: retryCount > 0
-                ? "The previous attempt did not complete successfully. Produce a concise, complete answer in the exact required format. Include every mandatory heading and field. Prioritize coverage over elaboration; use short bullets and avoid repetition. Do not repeat the source documents."
-                : "Be precise and economical. Include every required section and field, use concise concrete bullets, and avoid repeating upstream material." },
+              { role: "user", content: generationBudget(context.scaleTarget, agentType, retryCount > 0) },
             ], retryAfterLength && options?.maxTokens
               ? { ...options, maxTokens: Math.max(options.maxTokens, Math.min(options.maxTokens * 2, 16384)) }
               : options);
+            const used = response.usage?.totalTokens;
+            if (typeof used === "number" && Number.isFinite(used) && used >= 0) reportedTokens = (reportedTokens ?? 0) + used;
+            return response;
           },
         };
 
@@ -591,9 +596,6 @@ export class PipelineOrchestrator {
           }
           if (!prdOutput) {
             throw new Error("PRD output not found in context");
-          }
-          if (!userStoriesOutput) {
-            throw new Error("User Stories output not found in context");
           }
 
           output = await architectureAgent.execute(
@@ -1073,7 +1075,7 @@ export class PipelineOrchestrator {
         return {
           success: true,
           data: output,
-          tokensUsed,
+          tokensUsed: reportedTokens ?? tokensUsed,
           executionId: execution.id,
         };
       } catch (error) {
@@ -1090,7 +1092,7 @@ export class PipelineOrchestrator {
         // Bad credentials, denied model access, and unsupported providers will
         // not improve with another identical call. Fail promptly with the
         // provider's actionable message instead of leaving a 0% card running.
-        const permanentFailure = /HTTP (401|403|404)\b|Invalid Key|Unsupported AI provider|No AI API key|no credits|credits remaining|insufficient[_ ]quota|billing|Required prompt rules unavailable/i.test(rawMessage);
+        const permanentFailure = /HTTP (401|403|404|429|5\d\d)\b|Invalid Key|Unsupported AI provider|No AI API key|no credits|credits remaining|insufficient[_ ]quota|billing|Required prompt rules unavailable|rate.limit|timed out|timeout|network|fetch failed/i.test(rawMessage);
         if (executionId) {
             try {
               await agentExecutionTracker.updateExecution(executionId, {
@@ -1314,7 +1316,8 @@ Respond in JSON format with validation results.`,
       jobId: job.id,
       projectId: job.projectId,
       status: job.status as any,
-      currentAgent: job.currentAgent as AgentType | undefined,
+      currentAgent: (this.activeAgents.get(jobId)?.[0] ?? job.currentAgent) as AgentType | undefined,
+      activeAgents: job.status === "running" ? this.activeAgents.get(jobId) ?? (job.currentAgent ? [job.currentAgent as AgentType] : []) : [],
       completedAgents: completed,
       failedAgents: (job.failedAgents as AgentType[]) || [],
       enabledAgents,
@@ -1353,7 +1356,8 @@ Respond in JSON format with validation results.`,
       jobId: job.id,
       projectId: job.projectId,
       status: job.status as any,
-      currentAgent: job.currentAgent as AgentType | undefined,
+      currentAgent: (this.activeAgents.get(jobId)?.[0] ?? job.currentAgent) as AgentType | undefined,
+      activeAgents: job.status === "running" ? this.activeAgents.get(jobId) ?? (job.currentAgent ? [job.currentAgent as AgentType] : []) : [],
       completedAgents: completed,
       failedAgents: (job.failedAgents as AgentType[]) || [],
       enabledAgents,
@@ -1377,6 +1381,7 @@ Respond in JSON format with validation results.`,
 
     if (await queueManager.cancelJob(jobId, job.projectId)) {
       this.jobApiKeys.delete(jobId);
+      this.activeAgents.delete(jobId);
       this.emitProgress(jobId, "cancelled", "Job cancelled by user");
     }
   }

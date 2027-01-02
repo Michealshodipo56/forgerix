@@ -130,18 +130,21 @@ export const AGENT_DEPENDENCIES: Record<AgentType, AgentType[]> = {
   business_analysis: ["analyzer"],
   prd: ["business_analysis"],
   user_stories: ["prd"],
-  architecture: ["user_stories"],
-  database: ["architecture"],
+  // Architecture prompt consumes Business Analysis + PRD, not User Stories.
+  architecture: ["prd"],
+  database: ["architecture", "user_stories"],
   backend: ["architecture", "database"],
   frontend: ["architecture", "backend"],
-  api: ["backend", "frontend"],
-  security: ["api"],
+  // API prompt consumes database/backend, while frontend consumes backend.
+  api: ["backend", "database"],
+  security: ["api", "frontend", "user_stories"],
   scalability: ["security"],
   testing: ["scalability"],
   devops: ["testing"],
   roadmap: ["devops"],
-  prompt_generator: ["roadmap"],
-  validation: ["prompt_generator"],
+  // Roadmap and prompt handoff both consume the completed review plans.
+  prompt_generator: ["devops"],
+  validation: ["roadmap", "prompt_generator"],
 };
 
 export const MAX_RETRY_COUNT = 2;

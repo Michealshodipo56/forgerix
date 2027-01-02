@@ -3,6 +3,7 @@ import type { ProjectContext } from "../pipeline/types";
 
 import type { AnalyzerOutput } from "./analyzer-agent";
 import type { BusinessAnalysisOutput } from "./business-analysis-agent";
+import { planningHandoff } from "./planning-evidence";
 import { loadAgentPrompt } from "./load-agent-prompt";
 import type { PRDOutput } from "./prd-agent";
 import type { UserStoriesOutput } from "./user-stories-agent";
@@ -13,7 +14,7 @@ export interface ArchitectureInput {
   analyzerOutput: AnalyzerOutput;
   businessAnalysisOutput: BusinessAnalysisOutput;
   prdOutput: PRDOutput;
-  userStoriesOutput: UserStoriesOutput;
+  userStoriesOutput?: UserStoriesOutput;
   scaleTarget?: string;
 }
 
@@ -141,12 +142,12 @@ Output ONLY a valid Markdown document. Do not include meta commentary, introduct
 export class ArchitectureAgent {
   /**
    * Generate the user prompt: the raw idea plus the complete PRD and
-   * Business Analysis documents, per the agent's Implementation Context.
+   * verified Business Analysis handoff (or full original document), per the agent's Implementation Context.
    */
   private generateUserPrompt(input: ArchitectureInput): string {
     const analyzer = input.analyzerOutput;
     const businessAnalysisDocument =
-      input.businessAnalysisOutput.rawMarkdown?.trim() ||
+      planningHandoff("business_analysis", input.businessAnalysisOutput) || input.businessAnalysisOutput.rawMarkdown?.trim() ||
       this.summarizeBusinessAnalysis(input.businessAnalysisOutput);
     const prdDocument = input.prdOutput.rawMarkdown?.trim() || this.summarizePRD(input.prdOutput);
 
@@ -807,8 +808,7 @@ ${prd.out_of_scope.map((r) => `- ${r}`).join("\n")}`;
       input.projectDescription.length +
       JSON.stringify(input.analyzerOutput).length +
       JSON.stringify(input.businessAnalysisOutput).length +
-      JSON.stringify(input.prdOutput).length +
-      JSON.stringify(input.userStoriesOutput).length;
+      JSON.stringify(input.prdOutput).length;
     const inputTokens = Math.ceil(inputLength / 4) + 1000; // base prompt overhead
     const outputTokens = 1800; // Architecture is detailed with many sections
 
