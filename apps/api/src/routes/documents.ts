@@ -88,8 +88,8 @@ export default function documentRoutes(server: FastifyInstance): Promise<void> {
     try {
       const user = request.user as { sub: string };
       const { documentId } = request.params as { documentId: string };
-      const { format = "pdf" } = request.query as { format?: string };
-      if (!["pdf", "docx", "markdown"].includes(format)) return reply.code(400).send({ error: "Choose PDF, Word, or Markdown." });
+      const { format = "markdown" } = request.query as { format?: string };
+      if (!["pdf", "docx", "markdown"].includes(format)) return reply.code(400).send({ error: "Choose Markdown, PDF, or Word." });
       const doc = await documentStore.getDocument(documentId);
       if (!doc) return reply.code(404).send({ error: "Document not found" });
       await assertProjectOwnership(doc.projectId, user.sub);

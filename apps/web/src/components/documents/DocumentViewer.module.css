@@ -1,6 +1,13 @@
 .modal {
-  max-width: min(960px, 95vw);
+  /* The generic confirmation modal has a 520px width cap. The document
+     workspace needs its own wide canvas, regardless of CSS chunk order. */
+  width: min(1200px, calc(100vw - 32px)) !important;
+  max-width: none !important;
+  overflow: hidden !important;
   transition: all 0.3s ease;
+}
+@media (max-width: 480px) {
+  .modal { width: calc(100vw - 20px) !important; }
 }
 
 .fullscreen {
@@ -19,8 +26,8 @@
 .container {
   display: flex;
   flex-direction: column;
-  height: 78vh;
-  min-height: 560px;
+  height: min(86dvh, 850px);
+  min-height: 0;
 }
 
 .fullscreen .container {
@@ -475,7 +482,7 @@ html.dark .rawContent {
 /* ── Responsive ─────────────────────────────────────────────────────────────── */
 @media (max-width: 768px) {
   .container {
-    height: 92vh;
+    height: 92dvh;
     min-height: unset;
   }
 

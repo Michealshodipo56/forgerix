@@ -65,7 +65,7 @@ export function DocumentViewer({
   const [isEditing, setIsEditing] = useState(false);
   const [editedContent, setEditedContent] = useState(document.content);
   const [saving, setSaving] = useState(false);
-  const [downloadFormat, setDownloadFormat] = useState<DocumentFileFormat>("pdf");
+  const [downloadFormat, setDownloadFormat] = useState<DocumentFileFormat>("markdown");
   const [downloading, setDownloading] = useState(false);
   const [viewMode, setViewMode] = useState<"preview" | "raw">("preview");
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -358,9 +358,9 @@ export function DocumentViewer({
 
             <div className={styles.downloadControls}>
               <select aria-label="Document download format" value={downloadFormat} disabled={downloading || isEditing} onChange={event => setDownloadFormat(event.target.value as DocumentFileFormat)}>
+                <option value="markdown">Markdown (.md)</option>
                 <option value="pdf">PDF</option>
                 <option value="docx">Word (.docx)</option>
-                <option value="markdown">Markdown</option>
               </select>
               <Button variant="primary" size="sm" onClick={() => void handleDownload()} disabled={downloading || isEditing || !displayedDoc.content.trim()}>
                 <Download size={14} />

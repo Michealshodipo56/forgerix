@@ -404,8 +404,8 @@ export default function ProjectDetailPage() {
 
   const handleDownloadDocument = async (doc: ProjectDocument) => {
     if (!doc.content.trim()) { showToast("Nothing to download yet — generate this document first."); return; }
-    try { await downloadSavedDocument(doc.id, doc.title); showToast("PDF downloaded", "success"); }
-    catch (error) { showToast(error instanceof Error ? error.message : "PDF download failed", "error"); }
+    try { await downloadSavedDocument(doc.id, doc.title); showToast("Markdown downloaded", "success"); }
+    catch (error) { showToast(error instanceof Error ? error.message : "Markdown download failed", "error"); }
   };
 
   const handleRegenerateDocument = (doc: ProjectDocument) => {
@@ -905,7 +905,7 @@ export default function ProjectDetailPage() {
                         <button
                           type="button"
                           className={styles.iconAction}
-                          aria-label={`Download ${doc.title} as PDF`} title="Download PDF"
+                          aria-label={`Download ${doc.title} as Markdown`} title="Download Markdown"
                           disabled={!doc.content.trim()}
                           onClick={() => void handleDownloadDocument(doc)}
                         >

@@ -94,8 +94,8 @@ function DocCard({
   const handleDownload = async () => {
     if (!ready || downloading) return;
     setDownloading(true);
-    try { await downloadSavedDocument(doc.id, doc.title); toast({ title: "PDF downloaded", variant: "success" }); }
-    catch (error) { toast({ title: error instanceof Error ? error.message : "PDF download failed", variant: "error" }); }
+    try { await downloadSavedDocument(doc.id, doc.title); toast({ title: "Markdown downloaded", variant: "success" }); }
+    catch (error) { toast({ title: error instanceof Error ? error.message : "Markdown download failed", variant: "error" }); }
     finally { setDownloading(false); }
   };
 
@@ -156,7 +156,7 @@ function DocCard({
         <button type="button" className={styles.docIconBtn} onClick={() => void handleCopy()} disabled={!ready}>
           {copied ? <Check size={13} /> : <Copy size={13} />}
         </button>
-        <button type="button" className={styles.docIconBtn} onClick={() => void handleDownload()} disabled={!ready || downloading} aria-label={`Download ${doc.title} as PDF`} title="Download PDF">
+        <button type="button" className={styles.docIconBtn} onClick={() => void handleDownload()} disabled={!ready || downloading} aria-label={`Download ${doc.title} as Markdown`} title="Download Markdown">
           {downloading ? <Loader2 size={13} className={styles.spin} /> : <Download size={13} />}
         </button>
       </div>
@@ -231,7 +231,7 @@ export default function GenerationProgress({
   const [zipError, setZipError] = useState("");
   const downloadableDocuments = documents.filter((doc) => doc.status === "ready" && doc.content.trim());
 
-  const handleDownloadAll = async (format: "docx" | "markdown" = "docx") => {
+  const handleDownloadAll = async (format: "docx" | "markdown" = "markdown") => {
     if (zipBusy || !downloadableDocuments.length) return;
     setZipBusy(true);
     setZipError("");
@@ -262,10 +262,10 @@ export default function GenerationProgress({
               disabled={zipBusy || downloadableDocuments.length === 0}
             >
               <DownloadCloud size={14} />
-              <span>{zipBusy ? "Preparing ZIP…" : "Word ZIP"}</span>
+              <span>{zipBusy ? "Preparing ZIP…" : "Markdown ZIP"}</span>
             </button>
-            <button type="button" className={styles.downloadAllBtn} onClick={() => void handleDownloadAll("markdown")} disabled={zipBusy || downloadableDocuments.length === 0}>
-              <span>Markdown ZIP</span>
+            <button type="button" className={styles.downloadAllBtn} onClick={() => void handleDownloadAll("docx")} disabled={zipBusy || downloadableDocuments.length === 0}>
+              <span>Word ZIP</span>
             </button>
             {completed && session?.projectId && (
               <Link href={`/dashboard/projects/${session.projectId}`} className={styles.workspaceBtn}>
