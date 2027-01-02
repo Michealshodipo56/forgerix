@@ -16,4 +16,5 @@ test("partial upload has an explicit recovery link and no duplicate-create promp
   assert.match(source,/Repository created, upload incomplete/);
   assert.match(source,/instead of creating it again/);
   assert.match(source,/href=\{partialUrl\}/);
+  assert.match(source,/Repository creation not confirmed/);
 });

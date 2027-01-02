@@ -10,6 +10,7 @@ import {
   forgetRepositoryCredential,
   getRepositoryCredentialStatus,
   RepositoryExportPartialError,
+  RepositoryExportUncertainError,
   type RepositoryExportResult,
   type RepositoryProvider,
 } from "@/lib/api/repositoryExport";
@@ -44,6 +45,7 @@ export function RepositoryExportDialog({ isOpen, onClose, projectId, projectName
   const [result, setResult] = useState<RepositoryExportResult | null>(null);
   const [partialUrl, setPartialUrl] = useState<string | null>(null);
   const [partialMessage, setPartialMessage] = useState("");
+  const [uncertainMessage, setUncertainMessage] = useState("");
   const [status, setStatus] = useState<{ available: boolean; saved: boolean } | null>(null);
   const [checking, setChecking] = useState(false);
   const [replaceToken, setReplaceToken] = useState(false);
@@ -73,6 +75,7 @@ export function RepositoryExportDialog({ isOpen, onClose, projectId, projectName
       setResult(null);
       setPartialUrl(null);
       setPartialMessage("");
+      setUncertainMessage("");
       setShowToken(false);
     }
   }, [isOpen, projectName]);
@@ -105,6 +108,9 @@ export function RepositoryExportDialog({ isOpen, onClose, projectId, projectName
         setPartialUrl(error.repositoryUrl);
         setPartialMessage(error.message);
         setAccessToken("");
+      } else if (error instanceof RepositoryExportUncertainError) {
+        setUncertainMessage(error.message);
+        setAccessToken("");
       } else {
         toast({ title: error instanceof Error ? error.message : "Repository export failed.", variant: "error" });
       }
@@ -135,7 +141,13 @@ export function RepositoryExportDialog({ isOpen, onClose, projectId, projectName
       description="Create a new repository containing the project README and generated documents."
     >
       <div className={styles.content}>
-        {partialUrl ? (
+        {uncertainMessage ? (
+          <div className={styles.success} role="alert">
+            <h3>Repository creation not confirmed</h3>
+            <p>{uncertainMessage}</p>
+            <button type="button" className={styles.secondaryButton} onClick={close}>Done</button>
+          </div>
+        ) : partialUrl ? (
           <div className={styles.success} role="alert">
             <h3>Repository created, upload incomplete</h3>
             <p>{partialMessage}</p>

@@ -1,5 +1,6 @@
 import { ApiCallError, apiCall } from "./client";
 import { safeRepositoryUrl } from "./repository-url";
+import { MutationDeliveryUncertainError } from "./base-url";
 
 export type RepositoryProvider = "github" | "gitlab";
 
@@ -13,10 +14,14 @@ export interface RepositoryExportResult {
 }
 
 export class RepositoryExportPartialError extends Error {
-  constructor(readonly repositoryUrl: string, message: string) {
+  readonly repositoryUrl: string;
+  constructor(repositoryUrl: string, message: string) {
     super(message);
+    this.repositoryUrl = repositoryUrl;
   }
 }
+
+export class RepositoryExportUncertainError extends Error {}
 
 export async function exportProjectToRepository(
   projectId: string,
@@ -40,6 +45,12 @@ export async function exportProjectToRepository(
     if (error instanceof ApiCallError) {
       const repositoryUrl = safeRepositoryUrl(error.repositoryUrl, input.provider);
       if (repositoryUrl) throw new RepositoryExportPartialError(repositoryUrl, error.message);
+      if ([502, 503, 504].includes(error.status) && !/Token storage is not configured/i.test(error.message)) {
+        throw new RepositoryExportUncertainError("Repository creation could not be confirmed. Check your provider account before attempting another export.");
+      }
+    }
+    if (error instanceof MutationDeliveryUncertainError) {
+      throw new RepositoryExportUncertainError("The connection ended before repository creation could be confirmed. Check your provider account before creating another repository.");
     }
     throw error;
   }

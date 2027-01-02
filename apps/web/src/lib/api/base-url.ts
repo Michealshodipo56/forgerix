@@ -5,6 +5,20 @@ const DEFAULT_FALLBACK_ORIGIN = "https://forgerix-api.145-241-223-113.nip.io";
 
 const FAILOVER_KEY = "pf_api_failover_active";
 
+export class MutationDeliveryUncertainError extends Error {
+  constructor() {
+    super("The connection ended before the server confirmed this change. Check whether it was saved before trying again.");
+    this.name = "MutationDeliveryUncertainError";
+  }
+}
+
+export class MutationNoHostError extends Error {
+  constructor() {
+    super("Neither API host is ready. No change was submitted. Try again when the backend is available.");
+    this.name = "MutationNoHostError";
+  }
+}
+
 export function shouldUseDevApiProxy(): boolean {
   // Production builds must never proxy to localhost — Vercel/hosting has no
   // rewrite to the Render API. Always use NEXT_PUBLIC_API_URL there.
@@ -108,23 +122,36 @@ if (typeof window !== "undefined" && !shouldUseDevApiProxy()) {
     let failoverActive = false;
     let fallbackDisabled = false;
     let fallbackHealth: Promise<boolean> | null = null;
+    let primaryReadyUntil = 0;
+    let primaryReadiness: Promise<boolean> | null = null;
 
     const fallbackHealthUrl = `${toOrigin(fallbackBase)}/health`;
     const primaryHealthUrl = `${toOrigin(primaryBase)}/health`;
 
     const probe = async (url: string, timeoutMs = 5000): Promise<boolean> => {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
       try {
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), timeoutMs);
         const res = await originalFetch(url, {
-          method: "GET",
+          method: "GET", credentials: "omit", cache: "no-store", redirect: "error",
           signal: controller.signal,
         });
-        clearTimeout(timer);
         return res.ok;
       } catch {
         return false;
+      } finally { clearTimeout(timer); }
+    };
+
+    const markPrimaryReady = () => { primaryReadyUntil = Date.now() + 30_000; };
+    const ensurePrimaryUsable = (): Promise<boolean> => {
+      if (Date.now() < primaryReadyUntil) return Promise.resolve(true);
+      if (!primaryReadiness) {
+        primaryReadiness = probe(primaryHealthUrl).then((ok) => {
+          if (ok) markPrimaryReady();
+          return ok;
+        }).finally(() => { primaryReadiness = null; });
       }
+      return primaryReadiness;
     };
 
     const ensureFallbackUsable = (): Promise<boolean> => {
@@ -174,6 +201,46 @@ if (typeof window !== "undefined" && !shouldUseDevApiProxy()) {
         return originalFetch(input, init);
       }
 
+      const requestMethod = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase();
+      const isSafeRead = ["GET", "HEAD", "OPTIONS"].includes(requestMethod);
+      const signal = init?.signal ?? (input instanceof Request ? input.signal : undefined);
+      const abortIfNeeded = () => {
+        if (signal?.aborted) throw new DOMException("Request aborted", "AbortError");
+      };
+      if (!isSafeRead) {
+        // A failed write response does not prove the operation failed. Replaying
+        // it on another host can duplicate a repository, invite, or generation.
+        // Choose a host using only a safe readiness check BEFORE dispatch, then
+        // send the mutation exactly once, regardless of its response status.
+        abortIfNeeded();
+        const usePrimary = !failoverActive && await ensurePrimaryUsable();
+        let target = input;
+        if (!usePrimary) {
+          abortIfNeeded();
+          warmRenderOrigin(fallbackBase);
+          if (!(await ensureFallbackUsable())) throw new MutationNoHostError();
+          abortIfNeeded();
+          failoverActive = true;
+          target = rewriteInput(input, rewrite(url));
+        }
+        abortIfNeeded();
+        try {
+          const response = await originalFetch(target, init);
+          const isJson = /(?:application\/json|\+json)/i.test(response.headers.get("content-type") ?? "");
+          if (isGatewayFailure(response.status) && !isJson) {
+            // An infrastructure gateway response cannot establish whether the
+            // server committed the write. Do not suggest an automatic retry.
+            throw new MutationDeliveryUncertainError();
+          }
+          if (usePrimary) markPrimaryReady();
+          return response;
+        } catch (error) {
+          if (usePrimary) primaryReadyUntil = 0;
+          if (signal?.aborted) throw error;
+          throw new MutationDeliveryUncertainError();
+        }
+      }
+
       const tryFallback = async (): Promise<Response | null> => {
         // This call is reached only if the primary request failed or the
         // fallback has already been selected. Keep the readiness check.
@@ -195,14 +262,16 @@ if (typeof window !== "undefined" && !shouldUseDevApiProxy()) {
         const response = await originalFetch(input, init);
 
         if (isGatewayFailure(response.status)) {
+          primaryReadyUntil = 0;
           const fallbackResponse = await tryFallback();
           if (fallbackResponse && !isGatewayFailure(fallbackResponse.status)) {
             return fallbackResponse;
           }
-        }
+        } else markPrimaryReady();
 
         return response;
       } catch (err) {
+        primaryReadyUntil = 0;
         // Cancellation is intentional and must not wake or replay on fallback.
         if (init?.signal?.aborted || (input instanceof Request && input.signal.aborted)) throw err;
         const fallbackResponse = await tryFallback();
@@ -217,6 +286,7 @@ if (typeof window !== "undefined" && !shouldUseDevApiProxy()) {
       if (!failoverActive) return;
       if (await probe(primaryHealthUrl)) {
         failoverActive = false;
+        markPrimaryReady();
       }
     };
 

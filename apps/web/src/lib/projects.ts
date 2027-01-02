@@ -72,7 +72,7 @@ export interface ProjectDocument {
   updatedAt: string;
 }
 
-import { getApiBaseUrl } from "./api/base-url";
+import { getApiBaseUrl, MutationDeliveryUncertainError, MutationNoHostError } from "./api/base-url";
 import { getBearerToken } from "./api/client";
 
 type ApiProjectRow = Project & { title?: string };
@@ -111,7 +111,8 @@ class ProjectsAPI {
           ...options.headers,
         },
       });
-    } catch {
+    } catch (error) {
+      if (error instanceof MutationDeliveryUncertainError || error instanceof MutationNoHostError) throw error;
       throw new Error(
         process.env.NODE_ENV === "production"
           ? "Could not reach the API. Check that NEXT_PUBLIC_API_URL points to the live backend (e.g. https://forgerix-api.145-241-223-113.nip.io/api/v1)."

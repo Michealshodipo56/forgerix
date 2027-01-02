@@ -1,4 +1,4 @@
-import { getApiBaseUrl, getApiOrigin, shouldUseDevApiProxy } from "./base-url";
+import { getApiBaseUrl, getApiOrigin, shouldUseDevApiProxy, MutationDeliveryUncertainError, MutationNoHostError } from "./base-url";
 import { safeRepositoryUrl } from "./repository-url";
 
 export { getApiOrigin, getApiBaseUrl };
@@ -50,8 +50,12 @@ export async function getBearerToken(): Promise<string | null> {
 }
 
 export class ApiCallError extends Error {
-  constructor(message: string, readonly status: number, readonly repositoryUrl?: string) {
+  readonly status: number;
+  readonly repositoryUrl?: string;
+  constructor(message: string, status: number, repositoryUrl?: string) {
     super(message);
+    this.status = status;
+    this.repositoryUrl = repositoryUrl;
   }
 }
 
@@ -75,6 +79,7 @@ export async function apiCall<T>(
       },
     });
   } catch (err) {
+    if (err instanceof MutationDeliveryUncertainError || err instanceof MutationNoHostError) throw err;
     const hint = shouldUseDevApiProxy()
       ? " Make sure the API server is running (npm run dev in apps/api on port 3001)."
       : " Make sure the backend is running and NEXT_PUBLIC_API_URL points at a live API host.";

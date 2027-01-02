@@ -352,8 +352,8 @@ export default function ProjectDetailPage() {
       });
       showToast("Generation started!", "success");
       setActiveTab("generation");
-    } catch {
-      showToast("Failed to start generation", "error");
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : "Failed to start generation", "error");
     }
   };
 

@@ -124,7 +124,10 @@ function unconfirmedRepository(): RepositoryProviderError {
 async function createRepository(provider: RepositoryProvider, request: () => Promise<Response>): Promise<Record<string, unknown>> {
   let response: Response;
   try { response = await request(); } catch { throw unconfirmedRepository(); }
-  if (!response.ok) throw new RepositoryProviderError(friendlyProviderError(provider, response.status), response.status);
+  if (!response.ok) {
+    if (response.status >= 500) throw unconfirmedRepository();
+    throw new RepositoryProviderError(friendlyProviderError(provider, response.status), response.status);
+  }
   try {
     const data: unknown = await response.json();
     if (!data || typeof data !== "object" || Array.isArray(data)) throw unconfirmedRepository();

@@ -147,7 +147,9 @@ describe("repository upload with real route, isolated database, and strict GitHu
     expect(markers.every(marker => contents.includes(marker))).toBe(true);
     expect(contents).not.toContain("obsolete historical marker private");
     const meta = [...remoteFiles.entries()].find(([path]) => path.endsWith("/promptforge.json"))?.[1];
-    expect(JSON.parse(meta ?? "{}")).toMatchObject({ projectId, documents: expect.arrayContaining([{ title: "Business Analysis", type: "business_analysis", version: 2 }]) });
+    const metadata = JSON.parse(meta ?? "{}") as { projectId?: string; documents?: Array<{ title: string; type: string; version: number }> };
+    expect(metadata.projectId).toBe(projectId);
+    expect(metadata.documents?.find(doc => doc.title === "Business Analysis")).toEqual({ title: "Business Analysis", type: "business_analysis", version: 2 });
     const credential = (await db.query<{ ciphertext: string }>("select ciphertext from repository_credentials where user_id='owner' and provider='github'")).rows[0].ciphertext;
     expect(credential).toMatch(/^v1\./);
     expect(credential).not.toContain(token);
