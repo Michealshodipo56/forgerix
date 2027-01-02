@@ -11,10 +11,9 @@ import {
   ensureUserProfile,
   type UserIdentity,
 } from "./identity-service";
+import { normalizeAvatar } from "./avatar-thumbnail";
 
 const AVATAR_DIR = path.join(process.cwd(), "uploads", "avatars");
-const ALLOWED_MIME = new Set(["image/jpeg", "image/png", "image/webp"]);
-const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
 
 /**
  * A user's profile = Neon Auth identity (id/name/email, read-only) merged with
@@ -94,42 +93,10 @@ export class ProfileService {
     buffer: Buffer,
     mimetype: string,
   ): Promise<UserProfile> {
-    if (!ALLOWED_MIME.has(mimetype)) {
-      throw new Error("Only JPEG, PNG, and WebP images are allowed");
-    }
-
-    if (buffer.length > MAX_AVATAR_BYTES) {
-      throw new Error("Avatar must be 2MB or smaller");
-    }
-
+    const avatarUrl = normalizeAvatar(buffer, mimetype);
     const identity = await getUserIdentity(userId);
     if (!identity) throw new Error("User not found");
-
     await ensureUserProfile(userId);
-    await fs.mkdir(AVATAR_DIR, { recursive: true });
-
-    const ext =
-      mimetype === "image/png"
-        ? "png"
-        : mimetype === "image/webp"
-          ? "webp"
-          : "jpg";
-
-    const filename = `${userId}.${ext}`;
-    const filePath = path.join(AVATAR_DIR, filename);
-
-    // Remove other extensions for this user
-    for (const oldExt of ["jpg", "jpeg", "png", "webp"]) {
-      if (oldExt !== ext) {
-        await fs
-          .unlink(path.join(AVATAR_DIR, `${userId}.${oldExt}`))
-          .catch(() => {});
-      }
-    }
-
-    await fs.writeFile(filePath, buffer);
-
-    const avatarUrl = `/api/v1/avatars/${filename}?v=${Date.now()}`;
 
     const [profile] = await db
       .update(userProfiles)
@@ -137,6 +104,7 @@ export class ProfileService {
       .where(eq(userProfiles.userId, userId))
       .returning();
 
+    await this.removeLegacyAvatar(userId);
     return toProfile(identity, profile);
   }
 
@@ -146,17 +114,20 @@ export class ProfileService {
 
     await ensureUserProfile(userId);
 
-    for (const ext of ["jpg", "jpeg", "png", "webp"]) {
-      await fs.unlink(path.join(AVATAR_DIR, `${userId}.${ext}`)).catch(() => {});
-    }
-
     const [profile] = await db
       .update(userProfiles)
       .set({ avatarUrl: null, updatedAt: new Date() })
       .where(eq(userProfiles.userId, userId))
       .returning();
 
+    await this.removeLegacyAvatar(userId);
     return toProfile(identity, profile);
+  }
+
+  private async removeLegacyAvatar(userId: string): Promise<void> {
+    for (const ext of ["jpg", "jpeg", "png", "webp"]) {
+      await fs.unlink(path.join(AVATAR_DIR, `${userId}.${ext}`)).catch(() => {});
+    }
   }
 
   getAvatarPath(filename: string): string | null {

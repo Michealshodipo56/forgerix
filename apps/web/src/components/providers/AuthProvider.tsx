@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useEffect, useState, useCallback, useRef } from "react";
 
 import { clearLegacyAuthTokens } from "@/lib/api/client";
 import { profileApi } from "@/lib/api/profile";
@@ -17,6 +17,12 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [syncedAvatar, setSyncedAvatar] = useState<{ userId: string; url: string } | null>(null);
+  const [profileAvatar, setProfileAvatarState] = useState<{ userId: string; url: string | null } | null>(null);
+  const avatarRevision = useRef(0);
+  const setProfileAvatar = useCallback((userId: string, url: string | null) => {
+    avatarRevision.current++;
+    setProfileAvatarState({ userId, url });
+  }, []);
   const router = useRouter();
 
   // Use the Neon Auth / better-auth reactive session hook
@@ -38,15 +44,27 @@ export function AuthProvider({ children }: AuthProviderProps) {
   useEffect(() => {
     if (!neonUser) {
       setSyncedAvatar(null);
+      setProfileAvatarState(null);
       return;
     }
     let cancelled = false;
+    const revision = avatarRevision.current;
     void (async () => {
+      let appAvatar: string | null | undefined;
       try {
-        const { imageUrl } = await profileApi.syncGoogleAvatar();
+        const { imageUrl, avatarUrl } = await profileApi.syncGoogleAvatar();
         if (!cancelled && imageUrl) setSyncedAvatar({ userId: neonUser.id, url: imageUrl });
+        appAvatar = avatarUrl;
       } catch {
-        // No linked Google account, or the API isn't reachable yet — not fatal.
+        // Google identity sync is optional; still try the app-owned profile.
+      }
+      if (cancelled) return;
+      // Compatibility with an older Oracle backend until it is redeployed.
+      if (appAvatar === undefined) {
+        try { appAvatar = (await profileApi.getProfile()).avatarUrl; } catch { return; }
+      }
+      if (!cancelled && revision === avatarRevision.current) {
+        setProfileAvatarState({ userId: neonUser.id, url: appAvatar });
       }
     })();
     return () => {
@@ -54,7 +72,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     };
   }, [neonUser?.id]);
 
-  const avatarUrl = (syncedAvatar?.userId === neonUser?.id ? syncedAvatar?.url : null) ?? neonUser?.image ?? null;
+  const avatarUrl = (profileAvatar?.userId === neonUser?.id ? profileAvatar?.url : null) ?? (syncedAvatar?.userId === neonUser?.id ? syncedAvatar?.url : null) ?? neonUser?.image ?? null;
 
   const user: User | null = neonUser
     ? {
@@ -234,6 +252,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
         error,
         clearError,
         setUser,
+        setProfileAvatar,
         login,
         register,
         logout,

@@ -15,6 +15,7 @@ function renderEntry(user: AuthContextType["user"]) {
       error: null,
       clearError() {},
       setUser() {},
+      setProfileAvatar() {},
       async login() {},
       async register() {},
       async logout() {},

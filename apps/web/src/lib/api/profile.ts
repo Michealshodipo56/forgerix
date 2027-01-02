@@ -2,6 +2,8 @@
 
 import { authClient } from "@/lib/auth/client";
 
+import { prepareAvatar } from "./avatar-thumbnail";
+
 import {
   apiCall,
   resolveAssetUrl,
@@ -63,8 +65,8 @@ export const profileApi = {
     return res.user;
   },
 
-  async syncGoogleAvatar(): Promise<{ imageUrl: string | null }> {
-    return apiCall<{ imageUrl: string | null }>("/auth/sync-google-avatar", {
+  async syncGoogleAvatar(): Promise<{ imageUrl: string | null; avatarUrl?: string | null }> {
+    return apiCall<{ imageUrl: string | null; avatarUrl?: string | null }>("/auth/sync-google-avatar", {
       method: "POST",
     });
   },
@@ -81,7 +83,7 @@ export const profileApi = {
 
   async uploadAvatar(file: File): Promise<UserProfile> {
     const formData = new FormData();
-    formData.append("file", file);
+    formData.append("file", await prepareAvatar(file));
 
     const res = await apiCall<{ user: UserProfile }>("/auth/avatar", {
       method: "POST",

@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 
 import { resolveAssetUrl } from "@/lib/api/client";
 import { cn } from "@/lib/utils";
@@ -25,6 +25,7 @@ function initials(name: string): string {
 
 export function Avatar({ name, src, size = "md", className }: AvatarProps) {
   const resolved = resolveAssetUrl(src ?? null);
+  const [failed, setFailed] = useState<string | null>(null);
 
   return (
     <div
@@ -32,9 +33,9 @@ export function Avatar({ name, src, size = "md", className }: AvatarProps) {
       aria-label={name}
       title={name}
     >
-      {resolved ? (
+      {resolved && resolved !== failed ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={resolved} alt={name} className={styles.image} />
+        <img src={resolved} alt={name} className={styles.image} onError={() => setFailed(resolved)} />
       ) : (
         <span className={styles.initials}>{initials(name) || "?"}</span>
       )}

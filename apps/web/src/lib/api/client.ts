@@ -91,7 +91,9 @@ export async function apiCall<T>(
 
 export function resolveAssetUrl(path: string | null | undefined): string | null {
   if (!path) return null;
-  if (path.startsWith("http")) return path;
+  if (path.length <= 43720 && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(path)) return path;
+  if (/^https?:\/\//i.test(path)) return path;
+  if (!path.startsWith("/")) return null;
   const origin = getApiOrigin();
   return `${origin}${path}`;
 }
