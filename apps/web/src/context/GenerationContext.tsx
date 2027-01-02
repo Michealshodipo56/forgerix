@@ -39,6 +39,7 @@ export interface GenerationSession {
   status: GenerationJobStatus;
   progress: number;
   currentAgent?: string;
+  activeAgents?: string[];
   startedAt?: string;
   completedAgents: string[];
   failedAgents: string[];
@@ -141,7 +142,8 @@ export function GenerationProvider({ children }: { children: React.ReactNode }) 
   const sessionsRef = useRef<Record<string, GenerationSession>>({});
   const finishingRef = useRef<Set<string>>(new Set());
   const watermarksRef = useRef(new Map<string, { timestamp: string; sequence: number }>());
-  const documentFetchesRef = useRef(new Set<string>());
+  const documentFetchesRef = useRef(new Map<string, Promise<Awaited<ReturnType<typeof projectsAPI.getProjectDocuments>>>>());
+  const documentCacheRef = useRef(new Map<string, { key: string; docs: Awaited<ReturnType<typeof projectsAPI.getProjectDocuments>> }>());
   const hydratedRef = useRef(false);
 
   useEffect(() => {
@@ -184,8 +186,7 @@ export function GenerationProvider({ children }: { children: React.ReactNode }) 
 
       const timestamp = job.updatedAt ?? job.timestamp ?? "";
       const status = job.status ?? session.status;
-      const fetchKey = `${session.jobId}:${timestamp}:${status}`;
-      if (documentFetchesRef.current.has(fetchKey)) return;
+      const fetchKey = JSON.stringify([session.jobId, status, job.completedAgents ?? session.completedAgents, job.failedAgents ?? session.failedAgents]);
 
       const watermark = watermarksRef.current.get(projectId);
       if (watermark && timestamp < watermark.timestamp) return;
@@ -195,6 +196,7 @@ export function GenerationProvider({ children }: { children: React.ReactNode }) 
       const progress = job.progress ?? session.progress;
       updateSession(projectId, {
         currentAgent: job.currentAgent,
+        activeAgents: job.activeAgents,
         startedAt: job.startedAt ?? session.startedAt,
         enabledAgents: job.enabledAgents?.length ? job.enabledAgents : session.enabledAgents,
         progress,
@@ -209,24 +211,37 @@ export function GenerationProvider({ children }: { children: React.ReactNode }) 
       });
 
       let apiDocs: Awaited<ReturnType<typeof projectsAPI.getProjectDocuments>>;
-      documentFetchesRef.current.add(fetchKey);
       try {
-        apiDocs = await projectsAPI.getProjectDocuments(projectId, { skipCache: true });
+        const cached = documentCacheRef.current.get(projectId);
+        if (cached?.key === fetchKey) {
+          apiDocs = cached.docs;
+        } else {
+          let request = documentFetchesRef.current.get(fetchKey);
+          if (!request) {
+            request = projectsAPI.getProjectDocuments(projectId, { skipCache: true });
+            documentFetchesRef.current.set(fetchKey, request);
+          }
+          try {
+            apiDocs = await request;
+          } finally {
+            if (documentFetchesRef.current.get(fetchKey) === request) documentFetchesRef.current.delete(fetchKey);
+          }
+        }
       } catch {
-        // Keep the documents already visible; a transient fetch error isn't data loss.
+        // Keep existing documents; the next status update can retry.
         return;
-      } finally {
-        documentFetchesRef.current.delete(fetchKey);
       }
 
       if (sessionsRef.current[projectId]?.jobId !== session.jobId ||
           watermarksRef.current.get(projectId)?.sequence !== sequence) return;
+      documentCacheRef.current.set(projectId, { key: fetchKey, docs: apiDocs });
 
       const documents = buildGenerationDocs({
         enabledAgents: job.enabledAgents?.length ? job.enabledAgents : session.enabledAgents,
         completedAgents: job.completedAgents || session.completedAgents,
         failedAgents: job.failedAgents || session.failedAgents,
         currentAgent: job.currentAgent,
+        activeAgents: job.activeAgents,
         apiDocs,
         agentModels: session.agentModels,
         jobComplete,
@@ -330,6 +345,7 @@ export function GenerationProvider({ children }: { children: React.ReactNode }) 
       stopListening(input.projectId);
       finishingRef.current.delete(input.projectId);
       watermarksRef.current.delete(input.projectId);
+      documentCacheRef.current.delete(input.projectId);
       const previous = sessionsRef.current[input.projectId];
       const session: GenerationSession = {
         projectId: input.projectId,
@@ -430,6 +446,7 @@ export function GenerationProvider({ children }: { children: React.ReactNode }) 
           status: job.status,
           progress: job.progress || 0,
           currentAgent: job.currentAgent,
+        activeAgents: job.activeAgents,
           startedAt: job.startedAt,
           completedAgents: job.completedAgents || [],
           failedAgents: job.failedAgents || [],
@@ -453,6 +470,7 @@ export function GenerationProvider({ children }: { children: React.ReactNode }) 
           completedAgents: job.completedAgents || [],
           failedAgents: job.failedAgents || [],
           currentAgent: job.currentAgent,
+        activeAgents: job.activeAgents,
           apiDocs,
           agentModels: session.agentModels,
           jobComplete: job.status === "completed",

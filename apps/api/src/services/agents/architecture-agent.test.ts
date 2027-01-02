@@ -498,7 +498,16 @@ describe("ArchitectureAgent", () => {
         scaleTarget: "10K users",
       });
 
-      expect(estimate.input).toBeGreaterThan(1500);
+      expect(estimate.input).toBeGreaterThan(1000);
+      // Stories are not an architecture prompt dependency and must not inflate its estimate.
+      expect(estimate).toEqual(agent.getTokenEstimate({
+        projectName: "PromptForge",
+        projectDescription: "AI documentation generator",
+        analyzerOutput: mockAnalyzerOutput,
+        businessAnalysisOutput: mockBusinessAnalysisOutput,
+        prdOutput: mockPRDOutput,
+        scaleTarget: "10K users",
+      }));
       expect(estimate.output).toBe(1800);
     });
   });

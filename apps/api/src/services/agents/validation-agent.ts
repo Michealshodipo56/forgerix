@@ -1,5 +1,6 @@
 import type { AIProvider } from "../ai/types";
 import type { ProjectContext } from "../pipeline/types";
+import { canonicalEvidence } from "./planning-evidence";
 
 export interface ValidationInput {
   projectName: string;
@@ -73,7 +74,7 @@ DOCUMENTS TO VALIDATE:
 - Roadmap: Implementation plan
 
 ACTUAL DOCUMENT CONTENTS (missing inputs are unavailable, not evidence of a product defect):
-${JSON.stringify(input, null, 2)}
+${JSON.stringify(Object.fromEntries(Object.entries(input).map(([key, value]) => [key, canonicalEvidence(value)])))}
 
 Check the Security Review, Scalability Analysis, Testing Strategy, and DevOps Pipeline when supplied.
 Verify that their findings, test cases, release gates, and operational decisions agree with the PRD and architecture.

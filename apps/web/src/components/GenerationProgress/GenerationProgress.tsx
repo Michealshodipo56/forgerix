@@ -215,6 +215,7 @@ export default function GenerationProgress({
           completedAgents: session?.completedAgents || [],
           failedAgents: session?.failedAgents || [],
           currentAgent: session?.currentAgent,
+          activeAgents: session?.activeAgents,
           apiDocs: [],
           jobFailed: session?.status === "failed" || session?.status === "cancelled",
         });
