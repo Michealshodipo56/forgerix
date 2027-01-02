@@ -56,6 +56,7 @@ function getJwks() {
 /** Verify a Neon Auth access token and return the identity claims. Throws on any failure. */
 export async function verifyNeonAuthToken(token: string): Promise<NeonAuthUser> {
   const { payload } = await jwtVerify(token, getJwks(), {
+    requiredClaims: ["sub", "exp"],
     ...(ISSUER ? { issuer: ISSUER } : {}),
     ...(AUDIENCE ? { audience: AUDIENCE } : {}),
   });

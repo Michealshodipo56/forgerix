@@ -1,7 +1,7 @@
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import jwt from "@fastify/jwt";
+import { registerTestJwt, signTestJwt } from "../test/test-auth";
 import Fastify from "fastify";
 import { describe, expect, it, vi } from "vitest";
 
@@ -17,16 +17,16 @@ describe("authenticated export downloads", () => {
     const content = Buffer.from("%PDF-synthetic-fixture-only");
     await writeFile(file, content);
     const app = Fastify();
-    await app.register(jwt, { secret: "test-export-route-secret" });
+    registerTestJwt(app);
     await app.register(exportRoutes);
     service.downloadExport.mockImplementation((_jobId: string, userId: string) =>
       userId === "owner" ? Promise.resolve({ filePath: file, filename: "synthetic.pdf" }) : Promise.reject(new Error("Unauthorized")));
     try {
       const url = "/exports/synthetic-id/download";
-      const headers = (sub: string) => ({ authorization: `Bearer ${app.jwt.sign({ sub })}` });
+      const headers = async (sub: string) => ({ authorization: `Bearer ${await signTestJwt(sub)}` });
       expect((await app.inject({ url })).statusCode).toBe(401);
-      expect((await app.inject({ url, headers: headers("other") })).statusCode).toBe(404);
-      const response = await app.inject({ url, headers: headers("owner") });
+      expect((await app.inject({ url, headers: await headers("other") })).statusCode).toBe(404);
+      const response = await app.inject({ url, headers: await headers("owner") });
       expect(response.statusCode).toBe(200);
       expect(response.headers["content-type"]).toContain("application/pdf");
       expect(response.headers["content-disposition"]).toBe('attachment; filename="synthetic.pdf"');
