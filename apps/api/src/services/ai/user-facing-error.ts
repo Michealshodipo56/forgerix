@@ -45,6 +45,9 @@ export function toUserFacingAIError(error: unknown): string {
   if (/No AI API key/i.test(message)) {
     return "No AI API key is configured. Add a provider key in Agents / API, then try again.";
   }
+  if (/HTTP 5\d\d|model provider returned a temporary error/i.test(message)) {
+    return "The selected AI model is temporarily unavailable from its provider. Select another available model, or try again later.";
+  }
   if (/timeout|timed out|could not reach|network|fetch failed/i.test(message)) {
     return `PromptForge could not reach ${provider}. Check the connection and try again.`;
   }
