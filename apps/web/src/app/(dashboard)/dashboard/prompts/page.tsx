@@ -1,5 +1,7 @@
 "use client";
 
+import { useAuth } from "@/lib/auth";
+import { readAccountValue, writeAccountValue } from "@/lib/accountStorage";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Sparkles,
@@ -44,10 +46,10 @@ interface SavedPrompt {
 }
 
 /** Load saved prompts from localStorage (safe against missing/corrupt data). */
-function loadSavedPrompts(): SavedPrompt[] {
+function loadSavedPrompts(accountId: string | undefined): SavedPrompt[] {
   if (typeof window === "undefined") return [];
   try {
-    const raw = localStorage.getItem(SAVED_PROMPTS_KEY);
+    const raw = readAccountValue("local", SAVED_PROMPTS_KEY, accountId);
     if (!raw) return [];
     const parsed = JSON.parse(raw) as SavedPrompt[];
     return Array.isArray(parsed) ? parsed : [];
@@ -57,9 +59,9 @@ function loadSavedPrompts(): SavedPrompt[] {
 }
 
 /** Persist saved prompts to localStorage. */
-function persistSavedPrompts(prompts: SavedPrompt[]) {
+function persistSavedPrompts(accountId: string | undefined, prompts: SavedPrompt[]) {
   try {
-    localStorage.setItem(SAVED_PROMPTS_KEY, JSON.stringify(prompts));
+    writeAccountValue("local", SAVED_PROMPTS_KEY, accountId, JSON.stringify(prompts));
   } catch {
     /* storage unavailable — skip */
   }
@@ -93,6 +95,7 @@ const DEFAULT_CHECKLIST = [
 ];
 
 export default function PromptsPage() {
+  const accountId = useAuth().user?.id;
   const { recordUsage } = useUsage();
   const { showToast } = useToast();
 
@@ -221,10 +224,10 @@ export default function PromptsPage() {
       createdAt: new Date().toISOString(),
     };
 
-    const existing = loadSavedPrompts();
+    const existing = loadSavedPrompts(accountId);
     // Avoid duplicating the exact same enhanced result.
     const deduped = existing.filter((p) => p.enhanced !== entry.enhanced);
-    persistSavedPrompts([entry, ...deduped].slice(0, 100));
+    persistSavedPrompts(accountId, [entry, ...deduped].slice(0, 100));
 
     setSaved(true);
     setTimeout(() => setSaved(false), 2000);

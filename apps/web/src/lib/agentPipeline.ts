@@ -1,3 +1,4 @@
+import { readAccountValue } from "./accountStorage.ts";
 export type BackendAgentType =
   | "analyzer"
   | "business_analysis"
@@ -92,13 +93,13 @@ export function resolveBlueprintScope(
     : configuredAgents;
 }
 
-export function readAgentGenerationOptions(): AgentGenerationOptions {
+export function readAgentGenerationOptions(accountId?: string): AgentGenerationOptions {
   let configs: StoredAgentConfig[] = [];
 
   try {
     const raw =
       typeof window !== "undefined"
-        ? localStorage.getItem("promptforge_agent_configs")
+        ? readAccountValue("local", "promptforge_agent_configs", accountId)
         : null;
     if (raw) {
       configs = JSON.parse(raw) as StoredAgentConfig[];

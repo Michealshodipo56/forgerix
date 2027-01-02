@@ -1,5 +1,7 @@
 "use client";
 
+import { useAuth } from "@/lib/auth";
+import { readAccountValue, writeAccountValue } from "@/lib/accountStorage";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Search,
@@ -351,10 +353,10 @@ const TEMPLATES: Template[] = [
 
 const CUSTOM_TEMPLATES_KEY = "promptforge_custom_templates";
 
-function loadCustomTemplates(): Template[] {
+function loadCustomTemplates(accountId: string | undefined): Template[] {
   if (typeof window === "undefined") return [];
   try {
-    const raw = localStorage.getItem(CUSTOM_TEMPLATES_KEY);
+    const raw = readAccountValue("local", CUSTOM_TEMPLATES_KEY, accountId);
     if (!raw) return [];
     const parsed = JSON.parse(raw) as Template[];
     return Array.isArray(parsed) ? parsed : [];
@@ -363,9 +365,9 @@ function loadCustomTemplates(): Template[] {
   }
 }
 
-function persistCustomTemplates(templates: Template[]) {
+function persistCustomTemplates(accountId: string | undefined, templates: Template[]) {
   try {
-    localStorage.setItem(CUSTOM_TEMPLATES_KEY, JSON.stringify(templates));
+    writeAccountValue("local", CUSTOM_TEMPLATES_KEY, accountId, JSON.stringify(templates));
   } catch {
     /* storage unavailable — skip */
   }
@@ -764,6 +766,7 @@ function PreviewModal({ template, onClose, onUse }: { template: Template; onClos
 
 // ── Main Page ─────────────────────────────────────────────────────────────────
 export default function TemplatesPage() {
+  const accountId = useAuth().user?.id;
   const { showToast } = useToast();
 
   const [customTemplates, setCustomTemplates] = useState<Template[]>([]);
@@ -781,7 +784,7 @@ export default function TemplatesPage() {
   const [createOpen, setCreateOpen] = useState(false);
 
   useEffect(() => {
-    setCustomTemplates(loadCustomTemplates());
+    setCustomTemplates(loadCustomTemplates(accountId));
     setLoaded(true);
   }, []);
 
@@ -837,14 +840,14 @@ export default function TemplatesPage() {
   const handleCreateTemplate = (template: Template) => {
     const updated = [template, ...customTemplates];
     setCustomTemplates(updated);
-    persistCustomTemplates(updated);
+    persistCustomTemplates(accountId, updated);
     showToast(`"${template.name}" template created`, "success");
   };
 
   const handleDeleteTemplate = (id: string) => {
     const updated = customTemplates.filter((t) => t.id !== id);
     setCustomTemplates(updated);
-    persistCustomTemplates(updated);
+    persistCustomTemplates(accountId, updated);
     showToast("Template deleted", "default");
   };
 

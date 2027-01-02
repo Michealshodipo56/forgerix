@@ -1,9 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import React, { useEffect, useState } from "react";
-
-import { migrateLegacyLocalKeyToAccount } from "@/lib/accountAiKey";
+import React, { useState } from "react";
 
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { Navbar } from "@/components/layout/Navbar";
@@ -18,10 +16,6 @@ export default function DashboardLayout({
 }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const router = useRouter();
-
-  useEffect(() => {
-    void migrateLegacyLocalKeyToAccount();
-  }, []);
 
   return (
     <ProtectedRoute>

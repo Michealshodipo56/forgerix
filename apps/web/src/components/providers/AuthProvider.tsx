@@ -16,7 +16,7 @@ interface AuthProviderProps {
 export function AuthProvider({ children }: AuthProviderProps) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [syncedAvatarUrl, setSyncedAvatarUrl] = useState<string | null>(null);
+  const [syncedAvatar, setSyncedAvatar] = useState<{ userId: string; url: string } | null>(null);
   const router = useRouter();
 
   // Use the Neon Auth / better-auth reactive session hook
@@ -37,14 +37,14 @@ export function AuthProvider({ children }: AuthProviderProps) {
   // takes effect immediately, without waiting on a session refetch.
   useEffect(() => {
     if (!neonUser) {
-      setSyncedAvatarUrl(null);
+      setSyncedAvatar(null);
       return;
     }
     let cancelled = false;
     void (async () => {
       try {
         const { imageUrl } = await profileApi.syncGoogleAvatar();
-        if (!cancelled && imageUrl) setSyncedAvatarUrl(imageUrl);
+        if (!cancelled && imageUrl) setSyncedAvatar({ userId: neonUser.id, url: imageUrl });
       } catch {
         // No linked Google account, or the API isn't reachable yet — not fatal.
       }
@@ -54,7 +54,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     };
   }, [neonUser?.id]);
 
-  const avatarUrl = syncedAvatarUrl ?? neonUser?.image ?? null;
+  const avatarUrl = (syncedAvatar?.userId === neonUser?.id ? syncedAvatar?.url : null) ?? neonUser?.image ?? null;
 
   const user: User | null = neonUser
     ? {
