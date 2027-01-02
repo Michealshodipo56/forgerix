@@ -444,6 +444,7 @@ export function DocumentViewer({
             <VersionHistoryPanel
               projectId={document.projectId}
               documentType={document.documentType}
+              documentTitle={document.title}
               currentDocumentId={document.id}
               onRestore={handleRestoreVersion}
               onSelectVersion={(doc) => {

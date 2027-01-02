@@ -167,7 +167,8 @@ export class PipelineOrchestrator {
   private async executeJob(jobId: string): Promise<void> {
     try {
       // Start job
-      await queueManager.startJob(jobId);
+      const started = await queueManager.startJob(jobId);
+      if (!started) return;
       this.emitProgress(jobId, "started", "Generation started");
 
       let job = await queueManager.getJob(jobId);
@@ -181,6 +182,7 @@ export class PipelineOrchestrator {
 
       // Execute agents sequentially
       while (true) {
+        if (job.status !== "running") break;
         const completedAgents = (job.completedAgents as AgentType[]) || [];
         const failedAgents = (job.failedAgents as AgentType[]) || [];
 
@@ -250,6 +252,11 @@ export class PipelineOrchestrator {
 
         // Execute agent
         const result = await this.executeAgent(jobId, context, nextAgent, resolvedModels);
+
+        // A cancellation may have arrived while the provider request was in flight.
+        // Do not persist returned output or start another agent in that case.
+        const latest = await queueManager.getJob(jobId);
+        if (!latest || latest.status !== "running") break;
 
         if (result.success) {
           // Update context with result
@@ -330,10 +337,12 @@ export class PipelineOrchestrator {
         : "Generation stopped due to an internal processing error. Completed documents are retained. Retry the unfinished documents.";
       console.warn("[generation] internal failure", { jobId, code: code ?? "unknown", missingEnum });
       const job = await queueManager.getJob(jobId);
-      if (job) {
+      if (job?.status === "running" || job?.status === "queued") {
         await queueManager.failJob(jobId, job.projectId, message);
+        await this.emitProgress(jobId, "failed", message);
       }
-      await this.emitProgress(jobId, "failed", message);
+    } finally {
+      this.jobApiKeys.delete(jobId);
     }
   }
 
@@ -350,6 +359,10 @@ export class PipelineOrchestrator {
     let retryAfterLength = false;
 
     while (retryCount < MAX_RETRY_COUNT) {
+      if (retryCount > 0) {
+        const current = await queueManager.getJob(jobId);
+        if (current?.status === "cancelled") return { success: false, errors: ["Generation cancelled."] };
+      }
       let executionId: string | undefined;
       try {
         // Create execution tracker — use per-agent model if configured
@@ -1349,8 +1362,10 @@ Respond in JSON format with validation results.`,
       throw new Error("Job not found");
     }
 
-    await queueManager.cancelJob(jobId, job.projectId);
-    this.emitProgress(jobId, "cancelled", "Job cancelled by user");
+    if (await queueManager.cancelJob(jobId, job.projectId)) {
+      this.jobApiKeys.delete(jobId);
+      this.emitProgress(jobId, "cancelled", "Job cancelled by user");
+    }
   }
 
   /**

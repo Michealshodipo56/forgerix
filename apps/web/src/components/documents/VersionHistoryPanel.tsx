@@ -15,6 +15,7 @@ import styles from "./VersionHistoryPanel.module.css";
 interface VersionHistoryPanelProps {
   projectId: string;
   documentType: string;
+  documentTitle: string;
   currentDocumentId: string;
   onRestore: (restoredDoc: ProjectDocument) => void;
   onSelectVersion: (doc: ProjectDocument) => void;
@@ -24,6 +25,7 @@ interface VersionHistoryPanelProps {
 export function VersionHistoryPanel({
   projectId,
   documentType,
+  documentTitle,
   currentDocumentId,
   onRestore,
   onSelectVersion,
@@ -40,10 +42,10 @@ export function VersionHistoryPanel({
     try {
       setLoading(true);
       setLoadError(null);
-      const data = await projectsAPI.getVersionHistory(projectId, documentType);
+      const data = await projectsAPI.getVersionHistory(projectId, documentType, documentTitle);
       // Keep the viewer correct against older API deployments that included
       // the active document in the history response.
-      setHistory(data.filter((doc) => !doc.isActive && doc.id !== currentDocumentId));
+      setHistory(data.filter((doc) => !doc.isActive && doc.id !== currentDocumentId && doc.title === documentTitle));
     } catch (error) {
       setHistory([]);
       setLoadError("Version history is temporarily unavailable. Please try again.");
@@ -54,7 +56,7 @@ export function VersionHistoryPanel({
     } finally {
       setLoading(false);
     }
-  }, [projectId, documentType, currentDocumentId, toast]);
+  }, [projectId, documentType, documentTitle, currentDocumentId, toast]);
 
   useEffect(() => {
     void loadHistory();

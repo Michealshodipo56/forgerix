@@ -1,4 +1,4 @@
-import { eq, and, desc } from "drizzle-orm";
+import { eq, and, desc, inArray, sql } from "drizzle-orm";
 
 import { db } from "../../db";
 import { generationJobs, projects } from "../../db/schema";
@@ -31,14 +31,22 @@ export interface UpdateJobInput {
  * Queue Manager
  * Manages generation job lifecycle and queue operations
  */
+export class GenerationAlreadyRunningError extends Error {}
+
 export class QueueManager {
   /**
    * Create a new generation job
    */
   async createJob(input: CreateJobInput) {
-    const [job] = await db
-      .insert(generationJobs)
-      .values({
+    return db.transaction(async tx => {
+      // Serialize generation starts for the same project across requests/hosts.
+      const [project] = await tx.select({ id: projects.id }).from(projects)
+        .where(eq(projects.id, input.projectId)).for("update");
+      if (!project) throw new Error("Project no longer exists.");
+      const [active] = await tx.select({ id: generationJobs.id }).from(generationJobs)
+        .where(and(eq(generationJobs.projectId, input.projectId), inArray(generationJobs.status, ["queued", "running"]))).limit(1);
+      if (active) throw new GenerationAlreadyRunningError("A generation is already running for this project.");
+      const [job] = await tx.insert(generationJobs).values({
         projectId: input.projectId,
         status: "queued",
         context: input.context as any,
@@ -48,19 +56,14 @@ export class QueueManager {
         failedAgents: [],
         totalTokens: 0,
         retryCount: 0,
-      })
-      .returning();
-
-    // Update project status
-    await db
-      .update(projects)
-      .set({
+      }).returning();
+      await tx.update(projects).set({
         status: "generating",
+        generationCount: sql`coalesce(${projects.generationCount}, 0) + 1`,
         updatedAt: new Date(),
-      })
-      .where(eq(projects.id, input.projectId));
-
-    return job;
+      }).where(eq(projects.id, input.projectId));
+      return job;
+    });
   }
 
   /**
@@ -102,7 +105,7 @@ export class QueueManager {
       .where(
         and(
           eq(generationJobs.projectId, projectId),
-          eq(generationJobs.status, "running")
+          inArray(generationJobs.status, ["queued", "running"])
         )
       )
       .limit(1);
@@ -130,54 +133,38 @@ export class QueueManager {
    * Mark job as running
    */
   async startJob(jobId: string) {
-    return this.updateJob(jobId, {
-      status: "running",
-      startedAt: new Date(),
-    });
-  }
-
-  /**
-   * Mark job as completed
-   */
-  async completeJob(jobId: string, projectId: string) {
-    const job = await this.updateJob(jobId, {
-      status: "completed",
-      completedAt: new Date(),
-    });
-
-    // Update project status
-    await db
-      .update(projects)
-      .set({
-        status: "completed",
-        updatedAt: new Date(),
-      })
-      .where(eq(projects.id, projectId));
-
-    await this.notifyGeneration(job, "completed");
+    const [job] = await db.update(generationJobs).set({
+      status: "running", startedAt: new Date(), updatedAt: new Date(),
+    }).where(and(eq(generationJobs.id, jobId), eq(generationJobs.status, "queued"))).returning();
     return job;
   }
 
-  /**
-   * Mark job as failed
-   */
-  async failJob(jobId: string, projectId: string, errorMessage: string) {
-    const job = await this.updateJob(jobId, {
-      status: "failed",
-      errorMessage,
-      completedAt: new Date(),
-    });
-
-    // Update project status
-    await db
-      .update(projects)
-      .set({
-        status: "failed",
+  private async finishJob(jobId: string, projectId: string, status: "completed" | "failed" | "cancelled", errorMessage?: string) {
+    return db.transaction(async tx => {
+      await tx.select({ id: projects.id }).from(projects).where(eq(projects.id, projectId)).for("update");
+      const [job] = await tx.update(generationJobs).set({
+        status, completedAt: new Date(), updatedAt: new Date(),
+        ...(errorMessage ? { errorMessage } : {}),
+      }).where(and(eq(generationJobs.id, jobId), eq(generationJobs.projectId, projectId),
+        inArray(generationJobs.status, ["queued", "running"]))).returning();
+      if (!job) return undefined; // Never overwrite a terminal/cancelled job.
+      await tx.update(projects).set({
+        status: status === "cancelled" ? "draft" : status,
         updatedAt: new Date(),
-      })
-      .where(eq(projects.id, projectId));
+      }).where(eq(projects.id, projectId));
+      return job;
+    });
+  }
 
-    await this.notifyGeneration(job, "failed");
+  async completeJob(jobId: string, projectId: string) {
+    const job = await this.finishJob(jobId, projectId, "completed");
+    if (job) await this.notifyGeneration(job, "completed");
+    return job;
+  }
+
+  async failJob(jobId: string, projectId: string, errorMessage: string) {
+    const job = await this.finishJob(jobId, projectId, "failed", errorMessage);
+    if (job) await this.notifyGeneration(job, "failed");
     return job;
   }
 
@@ -207,21 +194,7 @@ export class QueueManager {
    * Cancel job
    */
   async cancelJob(jobId: string, projectId: string) {
-    const job = await this.updateJob(jobId, {
-      status: "cancelled",
-      completedAt: new Date(),
-    });
-
-    // Update project status back to draft
-    await db
-      .update(projects)
-      .set({
-        status: "draft",
-        updatedAt: new Date(),
-      })
-      .where(eq(projects.id, projectId));
-
-    return job;
+    return this.finishJob(jobId, projectId, "cancelled");
   }
 
   /**

@@ -22,7 +22,7 @@ import {
 import { summarizeJobProgress } from "../services/pipeline/job-progress";
 import { orchestrator } from "../services/pipeline/orchestrator";
 import type { AgentType, ProjectContext } from "../services/pipeline/types";
-import { queueManager } from "../services/pipeline/queue-manager";
+import { GenerationAlreadyRunningError, queueManager } from "../services/pipeline/queue-manager";
 
 const memorySchema = z
   .object({
@@ -93,6 +93,7 @@ async function getOwnedProject(id: string, userId: string) {
 
 export default async function projectRoutes(server: FastifyInstance) {
   server.addHook("preValidation", async (request, reply) => {
+    void reply.header("Cache-Control", "private, no-store");
     try {
       await request.jwtVerify();
     } catch (err) {
@@ -490,17 +491,11 @@ export default async function projectRoutes(server: FastifyInstance) {
         backfillDescriptionOnAnalyzer: isFirstGeneration,
       });
 
-      await db
-        .update(projects)
-        .set({
-          status: "generating",
-          generationCount: (project.generationCount || 0) + 1,
-          updatedAt: new Date(),
-        })
-        .where(eq(projects.id, id));
-
       return reply.status(201).send({ jobId, success: true });
     } catch (error) {
+      if (error instanceof GenerationAlreadyRunningError) {
+        return reply.status(409).send({ error: error.message });
+      }
       server.log.error(error);
       return reply.status(500).send({
         error: error instanceof Error ? error.message : "Internal server error",

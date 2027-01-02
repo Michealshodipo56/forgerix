@@ -1,5 +1,6 @@
 "use client";
 
+import { useAuth } from "@/lib/auth";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ArrowLeft,
@@ -40,7 +41,7 @@ import GenerationProgress from "@/components/GenerationProgress";
 import { useGeneration } from "@/context/GenerationContext";
 import { useProjects, ProjectLimitError } from "@/context/ProjectsContext";
 import { useAvailableModels } from "@/hooks/useAvailableModels";
-import { resolveBlueprintScope, resolveGenerationModels, type BlueprintScope } from "@/lib/agentPipeline";
+import { resolveBlueprintScope, resolveGenerationModels, readAgentGenerationOptions, type BlueprintScope } from "@/lib/agentPipeline";
 import { namingApi } from "@/lib/api/naming";
 import { matchedDomainsFromCandidates } from "@/lib/brandDomains";
 import type { Domain } from "@/lib/domainDecoration";
@@ -353,6 +354,7 @@ function DomainRow({ domain }: { domain: Domain }) {
 
 // ── Generating Animation ───────────────────────────────────────────────────────
 function NewProjectPageInner() {
+  const accountId = useAuth().user?.id;
   const searchParams = useSearchParams();
   const router = useRouter();
   const {
@@ -362,10 +364,11 @@ function NewProjectPageInner() {
     maxProjects,
     projects,
   } = useProjects();
-  const { getSession, startSession, attachProject } = useGeneration();
+  const { getSession, startSession, attachProject, cancelSession } = useGeneration();
   const [idea, setIdea] = useState("");
   const { models: catalog, loading: catalogLoading, error: catalogError } = useAvailableModels();
   const [isStarting, setIsStarting] = useState(false);
+  const [isCancelling, setIsCancelling] = useState(false);
   const [generationMode, setGenerationMode] = useState<BlueprintScope>("configured");
   const [elapsedSeconds, setElapsedSeconds] = useState<number | null>(null);
   const [activeProjectId, setActiveProjectId] = useState<string | null>(searchParams.get("project"));
@@ -467,7 +470,7 @@ function NewProjectPageInner() {
 
     try {
       const title = fallbackProjectTitle(idea);
-      const genOptions = resolveGenerationModels(catalog);
+      const genOptions = resolveGenerationModels(catalog, readAgentGenerationOptions(accountId));
       if (!genOptions.aiModel) throw new Error("No available AI model. Configure your agents in Agents / API.");
 
       if (generationMode === "configured" && genOptions.configurationError) {
@@ -526,8 +529,8 @@ function NewProjectPageInner() {
   };
 
   const handleRetry = async () => {
-    if (!session || isGenerating || session.status !== "failed") return;
-    const genOptions = resolveGenerationModels(catalog);
+    if (!session || isGenerating || !["failed","cancelled"].includes(session.status)) return;
+    const genOptions = resolveGenerationModels(catalog, readAgentGenerationOptions(accountId));
     if (!genOptions.aiModel) { setGenerationError("No available AI model. Configure your agents in Agents / API."); return; }
     const ready = new Set(session.documents.filter(doc => doc.status === "ready").map(doc => doc.agentType));
     const remaining = session.enabledAgents.filter(agent => !ready.has(agent) && !session.completedAgents.includes(agent));
@@ -566,7 +569,7 @@ function NewProjectPageInner() {
     if (isRefreshingDomains) return;
     setIsRefreshingDomains(true);
     try {
-      const { data } = await namingApi.suggest({ idea, candidateCount: 8, aiModel: resolveGenerationModels(catalog).aiModel });
+      const { data } = await namingApi.suggest({ idea, candidateCount: 8, aiModel: resolveGenerationModels(catalog, readAgentGenerationOptions(accountId)).aiModel });
       const next = matchedDomainsFromCandidates(data.candidates, idea);
       if (next.length > 0) setDomainOverride(next);
     } catch (err) {
@@ -780,6 +783,11 @@ function NewProjectPageInner() {
               <div className={styles.genBar}>
                 <div className={styles.genBarFill} style={{ width: `${generationProgress}%` }} />
               </div>
+              {session?.jobId && <button type="button" className={styles.downloadAllBtn} disabled={isCancelling}
+                onClick={() => {
+                  setIsCancelling(true);
+                  void cancelSession(session.projectId).catch(error => setGenerationError(error instanceof Error ? error.message : "Could not stop generation.")).finally(() => setIsCancelling(false));
+                }}>{isCancelling ? "Stopping…" : "Stop generation"}</button>}
               <p className={styles.genElapsed}>
                 {elapsedSeconds !== null && `Elapsed: ${Math.floor(elapsedSeconds / 60)}m ${elapsedSeconds % 60}s. `}
                 You can leave and reopen this project while it runs.
@@ -797,7 +805,7 @@ function NewProjectPageInner() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.4 }}
           >
-            {session.status === "failed" && !isGenerating && <div className={styles.retryPanel} role="status"><div><strong>Generation paused</strong><p>{formatGenerationError(generationError || session.error || "Some documents could not be generated.")}</p><p>Change model assignments in Agents / API if needed. Completed documents are retained.</p></div><button type="button" className={styles.generateBtn} onClick={() => void handleRetry()} disabled={catalogLoading || catalog.length === 0}><RefreshCw size={14}/> Retry unfinished documents</button></div>}
+            {["failed","cancelled"].includes(session.status) && !isGenerating && <div className={styles.retryPanel} role="status"><div><strong>Generation paused</strong><p>{formatGenerationError(generationError || session.error || "Some documents could not be generated.")}</p><p>Change model assignments in Agents / API if needed. Completed documents are retained.</p></div><button type="button" className={styles.generateBtn} onClick={() => void handleRetry()} disabled={catalogLoading || catalog.length === 0}><RefreshCw size={14}/> Retry unfinished documents</button></div>}
             <GenerationProgress
               jobId={session.jobId}
               onOpenDocument={(doc) => {

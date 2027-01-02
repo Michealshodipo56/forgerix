@@ -1,5 +1,7 @@
 "use client";
 
+import { useAuth } from "@/lib/auth";
+import { readAccountValue, writeAccountValue } from "@/lib/accountStorage";
 import React, {
   createContext,
   useCallback,
@@ -14,7 +16,8 @@ import { useNotifications } from "@/context/NotificationsContext";
 import { useProjects } from "@/context/ProjectsContext";
 import { domainsApi } from "@/lib/api/domains";
 import { namingApi } from "@/lib/api/naming";
-import { getApiOrigin } from "@/lib/api/base-url";
+import { getApiBaseUrl } from "@/lib/api/base-url";
+import { readGenerationEvents } from "@/lib/generationEventStream";
 import { getBearerToken } from "@/lib/api/client";
 import { applyDomainChecks } from "@/lib/applyDomainChecks";
 import { matchedDomainsFromCandidates } from "@/lib/brandDomains";
@@ -72,14 +75,15 @@ interface GenerationContextType {
   getSession: (projectId: string) => GenerationSession | undefined;
   startSession: (input: StartSessionInput) => void;
   attachProject: (projectId: string) => Promise<GenerationSession | null>;
+  cancelSession: (projectId: string) => Promise<void>;
 }
 
 const GenerationContext = createContext<GenerationContextType | undefined>(undefined);
 
-function loadPersisted(): PersistedSession[] {
+function loadPersisted(accountId: string | undefined): PersistedSession[] {
   if (typeof window === "undefined") return [];
   try {
-    const raw = sessionStorage.getItem(STORAGE_KEY);
+    const raw = readAccountValue("session", STORAGE_KEY, accountId);
     if (!raw) return [];
     const parsed = JSON.parse(raw) as PersistedSession[];
     return Array.isArray(parsed) ? parsed : [];
@@ -88,7 +92,7 @@ function loadPersisted(): PersistedSession[] {
   }
 }
 
-function persistSessions(sessions: Record<string, GenerationSession>) {
+function persistSessions(accountId: string | undefined, sessions: Record<string, GenerationSession>) {
   try {
     const payload: PersistedSession[] = Object.values(sessions)
       .filter((s) => s.status === "queued" || s.status === "running")
@@ -100,7 +104,7 @@ function persistSessions(sessions: Record<string, GenerationSession>) {
         enabledAgents: s.enabledAgents,
         agentModels: s.agentModels,
       }));
-    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+    writeAccountValue("session", STORAGE_KEY, accountId, JSON.stringify(payload));
   } catch {
     /* ignore */
   }
@@ -127,11 +131,13 @@ async function resolveMatchedDomains(idea: string): Promise<{ title?: string; do
 }
 
 export function GenerationProvider({ children }: { children: React.ReactNode }) {
+  const accountId = useAuth().user?.id;
   const { patchProjectLocal, refresh, projects } = useProjects();
   const { refreshNotifications } = useNotifications();
   const [sessions, setSessions] = useState<Record<string, GenerationSession>>({});
-  const sourcesRef = useRef<Map<string, EventSource>>(new Map());
+  const sourcesRef = useRef<Map<string, AbortController>>(new Map());
   const pollsRef = useRef<Map<string, number>>(new Map());
+  const pollsInFlightRef = useRef<Set<string>>(new Set());
   const sessionsRef = useRef<Record<string, GenerationSession>>({});
   const finishingRef = useRef<Set<string>>(new Set());
   const watermarksRef = useRef(new Map<string, { timestamp: string; sequence: number }>());
@@ -150,17 +156,17 @@ export function GenerationProvider({ children }: { children: React.ReactNode }) 
         const next = typeof patch === "function" ? patch(current) : { ...current, ...patch };
         const merged = { ...prev, [projectId]: next };
         sessionsRef.current = merged;
-        persistSessions(merged);
+        persistSessions(accountId, merged);
         return merged;
       });
     },
-    [],
+    [accountId],
   );
 
   const stopListening = useCallback((projectId: string) => {
     const source = sourcesRef.current.get(projectId);
     if (source) {
-      source.close();
+      source.abort();
       sourcesRef.current.delete(projectId);
     }
     const poll = pollsRef.current.get(projectId);
@@ -257,19 +263,19 @@ export function GenerationProvider({ children }: { children: React.ReactNode }) 
     (session: GenerationSession) => {
       if (sourcesRef.current.has(session.projectId)) return;
 
+      const controller = new AbortController();
+      sourcesRef.current.set(session.projectId, controller);
       const listen = async () => {
-        const token = await getBearerToken();
-        if (!token) return;
-
-        const apiUrl = getApiOrigin();
-        const source = new EventSource(
-          `${apiUrl}/api/v1/generation/${session.jobId}/progress?token=${encodeURIComponent(token)}`,
-        );
-        sourcesRef.current.set(session.projectId, source);
-
-        source.onmessage = (event) => {
-          try {
-            const update = JSON.parse(event.data) as ProjectGenerationJob;
+        try {
+          const token = await getBearerToken();
+          if (!token || controller.signal.aborted) return;
+          const response = await fetch(
+            `${getApiBaseUrl()}/generation/${session.jobId}/progress`,
+            { headers: { Authorization: `Bearer ${token}` }, signal: controller.signal, cache: "no-store" },
+          );
+          await readGenerationEvents(response, (event) => {
+            if (controller.signal.aborted || !event || typeof event !== "object") return;
+            const update = event as ProjectGenerationJob;
             const latest = sessionsRef.current[session.projectId] || session;
             if (latest.jobId !== update.jobId || finishingRef.current.has(session.projectId)) return;
             if (update.status === "completed") {
@@ -279,21 +285,20 @@ export function GenerationProvider({ children }: { children: React.ReactNode }) 
             } else {
               void refreshDocuments(latest, update);
             }
-          } catch {
-            /* ignore malformed SSE */
-          }
-        };
-
-        source.onerror = () => {
-          source.close();
-          sourcesRef.current.delete(session.projectId);
-        };
+          });
+        } catch {
+          // The independent status poll handles interruption or failover.
+        } finally {
+          if (sourcesRef.current.get(session.projectId) === controller) sourcesRef.current.delete(session.projectId);
+        }
       };
 
       void listen();
 
       if (!pollsRef.current.has(session.projectId)) {
         const id = window.setInterval(() => {
+          if (pollsInFlightRef.current.has(session.jobId)) return;
+          pollsInFlightRef.current.add(session.jobId);
           void (async () => {
             try {
               const { job } = await projectsAPI.getProjectGeneration(session.projectId);
@@ -309,6 +314,8 @@ export function GenerationProvider({ children }: { children: React.ReactNode }) 
               }
             } catch {
               /* keep polling */
+            } finally {
+              pollsInFlightRef.current.delete(session.jobId);
             }
           })();
         }, 4000);
@@ -350,7 +357,7 @@ export function GenerationProvider({ children }: { children: React.ReactNode }) 
       setSessions((prev) => {
         const next = { ...prev, [input.projectId]: session };
         sessionsRef.current = next;
-        persistSessions(next);
+        persistSessions(accountId, next);
         return next;
       });
 
@@ -389,7 +396,7 @@ export function GenerationProvider({ children }: { children: React.ReactNode }) 
         }
       })();
     },
-    [connectJob, patchProjectLocal, updateSession, stopListening],
+    [connectJob, patchProjectLocal, updateSession, stopListening, accountId],
   );
 
   const attachProject = useCallback(
@@ -408,7 +415,7 @@ export function GenerationProvider({ children }: { children: React.ReactNode }) 
         const job = gen.job;
         if (!job) return existing ?? null;
 
-        const persisted = loadPersisted().find((s) => s.projectId === projectId);
+        const persisted = loadPersisted(accountId).find((s) => s.projectId === projectId);
         const enabledAgents = job.enabledAgents?.length
           ? job.enabledAgents
           : persisted?.enabledAgents?.length
@@ -455,7 +462,7 @@ export function GenerationProvider({ children }: { children: React.ReactNode }) 
         setSessions((prev) => {
           const next = { ...prev, [projectId]: session };
           sessionsRef.current = next;
-          persistSessions(next);
+          persistSessions(accountId, next);
           return next;
         });
 
@@ -469,13 +476,13 @@ export function GenerationProvider({ children }: { children: React.ReactNode }) 
         return sessionsRef.current[projectId] ?? null;
       }
     },
-    [connectJob, patchProjectLocal],
+    [connectJob, patchProjectLocal, accountId],
   );
 
   useEffect(() => {
     if (hydratedRef.current) return;
     hydratedRef.current = true;
-    const persisted = loadPersisted();
+    const persisted = loadPersisted(accountId);
     for (const item of persisted) {
       void attachProject(item.projectId);
     }
@@ -492,10 +499,22 @@ export function GenerationProvider({ children }: { children: React.ReactNode }) 
 
   useEffect(() => {
     return () => {
-      sourcesRef.current.forEach((source) => source.close());
+      sourcesRef.current.forEach((source) => source.abort());
       pollsRef.current.forEach((id) => window.clearInterval(id));
     };
   }, []);
+
+  const cancelSession = useCallback(async (projectId: string) => {
+    const session = sessionsRef.current[projectId];
+    if (!session) throw new Error("No active generation found.");
+    await projectsAPI.cancelGeneration(session.jobId);
+    const { job } = await projectsAPI.getProjectGeneration(projectId);
+    if (!job || job.jobId !== session.jobId) throw new Error("Generation state changed. Refresh the project.");
+    stopListening(projectId);
+    updateSession(projectId, { status: job.status, progress: job.progress, message: "Generation stopped." });
+    await refreshDocuments(session, job, job.status === "completed");
+    await refresh();
+  }, [refresh, refreshDocuments, stopListening, updateSession]);
 
   const value = useMemo<GenerationContextType>(
     () => ({
@@ -503,8 +522,9 @@ export function GenerationProvider({ children }: { children: React.ReactNode }) 
       getSession: (projectId: string) => sessions[projectId],
       startSession,
       attachProject,
+      cancelSession,
     }),
-    [attachProject, sessions, startSession],
+    [attachProject, cancelSession, sessions, startSession],
   );
 
   return <GenerationContext.Provider value={value}>{children}</GenerationContext.Provider>;
