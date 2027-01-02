@@ -1,5 +1,5 @@
 import cors from "@fastify/cors";
-import jwt from "@fastify/jwt";
+import { registerTestJwt, signTestJwt } from "../test/test-auth";
 import Fastify from "fastify";
 import { describe, expect, it, vi } from "vitest";
 
@@ -23,13 +23,13 @@ describe("generation event stream", () => {
   it("uses bearer auth, preserves CORS for browser streaming, and ends already-completed jobs", async () => {
     const server = Fastify();
     await server.register(cors, { origin: "https://synthetic-web.example" });
-    await server.register(jwt, { secret: "synthetic-test-secret-only" });
+    registerTestJwt(server);
     await server.register(generationRoutes);
     try {
       const url = "/generation/synthetic-job/progress";
       const base = { origin: "https://synthetic-web.example" };
-      const owner = server.jwt.sign({ sub: "owner" });
-      const other = server.jwt.sign({ sub: "other" });
+      const owner = await signTestJwt("owner");
+      const other = await signTestJwt("other");
       const denied = await server.inject({ method: "GET", url, headers: base });
       expect(denied.statusCode).toBe(401);
       expect((await server.inject({ method: "GET", url, headers: { ...base, authorization: `Bearer ${other}` } })).statusCode).toBe(403);

@@ -1,5 +1,5 @@
 import cors from '@fastify/cors';
-import jwt from '@fastify/jwt';
+import { registerTestJwt, signTestJwt } from "../test-auth";
 import Fastify, { type FastifyInstance } from 'fastify';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 
@@ -11,9 +11,7 @@ describe('API Integration Tests', () => {
     app = Fastify({ logger: false });
 
     await app.register(cors);
-    await app.register(jwt, {
-      secret: 'test-secret',
-    });
+    registerTestJwt(app);
 
     // Register dummy authentication decorator
     app.decorate('authenticate', async (request: any, reply: any) => {
@@ -30,7 +28,7 @@ describe('API Integration Tests', () => {
     });
 
     app.post('/api/v1/auth/login', async () => {
-      const token = app.jwt.sign({ sub: 'test-user' });
+      const token = await signTestJwt('test-user');
       return { success: true, token };
     });
 

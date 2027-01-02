@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 
 import { db } from "../../db";
 import { teams, teamMembers } from "../../db/schema";
@@ -60,13 +60,20 @@ async function listMembers(teamId: string, requestingUserId: string): Promise<Te
 export async function getOrCreateMyTeam(
   userId: string,
 ): Promise<{ team: TeamView; members: TeamMemberView[] }> {
-  let [team] = await db.select().from(teams).where(eq(teams.ownerId, userId)).limit(1);
+  let [team] = await db.select().from(teams).where(eq(teams.ownerId, userId)).orderBy(asc(teams.createdAt)).limit(1);
 
   if (!team) {
     const identity = await getUserIdentity(userId);
-    const name = identity?.name ? `${identity.name}'s Workspace` : "My Workspace";
-    const [created] = await db.insert(teams).values({ name, ownerId: userId }).returning();
-    team = created;
+    const name = (identity?.name ? `${identity.name}'s Workspace` : "My Workspace").slice(0, 128);
+    // The original schema allows multiple team rows for an owner. Serialize
+    // lazy creation across concurrent sessions/hosts without a DB migration.
+    team = await db.transaction(async tx => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"forgerix-personal-workspace:" + userId}))`);
+      const [existing] = await tx.select().from(teams).where(eq(teams.ownerId, userId)).orderBy(asc(teams.createdAt)).limit(1);
+      if (existing) return existing;
+      const [created] = await tx.insert(teams).values({ name, ownerId: userId }).returning();
+      return created;
+    });
   }
 
   await db
@@ -122,29 +129,33 @@ export async function acceptInvite(
   inviteId: string,
   userId: string,
 ): Promise<{ teamName: string }> {
-  const [row] = await db.select().from(teamMembers).where(eq(teamMembers.id, inviteId)).limit(1);
-  if (!row) throw new Error("Invite not found");
-  if (row.status !== "invited") throw new Error("This invite has already been used");
+  return db.transaction(async tx => {
+    // The same invitation can be submitted by two clients at once. Lock
+    // and re-check it inside the transaction; a spent link cannot overwrite
+    // the member who accepted first.
+    const [row] = await tx.select().from(teamMembers)
+      .where(eq(teamMembers.id, inviteId)).for("update").limit(1);
+    if (!row) throw new Error("Invite not found");
+    if (row.status !== "invited") throw new Error("This invite has already been used");
 
-  const [team] = await db.select().from(teams).where(eq(teams.id, row.teamId)).limit(1);
-  if (!team) throw new Error("Team not found");
+    // Serializing acceptances for the team also prevents duplicate memberships
+    // when the same account accepts two different invitations concurrently.
+    const [team] = await tx.select().from(teams).where(eq(teams.id, row.teamId)).for("update").limit(1);
+    if (!team) throw new Error("Team not found");
+    const [existing] = await tx.select().from(teamMembers)
+      .where(and(eq(teamMembers.teamId, row.teamId), eq(teamMembers.userId, userId))).limit(1);
 
-  const [existing] = await db
-    .select()
-    .from(teamMembers)
-    .where(and(eq(teamMembers.teamId, row.teamId), eq(teamMembers.userId, userId)))
-    .limit(1);
-
-  if (existing && existing.id !== row.id) {
-    await db.delete(teamMembers).where(eq(teamMembers.id, row.id));
-  } else {
-    await db
-      .update(teamMembers)
-      .set({ userId, status: "active", joinedAt: new Date() })
-      .where(eq(teamMembers.id, inviteId));
-  }
-
-  return { teamName: team.name };
+    if (existing && existing.id !== row.id) {
+      await tx.delete(teamMembers).where(eq(teamMembers.id, row.id));
+    } else {
+      const [accepted] = await tx.update(teamMembers)
+        .set({ userId, status: "active", joinedAt: new Date() })
+        .where(and(eq(teamMembers.id, inviteId), eq(teamMembers.status, "invited")))
+        .returning({ id: teamMembers.id });
+      if (!accepted) throw new Error("This invite has already been used");
+    }
+    return { teamName: team.name };
+  });
 }
 
 export async function removeMember(requestingUserId: string, memberId: string): Promise<void> {

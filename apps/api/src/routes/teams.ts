@@ -11,7 +11,7 @@ import {
 } from "../services/team";
 
 const createInviteSchema = z.object({
-  email: z.string().email().optional().or(z.literal("")),
+  email: z.string().email().max(255).optional().or(z.literal("")),
   role: z.enum(["editor", "viewer"]).default("editor"),
 });
 
@@ -21,6 +21,7 @@ const updateMemberRoleSchema = z.object({
 
 export default async function teamsRoutes(server: FastifyInstance) {
   server.addHook("preValidation", async (request, reply) => {
+    void reply.header("Cache-Control", "private, no-store");
     try {
       await request.jwtVerify();
     } catch (_err) {

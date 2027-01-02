@@ -1,4 +1,4 @@
-import jwt from "@fastify/jwt";
+import { registerTestJwt, signTestJwt } from "../../test/test-auth";
 import Fastify from "fastify";
 import { describe, expect, it, vi } from "vitest";
 const db = vi.hoisted(() => ({ select: vi.fn(), transaction: vi.fn() }));
@@ -45,10 +45,10 @@ describe("saved AI provider verification", () => {
   it("does not echo query parameters when provider insertion fails", async () => {
     db.transaction.mockRejectedValueOnce(new Error("Database query failed with synthetic-test-key-not-a-credential"));
     const server = Fastify();
-    await server.register(jwt, { secret: "synthetic-jwt-test-secret" });
+    registerTestJwt(server);
     await server.register(settingsRoutes);
     try {
-      const token = server.jwt.sign({ sub: "qa-user" });
+      const token = await signTestJwt("qa-user");
       const result = await server.inject({
         method: "POST", url: "/settings/ai-providers", headers: { authorization: `Bearer ${token}` },
         payload: { providerId: "openrouter", providerName: "QA", apiKey: "synthetic-test-key-not-a-credential" },

@@ -1,4 +1,4 @@
-import jwt from "@fastify/jwt";
+import { registerTestJwt, signTestJwt } from "../test/test-auth";
 import Fastify, { type FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -26,7 +26,7 @@ describe("dashboard generation progress", () => {
   beforeEach(async () => {
     vi.resetAllMocks();
     app = Fastify();
-    await app.register(jwt, { secret: "projects-progress-test" });
+    registerTestJwt(app);
     await app.register(projectRoutes);
   });
 
@@ -58,7 +58,7 @@ describe("dashboard generation progress", () => {
     const reply = await app.inject({
       method: "GET",
       url: "/projects",
-      headers: { authorization: `Bearer ${app.jwt.sign({ sub: "owner" })}` },
+      headers: { authorization: `Bearer ${await signTestJwt("owner")}` },
     });
     expect(reply.statusCode).toBe(200);
     expect(reply.json<unknown>()).toEqual({
@@ -77,7 +77,7 @@ describe("dashboard generation progress", () => {
     const reply = await app.inject({
       method: "GET",
       url: "/projects",
-      headers: { authorization: `Bearer ${app.jwt.sign({ sub: "owner" })}` },
+      headers: { authorization: `Bearer ${await signTestJwt("owner")}` },
     });
     expect(reply.statusCode).toBe(200);
     expect(database.selectDistinctOn).not.toHaveBeenCalled();

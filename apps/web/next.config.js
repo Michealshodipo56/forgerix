@@ -54,7 +54,6 @@ const nextConfig = {
   
   // Performance optimizations
   experimental: {
-    optimizeCss: true,
     webVitalsAttribution: ['CLS', 'LCP'],
   },
   
@@ -64,10 +63,11 @@ const nextConfig = {
   // Optimize fonts
   optimizeFonts: true,
   
-  // Image optimization
+  // Only two auth logos use next/image; source assets are already WebP.
+  // Disable the unnecessary built-in optimizer attack surface until the
+  // planned supported Next.js upgrade (the static images still render).
   images: {
-    formats: ['image/webp', 'image/avif'],
-    minimumCacheTTL: 31536000, // 1 year
+    unoptimized: true,
   },
   
   // Compression
