@@ -1,5 +1,7 @@
 "use client";
 
+import { authClient } from "@/lib/auth/client";
+
 import {
   apiCall,
   resolveAssetUrl,
@@ -32,6 +34,15 @@ export interface UserSession {
 
 export function getAvatarUrl(profile: Pick<UserProfile, "avatarUrl">): string | null {
   return resolveAssetUrl(profile.avatarUrl);
+}
+
+function sessionDeviceName(userAgent?: string | null): string {
+  if (!userAgent) return "Unknown device";
+  if (/iPhone|Android|Mobile/i.test(userAgent)) return "Mobile device";
+  if (/Mac OS/i.test(userAgent)) return "Mac";
+  if (/Windows/i.test(userAgent)) return "Windows PC";
+  if (/Linux/i.test(userAgent)) return "Linux";
+  return "Web browser";
 }
 
 export const profileApi = {
@@ -87,19 +98,41 @@ export const profileApi = {
   },
 
   async getSessions(): Promise<UserSession[]> {
-    const res = await apiCall<{ sessions: UserSession[] }>("/auth/sessions");
-    return res.sessions;
+    const [current, sessions] = await Promise.all([
+      authClient.getSession(),
+      authClient.listSessions(),
+    ]);
+    if (current.error || sessions.error || !current.data?.session) {
+      throw new Error("Unable to load your active sessions.");
+    }
+    return (sessions.data ?? []).map((session) => ({
+      id: session.id,
+      deviceName: sessionDeviceName(session.userAgent),
+      ipAddress: session.ipAddress || "Unknown IP",
+      createdAt: new Date(session.createdAt).toISOString(),
+      lastActiveAt: new Date(session.updatedAt).toISOString(),
+      isCurrent: session.id === current.data.session.id,
+    }));
   },
 
   async revokeSession(sessionId: string): Promise<void> {
-    await apiCall(`/auth/sessions/${sessionId}`, { method: "DELETE" });
+    const [current, sessions] = await Promise.all([
+      authClient.getSession(),
+      authClient.listSessions(),
+    ]);
+    if (current.error || sessions.error || !current.data?.session) throw new Error("Unable to verify active sessions.");
+    if (sessionId === current.data.session.id) throw new Error("Use Sign out for your current session.");
+    const session = sessions.data?.find((item) => item.id === sessionId);
+    if (!session) throw new Error("Session no longer exists.");
+    const result = await authClient.revokeSession({ token: session.token });
+    if (result.error || !result.data?.status) throw new Error("Unable to revoke session.");
   },
 
   async revokeOtherSessions(): Promise<number> {
-    const res = await apiCall<{ revoked: number }>("/auth/sessions", {
-      method: "DELETE",
-    });
-    return res.revoked;
+    const sessions = await profileApi.getSessions();
+    const result = await authClient.revokeOtherSessions();
+    if (result.error || !result.data?.status) throw new Error("Unable to revoke sessions.");
+    return sessions.filter((session) => !session.isCurrent).length;
   },
 };
 

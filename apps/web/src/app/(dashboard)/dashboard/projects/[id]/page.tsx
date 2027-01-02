@@ -1,5 +1,6 @@
 "use client";
 
+import { useAuth } from "@/lib/auth";
 import { motion } from "framer-motion";
 import {
   ArrowLeft,
@@ -162,10 +163,11 @@ function readSavedDomains(value: unknown): Domain[] {
 }
 
 export default function ProjectDetailPage() {
+  const accountId = useAuth().user?.id;
   const params = useParams();
   const router = useRouter();
   const { toast } = useToast();
-  const { sessions } = useGeneration();
+  const { sessions, startSession, attachProject, cancelSession } = useGeneration();
 
   const [project, setProject] = useState<Project | null>(null);
   const [documents, setDocuments] = useState<ProjectDocument[]>([]);
@@ -201,6 +203,7 @@ export default function ProjectDetailPage() {
   >("medium");
   const [detailsSaving, setDetailsSaving] = useState(false);
 
+  const [isCancelling, setIsCancelling] = useState(false);
   const [addDocLoading, setAddDocLoading] = useState<string | null>(null);
   const [regenerateAllConfirmOpen, setRegenerateAllConfirmOpen] = useState(false);
   const [regenerateAfterSaveOpen, setRegenerateAfterSaveOpen] = useState(false);
@@ -255,57 +258,8 @@ export default function ProjectDetailPage() {
         progress: normalized.progress,
       });
     } catch {
-      try {
-        const saved =
-          typeof window !== "undefined"
-            ? localStorage.getItem("promptforge_projects")
-            : null;
-        if (saved) {
-          const list = JSON.parse(saved) as {
-            id: string;
-            title?: string;
-            name?: string;
-            description?: string;
-            status?: "draft" | "generating" | "completed" | "failed";
-            progress?: number;
-            createdAt?: string;
-            updatedAt?: string;
-            documents?: {
-              id: string;
-              title: string;
-              content: string;
-              status?: string;
-            }[];
-          }[];
-          const found = list.find((p) => p.id === params.id);
-          if (found) {
-            const localProject: Project = {
-              id: found.id,
-              userId: "local",
-              name: found.title || found.name || "Untitled",
-              description: found.description || "",
-              status: found.status || "completed",
-              progress: found.progress ?? 100,
-              createdAt: found.createdAt || new Date().toISOString(),
-              updatedAt: found.updatedAt || new Date().toISOString(),
-              documentsCount: found.documents?.length || 0,
-            };
-            setProject(localProject);
-            setEditName(localProject.name);
-            setEditDescription(localProject.description);
-            setFacts([]);
-            setConstraintInput("");
-            setGenerationStatus({
-              status:
-                found.status === "generating" ? "running" : "completed",
-              progress: found.progress ?? 100,
-            });
-            return;
-          }
-        }
-      } catch {
-        // ignore
-      }
+      setProject(null);
+      setDocuments([]);
       showToast("Failed to load project", "error");
       router.push("/dashboard");
     } finally {
@@ -316,47 +270,9 @@ export default function ProjectDetailPage() {
   const loadDocuments = useCallback(async () => {
     try {
       const data = await projectsAPI.getProjectDocuments(params.id as string);
-      if (Array.isArray(data) && data.length > 0) {
-        setDocuments(data);
-        return;
-      }
+      setDocuments(Array.isArray(data) ? data : []);
     } catch {
-      // fallback
-    }
-
-    try {
-      const saved =
-        typeof window !== "undefined"
-          ? localStorage.getItem("promptforge_projects")
-          : null;
-      if (saved) {
-        const list = JSON.parse(saved) as {
-          id: string;
-          documents?: {
-            id: string;
-            title: string;
-            content: string;
-            status?: string;
-          }[];
-        }[];
-        const found = list.find((p) => p.id === params.id);
-        if (found?.documents) {
-          const mapped: ProjectDocument[] = found.documents.map((d, index) => ({
-            id: d.id || `doc_${index}`,
-            projectId: params.id as string,
-            documentType: d.id,
-            title: d.title,
-            content: d.content,
-            version: 1,
-            isActive: true,
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString(),
-          }));
-          setDocuments(mapped);
-        }
-      }
-    } catch {
-      // ignore
+      setDocuments([]);
     }
   }, [params.id]);
 
@@ -365,6 +281,21 @@ export default function ProjectDetailPage() {
       void Promise.all([loadProject(), loadDocuments()]);
     }
   }, [params.id, loadProject, loadDocuments]);
+
+  useEffect(() => {
+    if (params.id) void attachProject(params.id as string);
+  }, [params.id, attachProject]);
+
+  const currentSession = sessions[params.id as string];
+  useEffect(() => {
+    if (!currentSession) return;
+    const { jobId, status, progress } = currentSession;
+    setGenerationStatus({ jobId, status: status === "cancelled" ? "idle" : status === "queued" ? "running" : status, progress });
+    setProject(prev => prev ? { ...prev, status: status === "completed" ? "completed" : status === "failed" ? "failed" : status === "cancelled" ? "draft" : "generating", progress } : prev);
+    if (status === "completed" || status === "failed" || status === "cancelled") {
+      void loadDocuments();
+    }
+  }, [currentSession?.jobId, currentSession?.status, currentSession?.progress, loadDocuments]);
 
   const displayDocuments = useMemo(() => {
     if (documents.length > 0) return documents;
@@ -407,7 +338,7 @@ export default function ProjectDetailPage() {
   const handleStartGeneration = async () => {
     if (!project) return;
     try {
-      const genOptions = readAgentGenerationOptions();
+      const genOptions = readAgentGenerationOptions(accountId);
       if (genOptions.configurationError) {
         showToast(genOptions.configurationError, "error");
         return;
@@ -419,6 +350,8 @@ export default function ProjectDetailPage() {
         agentModels: genOptions.agentModels,
         apiKey: genOptions.apiKey,
       });
+      startSession({ projectId: project.id, jobId, idea: project.prompt || project.description, title: project.name, enabledAgents: genOptions.enabledAgents, agentModels: genOptions.agentModels as Record<string, string>, skipNaming: true });
+      setProject(prev => prev ? { ...prev, status: "generating", progress: 0 } : prev);
       setGenerationStatus({
         jobId,
         status: "running",
@@ -444,7 +377,7 @@ export default function ProjectDetailPage() {
     if (!project) return;
     setAddDocLoading(agentType);
     try {
-      const genOptions = readAgentGenerationOptions();
+      const genOptions = readAgentGenerationOptions(accountId);
       if (genOptions.configurationError) {
         showToast(genOptions.configurationError, "error");
         return;
@@ -456,6 +389,8 @@ export default function ProjectDetailPage() {
         agentModels: genOptions.agentModels,
         apiKey: genOptions.apiKey,
       });
+      startSession({ projectId: project.id, jobId, idea: project.prompt || project.description, title: project.name, enabledAgents: [agentType], agentModels: genOptions.agentModels as Record<string, string>, skipNaming: true });
+      setProject(prev => prev ? { ...prev, status: "generating", progress: 0 } : prev);
       setGenerationStatus({
         jobId,
         status: "running",
@@ -1210,6 +1145,12 @@ export default function ProjectDetailPage() {
       {activeTab === "generation" && (
         <section className={styles.panelCard}>
           {generationStatus.jobId && project.status === "generating" ? (
+            <>
+            {currentSession?.jobId && <button type="button" className={styles.outlineSmallBtn} disabled={isCancelling}
+              onClick={() => {
+                setIsCancelling(true);
+                void cancelSession(project.id).catch(() => showToast("Could not stop generation", "error")).finally(() => setIsCancelling(false));
+              }}>{isCancelling ? "Stopping…" : "Stop generation"}</button>}
             <GenerationProgress
               jobId={generationStatus.jobId}
               onComplete={() =>
@@ -1227,6 +1168,7 @@ export default function ProjectDetailPage() {
                 }))
               }
             />
+            </>
           ) : generationStatus.jobId ? (
             <GenerationLogs jobId={generationStatus.jobId} />
           ) : (

@@ -75,50 +75,6 @@ export interface ProjectDocument {
 import { getApiBaseUrl } from "./api/base-url";
 import { getBearerToken } from "./api/client";
 
-// Simple in-memory cache with TTL
-interface CacheEntry<T> {
-  data: T;
-  timestamp: number;
-}
-
-class SimpleCache {
-  private cache = new Map<string, CacheEntry<unknown>>();
-  private readonly TTL = 30000; // 30 seconds cache
-
-  get<T>(key: string): T | null {
-    const entry = this.cache.get(key) as CacheEntry<T> | undefined;
-    if (!entry) return null;
-    
-    // Check if cache is still valid
-    if (Date.now() - entry.timestamp > this.TTL) {
-      this.cache.delete(key);
-      return null;
-    }
-    
-    return entry.data;
-  }
-
-  set<T>(key: string, data: T): void {
-    this.cache.set(key, { data, timestamp: Date.now() });
-  }
-
-  invalidate(pattern?: string): void {
-    if (!pattern) {
-      this.cache.clear();
-      return;
-    }
-    
-    // Invalidate keys matching pattern
-    for (const key of this.cache.keys()) {
-      if (key.includes(pattern)) {
-        this.cache.delete(key);
-      }
-    }
-  }
-}
-
-const cache = new SimpleCache();
-
 type ApiProjectRow = Project & { title?: string };
 
 function normalizeApiProject(row: ApiProjectRow): Project {
@@ -271,15 +227,10 @@ class ProjectsAPI {
   }
 
   async getProject(id: string): Promise<Project> {
-    const cacheKey = `projects:${id}`;
-    const cached = cache.get<Project>(cacheKey);
-    if (cached) return cached;
-    
     const data = await this.request<{ project: ApiProjectRow } | ApiProjectRow>(
       `/projects/${id}`,
     );
     const project = unwrapProjectPayload(data);
-    cache.set(cacheKey, project);
     return project;
   }
 
@@ -295,7 +246,6 @@ class ProjectsAPI {
         scaleTarget: data.scaleTarget ?? "medium",
       }),
     });
-    cache.invalidate("projects:list");
     return unwrapProjectPayload(result as { project: ApiProjectRow } | ApiProjectRow);
   }
 
@@ -307,9 +257,6 @@ class ProjectsAPI {
         body: JSON.stringify(data),
       },
     );
-    // Invalidate both list and specific project cache
-    cache.invalidate('projects:list');
-    cache.invalidate(`projects:${id}`);
     return unwrapProjectPayload(result);
   }
 
@@ -317,17 +264,12 @@ class ProjectsAPI {
     await this.request<void>(`/projects/${id}`, {
       method: "DELETE",
     });
-    // Invalidate both list and specific project cache
-    cache.invalidate('projects:list');
-    cache.invalidate(`projects:${id}`);
   }
 
   async duplicateProject(id: string): Promise<Project> {
     const result = await this.request<Project>(`/projects/${id}/duplicate`, {
       method: "POST",
     });
-    // Invalidate projects list cache
-    cache.invalidate('projects:list');
     return result;
   }
 
@@ -345,6 +287,10 @@ class ProjectsAPI {
       method: "POST",
       body: JSON.stringify(options || {}),
     });
+  }
+
+  async cancelGeneration(jobId: string): Promise<void> {
+    await this.request(`/generation/${jobId}/cancel`, { method: "POST" });
   }
 
   async addMemoryFact(
@@ -376,19 +322,12 @@ class ProjectsAPI {
 
   async getProjectDocuments(
     id: string,
-    options?: { skipCache?: boolean },
+    _options?: { skipCache?: boolean },
   ): Promise<ProjectDocument[]> {
-    const cacheKey = `projects:${id}:documents`;
-    if (!options?.skipCache) {
-      const cached = cache.get<ProjectDocument[]>(cacheKey);
-      if (cached) return cached;
-    }
-
     const data = await this.request<{ data?: ProjectDocument[] } | ProjectDocument[]>(
       `/projects/${id}/documents`,
     );
     const documents = Array.isArray(data) ? data : data.data ?? [];
-    cache.set(cacheKey, documents);
     return documents;
   }
 
@@ -396,32 +335,25 @@ class ProjectsAPI {
     return this.request(`/projects/${id}/generation`);
   }
 
-  async getDocument(projectId: string, documentId: string): Promise<ProjectDocument> {
-    const cacheKey = `documents:${documentId}`;
-    const cached = cache.get<ProjectDocument>(cacheKey);
-    if (cached) return cached;
-    
-    const data = await this.request<ProjectDocument>(`/projects/${projectId}/documents/${documentId}`);
-    cache.set(cacheKey, data);
-    return data;
+  async getDocument(_projectId: string, documentId: string): Promise<ProjectDocument> {
+    const result = await this.request<ProjectDocument | { data: ProjectDocument }>(`/documents/${documentId}`);
+    return "data" in result ? result.data : result;
   }
 
   async updateDocument(
     documentId: string,
     data: { content?: string; title?: string }
   ): Promise<ProjectDocument> {
-    const result = await this.request<ProjectDocument>(`/documents/${documentId}`, {
+    const result = await this.request<ProjectDocument | { data: ProjectDocument }>(`/documents/${documentId}`, {
       method: "PATCH",
       body: JSON.stringify(data),
     });
-    // Invalidate document cache
-    cache.invalidate(`documents:${documentId}`);
-    return result;
+    return "data" in result ? result.data : result;
   }
 
-  async getVersionHistory(projectId: string, documentType: string): Promise<ProjectDocument[]> {
+  async getVersionHistory(projectId: string, documentType: string, title?: string): Promise<ProjectDocument[]> {
     const result = await this.request<ProjectDocument[] | { data?: ProjectDocument[] }>(
-      `/projects/${projectId}/documents/${documentType}/history`
+      `/projects/${projectId}/documents/${documentType}/history${title ? "?title=" + encodeURIComponent(title) : ""}`
     );
     return Array.isArray(result) ? result : result.data ?? [];
   }

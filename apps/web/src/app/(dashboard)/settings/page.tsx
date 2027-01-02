@@ -185,13 +185,16 @@ export default function SettingsPage() {
   // ── Active sessions ─────────────────────────────────────────────────
   const [sessions, setSessions] = useState<UserSession[]>([]);
   const [sessionsLoading, setSessionsLoading] = useState(true);
+  const [sessionsError, setSessionsError] = useState(false);
 
   const loadSessions = useCallback(async () => {
     try {
+      setSessionsError(false);
       const data = await profileApi.getSessions();
       setSessions(data);
     } catch {
-      // Quiet background catch
+      setSessionsError(true);
+      setSessions([]);
     } finally {
       setSessionsLoading(false);
     }
@@ -700,6 +703,8 @@ export default function SettingsPage() {
             <div className={styles.sessionsList}>
               {sessionsLoading ? (
                 <p className={styles.emptyState}>Loading sessions…</p>
+              ) : sessionsError ? (
+                <p className={styles.emptyState} role="alert">Unable to load active sessions. Refresh the page to try again.</p>
               ) : sessions.length === 0 ? (
                 <p className={styles.emptyState}>No active sessions found.</p>
               ) : (

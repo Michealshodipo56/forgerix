@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { settingsService } from "../services/settings";
 import type { 
-  UserSettings, 
+  UserSettings, AIProviderConfig,
   CreateAIProviderRequest, 
   UpdateAIProviderRequest,
   UpdateModelPreferenceRequest 
@@ -70,9 +70,15 @@ const updateModelPreferenceSchema = z.object({
   isActive: z.boolean().optional(),
 });
 
+/** Public provider metadata must never contain raw saved credentials. */
+export function publicAIProvider({ apiKey, hasKey, ...provider }: AIProviderConfig) {
+  return { ...provider, hasKey: hasKey ?? Boolean(apiKey) };
+}
+
 export default async function settingsRoutes(server: FastifyInstance) {
   // Authentication hook for all settings routes
   server.addHook("preValidation", async (request, reply) => {
+    void reply.header("Cache-Control", "private, no-store");
     try {
       await request.jwtVerify();
     } catch (_err) {
@@ -229,11 +235,11 @@ export default async function settingsRoutes(server: FastifyInstance) {
     async (request: FastifyRequest, reply: FastifyReply) => {
       try {
         const user = request.user as { sub: string };
-        const providers = await settingsService.getUserAIProviders(user.sub);
+        const providers = await settingsService.getUserAIProviders(user.sub, false);
 
         return reply.send({
           success: true,
-          data: providers,
+          data: providers.map(publicAIProvider),
         });
       } catch (error) {
         server.log.error(error);
@@ -260,7 +266,7 @@ export default async function settingsRoutes(server: FastifyInstance) {
 
         return reply.code(201).send({
           success: true,
-          data: provider,
+          data: publicAIProvider(provider),
           message: "AI provider created successfully",
         });
       } catch (error) {
@@ -296,7 +302,7 @@ export default async function settingsRoutes(server: FastifyInstance) {
 
         return reply.send({
           success: true,
-          data: provider,
+          data: publicAIProvider(provider),
           message: "AI provider updated successfully",
         });
       } catch (error) {

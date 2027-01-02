@@ -23,6 +23,7 @@ const exportRequestSchema = z.object({
 export default async function exportRoutes(server: FastifyInstance) {
   // Authentication hook for all export routes
   server.addHook("preValidation", async (request, reply) => {
+    void reply.header("Cache-Control", "private, no-store");
     try {
       await request.jwtVerify();
     } catch (_err) {

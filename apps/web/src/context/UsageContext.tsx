@@ -1,5 +1,7 @@
 "use client";
 
+import { useAuth } from "@/lib/auth";
+import { readAccountValue, writeAccountValue } from "@/lib/accountStorage";
 import React, {
   createContext,
   useCallback,
@@ -68,9 +70,9 @@ function sumTokensForMonth(daily: DailyUsage[], month: string): number {
     .reduce((sum, row) => sum + row.tokens, 0);
 }
 
-function loadState(): UsageState {
+function loadState(accountId: string | undefined): UsageState {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = readAccountValue("local", STORAGE_KEY, accountId);
     if (!raw) {
       return { daily: [], tokensUsed: 0, cycleMonth: currentCycleMonth() };
     }
@@ -88,15 +90,16 @@ function loadState(): UsageState {
   }
 }
 
-function persist(state: UsageState) {
+function persist(accountId: string | undefined, state: UsageState) {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    writeAccountValue("local", STORAGE_KEY, accountId, JSON.stringify(state));
   } catch (e) {
     console.error("Failed to save usage", e);
   }
 }
 
 export function UsageProvider({ children }: { children: React.ReactNode }) {
+  const accountId = useAuth().user?.id;
   const [state, setState] = useState<UsageState>({
     daily: [],
     tokensUsed: 0,
@@ -105,9 +108,9 @@ export function UsageProvider({ children }: { children: React.ReactNode }) {
   const [isLoaded, setIsLoaded] = useState(false);
 
   useEffect(() => {
-    setState(loadState());
+    setState(loadState(accountId));
     setIsLoaded(true);
-  }, []);
+  }, [accountId]);
 
   const recordUsage = useCallback((params: RecordUsageParams) => {
     const key = toDateKey(params.at);
@@ -131,10 +134,10 @@ export function UsageProvider({ children }: { children: React.ReactNode }) {
         cycleMonth: month,
         tokensUsed: sumTokensForMonth(daily, month),
       };
-      persist(next);
+      persist(accountId, next);
       return next;
     });
-  }, []);
+  }, [accountId]);
 
   const recordGeneration = useCallback(
     (opts: { documentsText: string; taskCount: number; at?: string | Date }) => {

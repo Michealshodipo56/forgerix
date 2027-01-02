@@ -18,3 +18,21 @@ This change updates both the web app and the Oracle API. The inbox uses the exis
 6. Sign in to another disposable user in the same browser. Verify the inbox, mark-as-read and clear actions remain isolated. Review mobile layout, controlled password recovery, and OAuth round trips before public launch.
 
 Public share links and paid plans are not enabled by this release. Generated document ZIP files go directly to the device share sheet (or download for manual sharing); no public share link is created.
+
+## Provider-key protection (January QA)
+
+Provider metadata APIs return a `hasKey` indicator instead of any raw saved key. Saved-key verification calls the selected provider's model-list endpoint and does not generate text. Public project-link API routes now explicitly return HTTP 410; local ZIP/text sharing remains supported.
+
+**Existing deployments:** `user_ai_providers.api_key` historically contained base64, not authenticated encryption. A shared, stable 32-byte key encoded as exactly 64 hex characters is required for new AES-256-GCM writes. Configure `SETTINGS_ENCRYPTION_KEY` with the **same** securely generated value on every API host sharing the database (Render and Oracle), and ensure all hosts have this release before enabling SETTINGS_ENCRYPTION_WRITE_V1=true or migrating any legacy records. Never put that value into Git, client variables, logs, or reports. Without it, legacy credential reads/writes remain compatible; do not describe them as encrypted.
+
+Create a database backup and verify it can be restored before running the migration. Disable key changes during the maintenance window. From `apps/api`, using the existing secure database connection and configured shared key, run:
+
+```bash
+npx tsx src/scripts/migrate-provider-keys.ts
+# After reviewing the counts, explicitly apply:
+npx tsx src/scripts/migrate-provider-keys.ts --apply
+# Re-run dry-run: legacyRows should be zero.
+npx tsx src/scripts/migrate-provider-keys.ts
+```
+
+Only row counts are printed. Each write is authenticated to the account and provider; a concurrent edit aborts the transaction. Confirm an existing test credential still lists its intended provider's models after migrating. Do not deploy a pre-encryption API against migrated rows; rollback requires an encryption-aware release or coordinated restore. Repository export has its own distinct `REPOSITORY_TOKEN_ENCRYPTION_KEY` requirement.

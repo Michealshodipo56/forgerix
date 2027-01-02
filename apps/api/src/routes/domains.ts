@@ -1,11 +1,11 @@
 import type { FastifyInstance, FastifyRequest, FastifyReply } from "fastify";
 import { z } from "zod";
 
-import { checkDomainsAvailability } from "../services/domains/rdap-client";
+import { checkDomainsAvailability, isSearchDomain } from "../services/domains/rdap-client";
 
 const checkSchema = z.object({
   domains: z
-    .array(z.string().trim().min(3).max(253).regex(/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i, "must be a valid domain"))
+    .array(z.string().trim().min(3).max(253).refine(isSearchDomain, "must be a valid second-level domain (for example, example.com)"))
     .min(1)
     .max(40),
 });

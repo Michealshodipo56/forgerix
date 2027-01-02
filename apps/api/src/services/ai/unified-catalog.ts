@@ -82,7 +82,7 @@ export async function listModels(key: string, provider: SupportedProvider): Prom
 
 
 async function credentials(userId?: string) {
-  const saved = userId ? await settingsService.getUserAIProviders(userId) : [];
+  const saved = userId ? await settingsService.getUserAIProviders(userId, true) : [];
   const account = saved.flatMap(p => p.isEnabled && p.apiKey && isSupportedProvider(p.providerId)
     ? [{ source: "account" as const, credentialId: p.id, provider: p.providerId, apiKey: p.apiKey }] : []);
   const platform = listServerProviderConfigs().map(p => ({ ...p, source: "server" as const, credentialId: p.provider }));

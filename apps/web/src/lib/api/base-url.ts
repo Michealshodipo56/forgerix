@@ -203,6 +203,8 @@ if (typeof window !== "undefined" && !shouldUseDevApiProxy()) {
 
         return response;
       } catch (err) {
+        // Cancellation is intentional and must not wake or replay on fallback.
+        if (init?.signal?.aborted || (input instanceof Request && input.signal.aborted)) throw err;
         const fallbackResponse = await tryFallback();
         if (fallbackResponse) {
           return fallbackResponse;

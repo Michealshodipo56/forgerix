@@ -1,5 +1,8 @@
 "use client";
 
+import { useAuth } from "@/lib/auth";
+import { readAccountValue, writeAccountValue } from "@/lib/accountStorage";
+import { parseDirectDomainSearch, SEARCH_TLDS as TLD_OPTIONS } from "@/lib/directDomainSearch";
 import { useAvailableModels } from "@/hooks/useAvailableModels";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -48,7 +51,7 @@ interface WatchlistItem {
 }
 
 // ── Static Data ───────────────────────────────────────────────────────────────
-const TLD_OPTIONS = [".com", ".io", ".ai", ".dev", ".app", ".co", ".xyz", ".tech", ".net", ".org"];
+
 
 const MARKET_TRENDS = [
   { label: "ai extensions", value: 12.4, color: "#5b42f3" },
@@ -78,10 +81,10 @@ const RESULT_COUNT_OPTIONS = [8, 12, 16, 20];
 // ── Watchlist persistence ────────────────────────────────────────────────────
 const WATCHLIST_KEY = "promptforge_domain_watchlist";
 
-function loadWatchlist(): WatchlistItem[] {
+function loadWatchlist(accountId: string | undefined): WatchlistItem[] {
   if (typeof window === "undefined") return [];
   try {
-    const raw = localStorage.getItem(WATCHLIST_KEY);
+    const raw = readAccountValue("local", WATCHLIST_KEY, accountId);
     if (!raw) return [];
     const parsed = JSON.parse(raw) as WatchlistItem[];
     return Array.isArray(parsed) ? parsed : [];
@@ -90,9 +93,9 @@ function loadWatchlist(): WatchlistItem[] {
   }
 }
 
-function persistWatchlist(list: WatchlistItem[]) {
+function persistWatchlist(accountId: string | undefined, list: WatchlistItem[]) {
   try {
-    localStorage.setItem(WATCHLIST_KEY, JSON.stringify(list));
+    writeAccountValue("local", WATCHLIST_KEY, accountId, JSON.stringify(list));
   } catch {
     /* storage unavailable — skip */
   }
@@ -147,6 +150,7 @@ function namecheapUrl(domain: string): string {
 
 // ── Main Component ─────────────────────────────────────────────────────────────
 export default function DomainsPage() {
+  const accountId = useAuth().user?.id;
   const { showToast } = useToast();
 
   const [activeTab, setActiveTab] = useState<"direct" | "brainstorm">("direct");
@@ -157,13 +161,13 @@ export default function DomainsPage() {
   const [showWatchlistAll, setShowWatchlistAll] = useState(false);
 
   useEffect(() => {
-    setWatchlist(loadWatchlist());
+    setWatchlist(loadWatchlist(accountId));
     setWatchlistLoaded(true);
-  }, []);
+  }, [accountId]);
 
   useEffect(() => {
-    if (watchlistLoaded) persistWatchlist(watchlist);
-  }, [watchlist, watchlistLoaded]);
+    if (watchlistLoaded) persistWatchlist(accountId, watchlist);
+  }, [watchlist, watchlistLoaded, accountId]);
 
   const isSaved = (domain: string) => watchlist.some((w) => w.domain === domain);
 
@@ -225,17 +229,21 @@ export default function DomainsPage() {
   // ── Direct Search handlers ──
   const handleDirectSearch = async (e: React.FormEvent) => {
     e.preventDefault();
-    const base = searchQuery.trim().toLowerCase().replace(/[^a-z0-9-]/g, "");
-    if (!base || isSearching) return;
-
+    if (isSearching) return;
+    const search = parseDirectDomainSearch(searchQuery, selectedTLD);
+    if (!search) {
+      setHasSearched(false);
+      setSearchError("Enter a valid name or complete domain using a supported extension (for example, example.com).");
+      return;
+    }
+    const { base, tld, domains } = search;
+    setSelectedTLD(tld);
+    setSearchQuery(base);
     setIsSearching(true);
     setSearchError(null);
     setHasSearched(false);
 
     try {
-      const alternateTlds = TLD_OPTIONS.filter((t) => t !== selectedTLD).slice(0, 5);
-      const domains = [`${base}${selectedTLD}`, ...alternateTlds.map((t) => `${base}${t}`)];
-
       const { data } = await domainsApi.check(domains);
       const mapped: DomainResult[] = data.map((d) => ({
         id: d.domain,
@@ -244,7 +252,7 @@ export default function DomainsPage() {
         price: d.price,
         priceLabel:
           d.available === true
-            ? d.price || "See price at registrar"
+            ? d.price ? "~" + d.price + " typical" : "See price at registrar"
             : d.available === false
               ? "Taken"
               : "Not directly verifiable",
@@ -1106,7 +1114,7 @@ function CandidatePreviewModal({
                     />
                     <span className={styles.previewDomainName}>{d.domain}</span>
                     <span className={styles.previewDomainPrice}>
-                      {isAvailable ? d.price || "—" : isTaken ? "Taken" : "Not verified"}
+                      {isAvailable ? d.price ? "~" + d.price + " typical" : "—" : isTaken ? "Taken" : "Not verified"}
                     </span>
                     {isAvailable ? (
                       <a

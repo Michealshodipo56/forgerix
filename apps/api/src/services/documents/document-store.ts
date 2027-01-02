@@ -1,5 +1,6 @@
 import { db } from "../../db";
-import { documents } from "../../db/schema";
+import { and, eq, max, ne } from "drizzle-orm";
+import { documents, generationJobs, projects } from "../../db/schema";
 import type { AgentType } from "../pipeline/types";
 
 export interface CreateDocumentInput {
@@ -22,22 +23,38 @@ export class DocumentStore {
    * Store a generated document
    */
   async storeDocument(input: CreateDocumentInput) {
-    const [document] = await db
-      .insert(documents)
-      .values({
+    // Serialize versions per project. The old implementation inserted every
+    // regenerated document as active v1, leaving multiple "current" copies.
+    // Title distinguishes the three legacy analysis documents that share a type.
+    return db.transaction(async tx => {
+      await tx.select({ id: projects.id }).from(projects)
+        .where(eq(projects.id, input.projectId)).for("update");
+      if (input.jobId) {
+        const [job] = await tx.select({ status: generationJobs.status }).from(generationJobs)
+          .where(and(eq(generationJobs.id, input.jobId), eq(generationJobs.projectId, input.projectId))).limit(1);
+        if (job?.status !== "running") throw new Error("Generation is no longer running.");
+      }
+      const scope = and(
+        eq(documents.projectId, input.projectId),
+        eq(documents.documentType, input.documentType as typeof documents.documentType.enumValues[number]),
+        eq(documents.title, input.title),
+      );
+      const [current] = await tx.select({ version: max(documents.version) }).from(documents).where(scope);
+      const version = Math.max(input.version ?? 1, Number(current?.version ?? 0) + 1);
+      await tx.update(documents).set({ isActive: false }).where(scope);
+      const [document] = await tx.insert(documents).values({
         projectId: input.projectId,
         jobId: input.jobId,
         agentExecutionId: input.agentExecutionId,
-        documentType: input.documentType as any,
+        documentType: input.documentType as typeof documents.documentType.enumValues[number],
         title: input.title,
         content: input.content,
         metadata: input.metadata || {},
-        version: input.version || 1,
+        version,
         isActive: true,
-      })
-      .returning();
-
-    return document;
+      }).returning();
+      return document;
+    });
   }
 
   /**
@@ -874,12 +891,13 @@ ${output.pagination_strategy}
    * The active document is the current version shown by the viewer, not
    * history. A first-generation document therefore correctly returns [].
    */
-  async getVersionHistory(projectId: string, documentType: string) {
+  async getVersionHistory(projectId: string, documentType: string, title?: string) {
     return db.query.documents.findMany({
       where: (docs, { eq, and }) =>
         and(
           eq(docs.projectId, projectId),
           eq(docs.documentType, documentType as any),
+          ...(title ? [eq(docs.title, title)] : []),
           eq(docs.isActive, false),
         ),
       orderBy: (docs, { desc }) => [desc(docs.version), desc(docs.createdAt)],
@@ -890,30 +908,26 @@ ${output.pagination_strategy}
    * Restore a specific document version.
    * Deactivates the current active version, then marks the target document as active.
    */
-  async restoreVersion(documentId: string, projectId: string, documentType: string) {
-    const { eq, and, ne } = await import("drizzle-orm");
-
-    // Deactivate all other versions of this doc type for this project
-    await db
-      .update(documents)
-      .set({ isActive: false, updatedAt: new Date() })
-      .where(
-        and(
-          eq(documents.projectId, projectId),
-          eq(documents.documentType, documentType as any),
-          ne(documents.id, documentId)
-        )
+  async restoreVersion(documentId: string, projectId: string, documentType: string, title: string) {
+    return db.transaction(async tx => {
+      await tx.select({ id: projects.id }).from(projects)
+        .where(eq(projects.id, projectId)).for("update");
+      const scope = and(
+        eq(documents.projectId, projectId),
+        eq(documents.documentType, documentType as typeof documents.documentType.enumValues[number]),
+        eq(documents.title, title),
       );
-
-    // Activate the target version
-    const [restored] = await db
-      .update(documents)
-      .set({ isActive: true, updatedAt: new Date() })
-      .where(eq(documents.id, documentId))
-      .returning();
-
-    return restored;
+      const target = and(scope, eq(documents.id, documentId));
+      const [existing] = await tx.select({ id: documents.id }).from(documents).where(target);
+      if (!existing) throw new Error("Document version not found");
+      await tx.update(documents).set({ isActive: false, updatedAt: new Date() })
+        .where(and(scope, ne(documents.id, documentId)));
+      const [restored] = await tx.update(documents).set({ isActive: true, updatedAt: new Date() })
+        .where(target).returning();
+      return restored;
+    });
   }
+
 
 
   /**

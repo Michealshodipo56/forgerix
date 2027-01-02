@@ -23,6 +23,7 @@ export default async function documentRoutes(server: FastifyInstance) {
   // belongs to a specific project — require the caller to be signed in and
   // to own that project before touching it.
   server.addHook("preValidation", async (request, reply) => {
+    void reply.header("Cache-Control", "private, no-store");
     try {
       await request.jwtVerify();
     } catch (_err) {
@@ -209,7 +210,8 @@ export default async function documentRoutes(server: FastifyInstance) {
         };
         await assertProjectOwnership(projectId, user.sub);
 
-        const history = await documentStore.getVersionHistory(projectId, documentType);
+        const { title } = request.query as { title?: string };
+        const history = await documentStore.getVersionHistory(projectId, documentType, title);
 
         return reply.send({
           success: true,
@@ -249,7 +251,7 @@ export default async function documentRoutes(server: FastifyInstance) {
         const restored = await documentStore.restoreVersion(
           documentId,
           existing.projectId,
-          existing.documentType
+          existing.documentType, existing.title
         );
 
         return reply.send({ success: true, data: restored });

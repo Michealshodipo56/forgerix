@@ -93,7 +93,7 @@ export default async function generationRoutes(server: FastifyInstance) {
           .innerJoin(generationJobs, eq(agentExecutions.jobId, generationJobs.id))
           .innerJoin(projects, eq(generationJobs.projectId, projects.id)).where(where),
       ]);
-      reply.header("Cache-Control", "private, no-store");
+      void reply.header("Cache-Control", "private, no-store");
       return reply.send({ success: true, data: { since: since.toISOString(), asOf: now.toISOString(), daily, breakdown: breakdown.map(row => ({ ...row, name: agentScheduler.getAgentDisplayName(row.agent) })), recent: recent.map(row => ({ ...row, name: agentScheduler.getAgentDisplayName(row.agent) })), totals: { ...totals[0], averageDurationMs: totals[0]?.averageDurationMs == null ? null : Number(totals[0].averageDurationMs) } } });
     } catch (error) {
       if (error instanceof AuthError) return reply.code(401).send({ success: false, error: "Unauthorized" });
@@ -102,12 +102,8 @@ export default async function generationRoutes(server: FastifyInstance) {
     }
   });
 
-  // All routes here operate on a generation job and require the caller to
-  // own the job's parent project. Auth is applied per-route (not via a
-  // shared preValidation hook) because the SSE progress route can't carry
-  // an Authorization header — EventSource has no custom-header support —
-  // so it verifies a token passed as a query param instead of the header
-  // every other route uses.
+  // Each job route verifies ownership. Current clients send bearer auth for
+  // streaming as well; query tokens remain temporarily compatible with old clients.
 
   /**
    * Get generation job status
@@ -134,52 +130,50 @@ export default async function generationRoutes(server: FastifyInstance) {
   });
 
   /**
-   * Stream generation progress via Server-Sent Events (SSE)
-   * GET /api/v1/generation/:jobId/progress?token=<bearer access token>
+   * Stream generation progress via Server-Sent Events (SSE).
+   * Current clients send an Authorization header, never a credential in the URL.
    */
   await server.get("/generation/:jobId/progress", async (request: FastifyRequest, reply: FastifyReply) => {
     try {
       const { jobId } = request.params as { jobId: string };
       const { token } = request.query as { token?: string };
-
-      if (!token) {
-        return reply.code(401).send({ success: false, error: "Missing token" });
-      }
-      const user = await verifyNeonAuthToken(token);
+      if (!request.headers.authorization && !token) throw new AuthError();
+      const user = request.headers.authorization ? await requireAuth(request) : await verifyNeonAuthToken(token ?? "");
       await assertJobOwnership(jobId, user.sub);
-
-      const job = await queueManager.getJob(jobId);
-      if (!job) {
-        return reply.code(404).send({ success: false, error: "Job not found" });
-      }
-
-      reply.raw.writeHead(200, {
-        "Content-Type": "text/event-stream",
-        "Cache-Control": "no-cache",
-        "Connection": "keep-alive",
-      });
-
       const initialStatus = await orchestrator.getJobStatus(jobId);
-      if (initialStatus) {
-        reply.raw.write(`data: ${JSON.stringify(initialStatus)}\n\n`);
+      if (!initialStatus) return reply.code(404).send({ success: false, error: "Job not found" });
+
+      // Fastify's CORS hook has already set the allowed origin. Preserve its
+      // headers while hijacking the response for a long-lived raw stream.
+      void reply.header("Content-Type", "text/event-stream; charset=utf-8");
+      void reply.header("Cache-Control", "private, no-store");
+      void reply.header("X-Accel-Buffering", "no");
+      const headers = reply.getHeaders();
+      void reply.hijack();
+      for (const [name, value] of Object.entries(headers)) {
+        if (value !== undefined) reply.raw.setHeader(name, value);
+      }
+      reply.raw.writeHead(200);
+      reply.raw.write(`data: ${JSON.stringify(initialStatus)}\n\n`);
+      const terminal = (status: string) => ["completed", "failed", "cancelled"].includes(status);
+      if (terminal(initialStatus.status)) {
+        reply.raw.end();
+        return;
       }
 
       const unsubscribe = orchestrator.subscribeToProgress(jobId, (update) => {
+        if (reply.raw.destroyed || reply.raw.writableEnded) return;
         reply.raw.write(`data: ${JSON.stringify(update)}\n\n`);
-        if (update.status === "completed" || update.status === "failed" || update.status === "cancelled") {
-          reply.raw.end();
-        }
+        if (terminal(update.status)) reply.raw.end();
       });
-
-      request.raw.on("close", () => {
-        unsubscribe();
-      });
+      reply.raw.once("close", unsubscribe);
+      reply.raw.once("finish", unsubscribe);
     } catch (error) {
-      if (error instanceof JobForbiddenError) {
-        return reply.code(403).send({ success: false, error: "Forbidden" });
+      if (!(error instanceof AuthError || error instanceof JobNotFoundError || error instanceof JobForbiddenError)) {
+        server.log.warn("Unable to open authorized generation stream");
       }
-      server.log.error(error);
-      return reply.code(401).send({ success: false, error: "Unauthorized" });
+      if (reply.sent) return;
+      return sendJobError(reply, error instanceof JobForbiddenError || error instanceof JobNotFoundError ? error : new AuthError());
     }
   });
 

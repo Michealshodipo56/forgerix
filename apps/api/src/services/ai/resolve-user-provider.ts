@@ -17,7 +17,7 @@ export async function resolveAiProvider(
   userId: string,
 ): Promise<AIProvider> {
   try {
-    const providers = await settingsService.getUserAIProviders(userId);
+    const providers = await settingsService.getUserAIProviders(userId, true);
     const usable = providers.find((p) => p.isEnabled && p.isDefault && p.apiKey)
       || providers.find((p) => p.isEnabled && p.apiKey);
 
