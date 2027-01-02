@@ -3,6 +3,7 @@ import type { ProjectContext } from "../pipeline/types";
 
 import type { AnalyzerOutput } from "./analyzer-agent";
 import type { BusinessAnalysisOutput } from "./business-analysis-agent";
+import { ARCHITECTURE_SECTIONS, ArchitectureDocumentFormatError, readArchitectureHandoff, readArchitectureSections, validateArchitectureMarkdown } from "./architecture-markdown";
 import { planningHandoff } from "./planning-evidence";
 import { loadAgentPrompt } from "./load-agent-prompt";
 import type { PRDOutput } from "./prd-agent";
@@ -168,7 +169,9 @@ ${prdDocument}
 
 INSTRUCTIONS:
 Using the PRD and Business Analysis above as the validated source of product requirements and business decisions, design the complete System Architecture for ${input.projectName} following the required structure and every rule in your system prompt. Derive every architectural decision from these actual requirements — no generic template architecture.
-Begin the architecture document immediately in Markdown:`;
+Use all these main headings (numbering and Markdown emphasis are optional; the section meanings and final handoff are required):
+${ARCHITECTURE_SECTIONS.map((heading, i) => "## " + (i === ARCHITECTURE_SECTIONS.length - 1 ? "" : (i + 1) + ". ") + heading).join("\n")}
+For small projects, keep each section to 2–5 specific bullets or a short paragraph; explicitly explain why an optional capability is not required instead of inventing it. Preserve every required handoff label and concrete decision, including the actual architectural style and component boundaries. Do not include a legacy JSON schema, arbitrary library counts, or additional commentary. Begin the architecture document immediately in Markdown:`;
   }
 
   private summarizeBusinessAnalysis(business: BusinessAnalysisOutput): string {
@@ -231,12 +234,18 @@ ${prd.out_of_scope.map((r) => `- ${r}`).join("\n")}`;
     );
 
     // Parse the response (supports both Markdown document and JSON fallback)
-    const output = this.parseOutput(response.content);
-
-    // Validate the output
-    this.validateOutput(output);
-
-    return output;
+    try {
+      const output = this.parseOutput(response.content);
+      // A complete Markdown architecture has a different contract from the
+      // legacy JSON fixture. Never reject actual prose over arbitrary JSON list/sentence counts.
+      if (!output.rawMarkdown) this.validateOutput(output);
+      return output;
+    } catch (error) {
+      if (error instanceof ArchitectureDocumentFormatError) {
+        console.warn(`[architecture] validation=${error.diagnostic} fields=${error.missing.join("|")}`);
+      }
+      throw error;
+    }
   }
 
   /**
@@ -244,15 +253,15 @@ ${prd.out_of_scope.map((r) => `- ${r}`).join("\n")}`;
    */
   private parseOutput(content: string): ArchitectureOutput {
     try {
-      const trimmed = content.trim();
+      const trimmed = content.trim().replace(/^```(?:markdown|md)\s*([\s\S]*?)\s*```$/i, "$1").trim();
 
       // 1. Check if the response is JSON (e.g. legacy/mock tests)
       let jsonText = trimmed;
-      const codeBlockMatch = jsonText.match(/```(?:json)?\s*([\s\S]*?)\s*```/);
+      const codeBlockMatch = jsonText.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/);
       if (codeBlockMatch && codeBlockMatch[1]) {
         jsonText = codeBlockMatch[1];
       }
-      const jsonMatch = jsonText.match(/\{[\s\S]*\}/);
+      const jsonMatch = jsonText.match(/^\{[\s\S]*\}$/);
       if (jsonMatch && jsonMatch[0]) {
         try {
           const parsed = JSON.parse(jsonMatch[0]);
@@ -314,8 +323,10 @@ ${prd.out_of_scope.map((r) => `- ${r}`).join("\n")}`;
       }
 
       // 2. Parse as Markdown Document
+      validateArchitectureMarkdown(trimmed);
       return this.parseMarkdownOutput(trimmed);
     } catch (error) {
+      if (error instanceof ArchitectureDocumentFormatError) throw error;
       throw new Error(
         `Failed to parse Architecture output: ${error instanceof Error ? error.message : "Unknown error"}`
       );
@@ -324,88 +335,36 @@ ${prd.out_of_scope.map((r) => `- ${r}`).join("\n")}`;
 
   /**
    * Parse the full markdown architecture document into the structured
-   * ArchitectureOutput fields downstream agents and validateOutput() expect,
+   * ArchitectureOutput fields used by older downstream agents,
    * while keeping the full document as rawMarkdown for display/storage.
    */
   private parseMarkdownOutput(markdown: string): ArchitectureOutput {
-    const overviewSection = this.extractSectionText(markdown, "Architecture Overview");
-    const systemArchSection = this.extractSectionText(markdown, "System Architecture");
-    const externalIntegrationsSection = this.extractSectionText(markdown, "External Integrations");
-    const authSection = this.extractSectionText(markdown, "Authentication\\s*&?\\s*Authorization Architecture");
-    const dataSection = this.extractSectionText(markdown, "Data Architecture");
-    const deploymentSection = this.extractSectionText(markdown, "Deployment Architecture");
-    const scalabilitySection = this.extractSectionText(markdown, "Scalability Considerations");
-    const securitySection = this.extractSectionText(markdown, "Security Architecture");
-    const decisionsSection = this.extractSectionText(markdown, "Architecture Decisions\\s*&?\\s*Trade-?offs");
+    const sections = readArchitectureSections(markdown);
+    const overviewSection = sections.get("Architecture Overview") ?? "";
+    const systemArchSection = sections.get("System Architecture") ?? "";
+    const externalIntegrationsSection = sections.get("External Integrations") ?? "";
+    const authSection = sections.get("Authentication & Authorization Architecture") ?? "";
+    const dataSection = sections.get("Data Architecture") ?? "";
+    const deploymentSection = sections.get("Deployment Architecture") ?? "";
+    const scalabilitySection = sections.get("Scalability Considerations") ?? "";
+    const securitySection = sections.get("Security Architecture") ?? "";
+    const decisionsSection = sections.get("Architecture Decisions & Trade-offs") ?? "";
+    const handoff = readArchitectureHandoff(sections.get("Key Inputs for Downstream Planning") ?? "");
 
-    const architecturePattern =
-      this.findPatternMention(overviewSection) || this.findPatternMention(markdown) || "Modular Monolith";
-
-    const decisionRationale = this.ensureSentenceCount(
-      this.getFirstNSentences(overviewSection, 3) || overviewSection,
-      2,
-      3,
-    );
-
-    let internalComponents = this.extractBulletPoints(systemArchSection).map((b) =>
-      b.split(/[:\-—]/)[0]?.trim() || b,
-    );
-    internalComponents = Array.from(new Set(internalComponents.filter(Boolean)));
-    if (internalComponents.length < 3) {
-      internalComponents = [
-        ...internalComponents,
-        "Web Client",
-        "Application API",
-        "Data Store",
-      ].slice(0, Math.max(3, internalComponents.length));
-    }
-    if (internalComponents.length > 6) internalComponents = internalComponents.slice(0, 6);
-
-    let externalServices = this.extractBulletPoints(externalIntegrationsSection).map((b) =>
-      b.split(/[:\-—]/)[0]?.trim() || b,
-    );
-    externalServices = Array.from(new Set(externalServices.filter(Boolean)));
-    if (externalServices.length === 0) {
-      externalServices = ["No external services required for MVP"];
-    }
-
-    let bottlenecks = this.extractBulletPoints(scalabilitySection);
-    if (bottlenecks.length < 3) {
-      bottlenecks = [
-        ...bottlenecks,
-        "Database read/write load as the primary data grows",
-        "AI provider latency and rate limits during peak usage",
-        "Single-instance application server under concurrent load",
-      ].slice(0, Math.max(3, bottlenecks.length));
-    }
-    if (bottlenecks.length > 5) bottlenecks = bottlenecks.slice(0, 5);
-
-    let mitigationStrategies = this.extractLabeledBullets(decisionsSection, "Trade-off");
-    if (mitigationStrategies.length < 3) {
-      mitigationStrategies = [
-        ...mitigationStrategies,
-        "Add read replicas / query caching once database load becomes the bottleneck",
-        "Queue and retry AI provider calls instead of blocking the request",
-        "Scale the application server horizontally behind a load balancer",
-      ].slice(0, Math.max(3, mitigationStrategies.length));
-    }
-    if (mitigationStrategies.length > 5) mitigationStrategies = mitigationStrategies.slice(0, 5);
-
-    let securityConsiderations = this.extractBulletPoints(securitySection);
-    if (securityConsiderations.length < 5) {
-      securityConsiderations = [
-        ...securityConsiderations,
-        "HTTPS enforced on all connections",
-        "User input validated at every API boundary",
-        "Resource access scoped to the requesting user's own data",
-        "Secrets and credentials stored outside application code",
-        "Authentication tokens verified on every protected request",
-      ].slice(0, Math.max(5, securityConsiderations.length));
-    }
-    if (securityConsiderations.length > 8) securityConsiderations = securityConsiderations.slice(0, 8);
+    const architecturePattern = handoff.get("Architectural Style") ?? this.findPatternMention(overviewSection) ?? "See Architecture Overview";
+    const decisionRationale = this.getFirstNSentences(overviewSection, 3) || overviewSection;
+    const actualComponents = this.extractBulletPoints(systemArchSection);
+    const internalComponents = actualComponents.length ? actualComponents : [handoff.get("Core Components") ?? systemArchSection];
+    const externalServices = this.extractBulletPoints(externalIntegrationsSection);
+    if (!externalServices.length) externalServices.push(handoff.get("External Integrations") ?? externalIntegrationsSection);
+    const bottlenecks = this.extractBulletPoints(scalabilitySection);
+    if (!bottlenecks.length) bottlenecks.push(scalabilitySection);
+    const mitigationStrategies = this.extractLabeledBullets(decisionsSection, "Trade-off");
+    const securityConsiderations = this.extractBulletPoints(securitySection);
+    if (!securityConsiderations.length) securityConsiderations.push(securitySection);
 
     const authStrategy =
-      this.getFirstNSentences(authSection, 1) || "Token-based authentication (see Authentication & Authorization Architecture)";
+      this.getFirstNSentences(authSection, 1) || authSection;
     const authImplementation =
       this.extractChosenValue(decisionsSection, ["auth", "identity", "session"]) ||
       this.getFirstNSentences(authSection.split("\n").slice(1).join("\n"), 1) ||
@@ -418,7 +377,7 @@ ${prd.out_of_scope.map((r) => `- ${r}`).join("\n")}`;
     const databaseCaching =
       this.extractChosenValue(decisionsSection, ["cache", "caching"]) ||
       this.findTechMention(dataSection, ["cache", "redis", "memcached"]) ||
-      "Not required at MVP — see Data Architecture section";
+      "See Data Architecture for caching requirements";
 
     const frontendFramework =
       this.extractChosenValue(decisionsSection, ["frontend", "client", "ui framework"]) ||
@@ -443,7 +402,7 @@ ${prd.out_of_scope.map((r) => `- ${r}`).join("\n")}`;
     const storageFiles =
       this.extractChosenValue(decisionsSection, ["storage", "object storage", "file storage"]) ||
       this.findTechMention(markdown, ["object storage", "file storage", "s3", "blob storage"]) ||
-      "No file/object storage required for MVP";
+      "See Data Architecture for file storage requirements";
 
     const hosting =
       this.extractChosenValue(decisionsSection, ["hosting", "deployment"]) ||
@@ -454,54 +413,29 @@ ${prd.out_of_scope.map((r) => `- ${r}`).join("\n")}`;
       "See Deployment Architecture section";
     const monitoring =
       this.findTechMention(markdown, ["monitoring", "metrics", "observability"]) ||
-      "Application logs and error tracking (see Observability section)";
+      "See Observability section";
     const logging =
       this.findTechMention(markdown, ["logging", "log aggregation"]) ||
-      "Structured application logs (see Observability section)";
+      "See Observability section";
 
     const scalingApproach =
       this.getFirstNSentences(scalabilitySection, 2) ||
-      "Start on a single instance; scale the bottleneck component identified above once it's actually reached";
-
-    // The new architecture prompt deliberately doesn't enumerate specific
-    // frontend/backend libraries (Section 8 covers meaningful choices only,
-    // not a shopping list), so these are generic implementation-detail
-    // placeholders rather than extracted from the document.
-    const frontendLibraries = this.dedupeAndPad(
-      [],
-      ["Form handling library", "HTTP client", "UI component library", "Client-side validation"],
-      4,
-      6,
-    );
-    const backendLibraries = this.dedupeAndPad(
-      [],
-      [
-        "Input validation library",
-        "ORM / query builder",
-        "Authentication middleware",
-        "Logging library",
-        "Environment/config loader",
-      ],
-      5,
-      8,
-    );
+      scalabilitySection;
 
     return {
       rawMarkdown: markdown,
       architecture_pattern: architecturePattern,
-      decision_rationale:
-        decisionRationale ||
-        "This architecture was chosen as the simplest option that satisfies the PRD's functional and non-functional requirements. See the Architecture Overview section for full reasoning.",
+      decision_rationale: decisionRationale,
       frontend: {
         framework: frontendFramework,
-        libraries: frontendLibraries,
+        libraries: [],
         state_management: frontendStateManagement,
         styling: frontendStyling,
       },
       backend: {
         runtime: backendRuntime,
         framework: backendFramework,
-        libraries: backendLibraries,
+        libraries: [],
       },
       database: {
         primary: databasePrimary,
@@ -531,34 +465,6 @@ ${prd.out_of_scope.map((r) => `- ${r}`).join("\n")}`;
       },
       security_considerations: securityConsiderations,
     };
-  }
-
-  private dedupeAndPad(items: string[], fallback: string[], min: number, max: number): string[] {
-    let result = Array.from(new Set(items.filter(Boolean)));
-    if (result.length < min) {
-      result = [...result, ...fallback].slice(0, Math.max(min, result.length));
-    }
-    if (result.length > max) result = result.slice(0, max);
-    return result;
-  }
-
-  /**
-   * Extract the text of a `##`/`###` section by (possibly regex-fragment) title.
-   */
-  private extractSectionText(markdown: string, sectionTitle: string): string {
-    // Stop only at the next *same-level* (`##`) header, not a `###`/`####`
-    // sub-header — those are content that belongs to this section (e.g. a
-    // per-component breakdown), not a section boundary. `^##(?!#)` with the
-    // `m` flag anchors to true line-starts, since `(?!#)` alone can still
-    // match partway into a run of three-or-more hashes.
-    const regex = new RegExp(
-      `^##(?!#)\\s*(?:\\d+\\.\\s*)?${sectionTitle}[\\s\\S]*?(?=(?:^##(?!#)\\s*(?:\\d+\\.)?\\s*[A-Z]|\\n\\n---\\n\\n|(?![\\s\\S])))`,
-      "im",
-    );
-    const match = markdown.match(regex);
-    if (!match) return "";
-    const lines = match[0].split("\n").slice(1);
-    return lines.join("\n").trim();
   }
 
   private extractBulletPoints(text: string): string[] {
@@ -647,25 +553,6 @@ ${prd.out_of_scope.map((r) => `- ${r}`).join("\n")}`;
       .split(/(?<=[.!?])\s+/)
       .filter((s) => s.trim().length > 10);
     return sentences.slice(0, n).join(" ").trim();
-  }
-
-  private ensureSentenceCount(text: string, min: number, max: number): string {
-    const clean = text.trim();
-    if (!clean) return "";
-    const sentences = clean.split(/(?<=[.!?])\s+/).filter((s) => s.trim().length > 0);
-
-    if (sentences.length < min) {
-      if (sentences.length === 1) {
-        return `${sentences[0]} This architecture was chosen to satisfy the PRD's requirements as simply as possible.`;
-      }
-      return `${clean}. This architecture was chosen to satisfy the PRD's requirements as simply as possible.`;
-    }
-
-    if (sentences.length > max) {
-      return sentences.slice(0, max).join(" ");
-    }
-
-    return clean;
   }
 
   /**

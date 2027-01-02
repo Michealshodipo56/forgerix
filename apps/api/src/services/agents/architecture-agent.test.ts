@@ -512,3 +512,69 @@ describe("ArchitectureAgent", () => {
     });
   });
 });
+
+describe("architecture Markdown contract", () => {
+  const handoff = [
+    ["Architectural Style", "A single Next.js application and PostgreSQL"],
+    ["Core Components", "Browser, Next.js application, PostgreSQL store"],
+    ["Component Responsibilities", "The server owns checks and loans; the browser renders them."],
+    ["Data Stores", "PostgreSQL holds copies and active loans."],
+    ["Communication Patterns", "Browser HTTPS requests, transactional database writes."],
+    ["External Integrations", "None; the library is private and self-contained."],
+    ["Critical Runtime Flows", "Check out and return a copy under one transaction."],
+    ["Authentication & Authorization Model", "Librarian writes, member read-only access."],
+    ["Asynchronous Processing", "None; overdue state is derived from due dates."],
+    ["Key Architecture Decisions", "Avoid separate services for this small project."],
+    ["Critical Technical Constraints", "Reject overlapping active loans."],
+    ["Architecture Risks / Open Decisions", "Confirm backup owner before release."],
+  ];
+
+  const headings = [
+    "Architecture Overview", "Architectural Drivers", "System Architecture", "Component Responsibilities",
+    "System Data Flow", "Critical Runtime Flows", "Data Architecture", "Authentication and Authorization Architecture",
+    "External Integrations", "API and Communication Architecture", "Asynchronous Processing", "Error and Failure Architecture",
+    "Security Architecture", "Deployment Architecture", "Observability", "Scalability Considerations",
+    "Architecture Decisions and Tradeoffs", "Architecture Risks and Open Decisions",
+  ];
+  const fixture = "# Architecture\n\n" + headings.map((heading, i) =>
+    `### **${i + 1}) ${heading}**\n\n${heading === "System Data Flow" ? "```mermaid\\nflowchart LR\\nBrowser --> App --> DB\\n```".replace(/\\n/g, "\n") : heading === "Architecture Overview" ? "Next.js serves a small library. PostgreSQL owns concurrency and persistence. No external integrations." : heading === "External Integrations" ? "None required for this private library." : "Librarian checkout requests use one transaction; prevent overlapping loans."}`
+  ).join("\n\n") + "\n\n### Key Inputs for Downstream Planning\n\n" + handoff.map(([label, value]) => `- **${label}:** ${value}`).join("\n");
+
+  it("executes the Markdown transport without fabricated AI services or legacy library padding", async () => {
+    const provider: AIProvider = { name: "synthetic", generate: () => Promise.resolve({ content: fixture }) };
+    const output = await new ArchitectureAgent().execute(provider, {
+      projectName: "Private Library", projectDescription: "Track checkout and returns without integrations.",
+      analyzerOutput: { project_type: "web application", description: "Library", problem_statement: "Track loans", target_users: ["Librarians"], core_features: ["Loans"], similar_products: [], complexity: "low", tech_suggestions: ["Next.js", "PostgreSQL"], name_suggestions: [] },
+      businessAnalysisOutput: { rawMarkdown: "Private library scope, no integrations.", vision: "", mission: "", problem_statement: "", value_proposition: "", business_goals: [], market_overview: { target_market: "", market_size: "", competitors: [], competitive_advantage: "" }, success_criteria: [], assumptions: [], risks: [] },
+      prdOutput: { rawMarkdown: "FR-001: Prevent overlapping active loans.", title: "Library", overview: "", goals: [], user_stories: [], functional_requirements: [], non_functional_requirements: [], out_of_scope: [], assumptions: [], success_metrics: [] },
+      scaleTarget: "small",
+    });
+    expect(output.rawMarkdown).toBe(fixture);
+    expect(output.architecture_pattern).toBe("A single Next.js application and PostgreSQL");
+    expect(output.frontend.libraries).toEqual([]);
+    expect(output.backend.libraries).toEqual([]);
+    expect(output.apis.external.join(" ")).toContain("None");
+    expect(JSON.stringify(output.scalability)).not.toContain("AI provider");
+  });
+
+  it("accepts legitimate headings and technical punctuation; rejects no document because legacy list counts differ", async () => {
+    const { validateArchitectureMarkdown, readArchitectureSections, readArchitectureHandoff } = await import("./architecture-markdown");
+    expect(() => validateArchitectureMarkdown(fixture)).not.toThrow();
+    expect(readArchitectureSections(fixture).get("Architecture Overview")).toContain("Next.js");
+    const final = readArchitectureSections(fixture).get("Key Inputs for Downstream Planning") ?? "";
+    expect(readArchitectureHandoff(final).get("External Integrations")).toContain("None");
+  });
+
+  it("requires genuine missing and empty sections and handoff labels, ignoring fake fenced headings", async () => {
+    const { validateArchitectureMarkdown } = await import("./architecture-markdown");
+    expect(() => validateArchitectureMarkdown(fixture.replace("### **13) Security Architecture**", "```example\n### **13) Security Architecture**\n```"))).toThrow("Security Architecture");
+    expect(() => validateArchitectureMarkdown(fixture.replace("### **13) Security Architecture**\n\nLibrarian checkout requests use one transaction; prevent overlapping loans.", "### **13) Security Architecture**\n\nTODO"))).toThrow("Security Architecture");
+    expect(() => validateArchitectureMarkdown(fixture.replace("- **Data Stores:** PostgreSQL holds copies and active loans.", ""))).toThrow("Data Stores");
+  });
+
+  it("accepts handoff values written as nested bullets or table rows", async () => {
+    const { validateArchitectureMarkdown } = await import("./architecture-markdown");
+    const variant = fixture.replace("- **Core Components:** Browser, Next.js application, PostgreSQL store", "- **Core Components:**\n  - Browser\n  - Next.js application\n  - PostgreSQL store").replace("- **Data Stores:** PostgreSQL holds copies and active loans.", "| Data Stores | PostgreSQL holds copies and active loans. |");
+    expect(() => validateArchitectureMarkdown(variant)).not.toThrow();
+  });
+});
