@@ -37,7 +37,7 @@ export default async function documentRoutes(server: FastifyInstance) {
    * Get all documents for a project
    * GET /api/v1/projects/:projectId/documents
    */
-  await server.get(
+  server.get(
     "/projects/:projectId/documents",
     async (request: FastifyRequest, reply: FastifyReply) => {
       try {
@@ -65,7 +65,7 @@ export default async function documentRoutes(server: FastifyInstance) {
   );
 
   /** Export the active, ready project documents as individual editable Word files. */
-  await server.get("/projects/:projectId/documents/word-archive", async (request, reply) => {
+  server.get("/projects/:projectId/documents/word-archive", async (request, reply) => {
     try {
       const user = request.user as { sub: string };
       const { projectId } = request.params as { projectId: string };
@@ -84,7 +84,7 @@ export default async function documentRoutes(server: FastifyInstance) {
   });
 
   /** Render the exact saved document directly into a downloadable file. */
-  await server.get("/documents/:documentId/download", async (request, reply) => {
+  server.get("/documents/:documentId/download", async (request, reply) => {
     try {
       const user = request.user as { sub: string };
       const { documentId } = request.params as { documentId: string };
@@ -114,7 +114,7 @@ export default async function documentRoutes(server: FastifyInstance) {
    * Get a specific document
    * GET /api/v1/documents/:documentId
    */
-  await server.get(
+  server.get(
     "/documents/:documentId",
     async (request: FastifyRequest, reply: FastifyReply) => {
       try {
@@ -153,7 +153,7 @@ export default async function documentRoutes(server: FastifyInstance) {
    * Get latest document of a specific type for a project
    * GET /api/v1/projects/:projectId/documents/:documentType/latest
    */
-  await server.get(
+  server.get(
     "/projects/:projectId/documents/:documentType/latest",
     async (request: FastifyRequest, reply: FastifyReply) => {
       try {
@@ -194,7 +194,7 @@ export default async function documentRoutes(server: FastifyInstance) {
    * Update a document's content (user edit)
    * PATCH /api/v1/documents/:documentId
    */
-  await server.patch(
+  server.patch(
     "/documents/:documentId",
     async (request: FastifyRequest, reply: FastifyReply) => {
       try {
@@ -247,7 +247,7 @@ export default async function documentRoutes(server: FastifyInstance) {
    * Get version history for a document type
    * GET /api/v1/projects/:projectId/documents/:documentType/history
    */
-  await server.get(
+  server.get(
     "/projects/:projectId/documents/:documentType/history",
     async (request: FastifyRequest, reply: FastifyReply) => {
       try {
@@ -282,7 +282,7 @@ export default async function documentRoutes(server: FastifyInstance) {
    * Restore a specific document version
    * POST /api/v1/documents/:documentId/restore
    */
-  await server.post(
+  server.post(
     "/documents/:documentId/restore",
     async (request: FastifyRequest, reply: FastifyReply) => {
       try {
