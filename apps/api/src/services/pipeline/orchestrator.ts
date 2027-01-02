@@ -30,6 +30,7 @@ import { agentScheduler } from "./agent-scheduler";
 import { contextBuilder } from "./context-builder";
 import { summarizeJobProgress } from "./job-progress";
 import { generationBudget, generationOptionsForAgent, withGenerationGuidance } from "./generation-budget";
+import { directReadyAgents, draftDirectDocument, DirectDocumentFormatError, directCallLimiter, DIRECT_DOCUMENT_CONCURRENCY } from "./direct-documents";
 import { PromptGeneratorFormatError } from "../agents/prompt-generator-agent";
 import { ArchitectureDocumentFormatError } from "../agents/architecture-markdown";
 import { queueManager } from "./queue-manager";
@@ -134,6 +135,11 @@ export class PipelineOrchestrator {
       backfillDescription: input.backfillDescriptionOnAnalyzer,
     });
 
+    // New requests draft directly in Markdown. Keep the former specialist
+    // strategy available for explicit compatibility/rollback; in-flight jobs
+    // retain their persisted strategy and never change format mid-run.
+    context.metadata.generationStrategy = input.generationOptions?.strategy === "specialist" ? "specialist" : "direct";
+
     if (Object.keys(seedDocuments).length > 0) {
       context.documents = { ...context.documents, ...seedDocuments } as ProjectContext["documents"];
     }
@@ -187,7 +193,10 @@ export class PipelineOrchestrator {
       let lastAgentError = "";
       const resolvedModels = new Map<string, ReturnType<typeof resolveModelSelection>>();
 
-      // Execute only dependency-ready agents, no more than two requests per job.
+      const direct = context.metadata.generationStrategy === "direct";
+      const maxConcurrency = direct ? DIRECT_DOCUMENT_CONCURRENCY : 2;
+      // Direct mode uses the shared Analysis then a bounded work-conserving
+      // draft pool; the legacy specialist strategy retains its dependencies.
       while (true) {
         if (job.status !== "running") break;
         const completedAgents = (job.completedAgents as AgentType[]) || [];
@@ -196,7 +205,7 @@ export class PipelineOrchestrator {
         // Get next agent — respecting enabledAgents whitelist
         // Mark disabled agents as completed so their dependents can still run
         const enabledAgents = context.enabledAgents;
-        if (enabledAgents && enabledAgents.length > 0) {
+        if (!direct && enabledAgents && enabledAgents.length > 0) {
           // Auto-skip all non-enabled agents by marking them completed (skip data store step)
           for (const agent of agentScheduler.getAllAgents()) {
             if (
@@ -210,14 +219,13 @@ export class PipelineOrchestrator {
           }
         }
 
-        // Get next agent
-        const nextAgents = agentScheduler.getParallelAgents(completedAgents, failedAgents).slice(0, 2);
-        
+        const effectiveAgents = enabledAgents?.length ? enabledAgents : agentScheduler.getAllAgents();
+        const nextAgents = (direct
+          ? directReadyAgents(effectiveAgents, completedAgents, failedAgents)
+          : agentScheduler.getParallelAgents(completedAgents, failedAgents)).slice(0, maxConcurrency);
+
         if (nextAgents.length === 0) {
           // No more agents to execute — check if enabled subset is done
-          const effectiveAgents = enabledAgents && enabledAgents.length > 0
-            ? enabledAgents
-            : agentScheduler.getAllAgents();
           const allDone = effectiveAgents.every(
             (a) => completedAgents.includes(a) || failedAgents.includes(a)
           );
@@ -258,8 +266,8 @@ export class PipelineOrchestrator {
         if (!(await queueManager.setCurrentAgent(jobId, nextAgents[0]))) break;
         this.activeAgents.set(jobId, nextAgents);
         this.emitProgress(jobId, "agent_started", `Starting ${nextAgents.map(agent => agentScheduler.getAgentDisplayName(agent)).join(" and ")}`);
-        const batchContext = context;
-        const remaining = new Map(nextAgents.map(agent => [agent, this.executeAgent(jobId, batchContext, agent, resolvedModels).then(result => ({ agent, result }), () => ({ agent, result: { success: false, errors: ["Document generation failed due to an internal processing error"] } as AgentOutput }))]));
+        const launch = (agent: AgentType, snapshot: ProjectContext) => this.executeAgent(jobId, snapshot, agent, resolvedModels).then(result => ({ agent, result }), () => ({ agent, result: { success: false, errors: ["Document generation failed due to an internal processing error"] } as AgentOutput }));
+        const remaining = new Map(nextAgents.map(agent => [agent, launch(agent, context)]));
         let cancelled = false;
         while (remaining.size) {
           const { agent: nextAgent, result } = await Promise.race(remaining.values());
@@ -270,6 +278,7 @@ export class PipelineOrchestrator {
             const persisted = await this.persistAgentSuccess(jobId, context, nextAgent, result);
             if (!persisted) { cancelled = true; break; }
             context = persisted;
+            if (direct) completedAgents.push(nextAgent);
             if (result.tokensUsed) {
               try {
                 const cost = this.calculateTokenCost(context.aiProvider, context.aiModel, result.tokensUsed);
@@ -284,8 +293,19 @@ export class PipelineOrchestrator {
             const reason = result.errors?.filter(Boolean).join("; ") || "Unknown agent error";
             lastAgentError = `${agentScheduler.getAgentDisplayName(nextAgent)} failed: ${reason}`;
             await queueManager.addFailedAgent(jobId, nextAgent);
+            if (direct) failedAgents.push(nextAgent);
             this.activeAgents.set(jobId, [...remaining.keys()]);
             this.emitProgress(jobId, "agent_failed", lastAgentError);
+          }
+          if (direct) {
+            // Refill a free slot immediately instead of waiting for the slowest
+            // document in a batch. New drafts read the same shared analysis.
+            const ready = directReadyAgents(effectiveAgents, completedAgents, failedAgents, [...remaining.keys()]).slice(0, maxConcurrency - remaining.size);
+            for (const agent of ready) remaining.set(agent, launch(agent, context));
+            if (ready.length) {
+              this.activeAgents.set(jobId, [...remaining.keys()]);
+              void this.emitProgress(jobId, "agent_started", `Starting ${ready.map(agent => agentScheduler.getAgentDisplayName(agent)).join(" and ")}`);
+            }
           }
           const current = [...remaining.keys()][0];
           if (current && !(await queueManager.setCurrentAgent(jobId, current))) { cancelled = true; break; }
@@ -419,18 +439,22 @@ export class PipelineOrchestrator {
         // Preserve every required section, but avoid verbose repetitions and
         // use a more compact response on retry rather than repeating the same request.
         const underlying = resolved.aiProvider;
+        const direct = context.metadata?.generationStrategy === "direct";
         let reportedTokens: number | undefined;
         const aiProvider: typeof underlying = {
           name: underlying.name,
           generate: async (messages, options) => {
-            const activeJob = await queueManager.getJob(jobId);
-            if (!activeJob || activeJob.status !== "running") {
-              throw new Error("Generation is no longer running.");
-            }
-            const response = await underlying.generate(
-              withGenerationGuidance(messages, generationBudget(context.scaleTarget, agentType, retryCount > 0) + formatFeedback),
-              generationOptionsForAgent(agentType, options, retryAfterLength, resolved.provider),
-            );
+            const invoke = async () => {
+              const activeJob = await queueManager.getJob(jobId);
+              if (!activeJob || activeJob.status !== "running") throw new Error("Generation is no longer running.");
+              return direct
+                ? underlying.generate(messages, options)
+                : underlying.generate(
+                    withGenerationGuidance(messages, generationBudget(context.scaleTarget, agentType, retryCount > 0) + formatFeedback),
+                    generationOptionsForAgent(agentType, options, retryAfterLength, resolved.provider),
+                  );
+            };
+            const response = await (direct ? directCallLimiter.run(invoke) : invoke());
             const used = response.usage?.totalTokens;
             if (typeof used === "number" && Number.isFinite(used) && used >= 0) reportedTokens = (reportedTokens ?? 0) + used;
             return response;
@@ -444,7 +468,11 @@ export class PipelineOrchestrator {
         const prerequisitesReady = agentScheduler.getTransitiveDependencies(agentType)
           .every((dependency) => Boolean(context.documents[dependency]));
         const reviewer = isReviewDocumentAgent(agentType) ? new ReviewDocumentAgent(agentType) : null;
-        if (reviewer) {
+        if (direct) {
+          await agentExecutionTracker.updateExecution(execution.id, { status: "generating" });
+          output = await draftDirectDocument(aiProvider, agentType, agentContext, retryCount ? ` previous attempt was incomplete. ${formatFeedback} Return the complete document with all sections.` : "");
+          tokensUsed = reportedTokens ?? 0;
+        } else if (reviewer) {
           // These specialists must use their rules even for a single-document run.
           await agentExecutionTracker.updateExecution(execution.id, { status: "generating" });
           const reviewInput = {
@@ -1091,7 +1119,9 @@ export class PipelineOrchestrator {
           ? ` Previous output was missing these required architecture contract fields: ${error.missing.join(", ")}. Explicitly supply them in the complete revised Markdown without omitting any other required content.`
           : error instanceof PromptGeneratorFormatError
             ? ` Previous output violated these exact required fields: ${error.violations.join("; ")}. Correct each in the complete revised JSON.`
-            : "";
+            : error instanceof DirectDocumentFormatError
+              ? `Include these required sections with substantive content: ${error.missing.join("; ")}.`
+              : "";
         const category = /Required prompt rules unavailable/i.test(rawMessage) ? "missing-rules" : /HTTP (401|403|404)\b|Invalid Key/i.test(rawMessage) ? "credential-or-model" : /no credits|credits remaining|insufficient[_ ]quota|billing/i.test(rawMessage) ? "credits" : /truncat|length/i.test(rawMessage) ? "truncated" : /empty model response/i.test(rawMessage) ? "empty" : /validation|parse|missing or empty section|document must contain/i.test(rawMessage) ? "format" : /timeout|timed out/i.test(rawMessage) ? "timeout" : /429|rate limit/i.test(rawMessage) ? "rate-limit" : "other";
         console.warn(`[generation] job=${jobId} agent=${agentType} category=${category}`);
         const message = toUserFacingAIError(error);

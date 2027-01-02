@@ -5,11 +5,13 @@ import { type FastifyPluginAsync } from "fastify";
 
 import { db } from "../db/index.js";
 import { redis } from "../redis/index.js";
+import { DOCUMENT_GENERATION_REVISION } from "../services/pipeline/direct-documents";
 
 interface HealthCheck {
   status: "healthy" | "degraded" | "unhealthy";
   timestamp: string;
   version: string;
+  documentGeneration: string;
   uptime: number;
   services: {
     database: {
@@ -37,6 +39,7 @@ const healthRoutes: FastifyPluginAsync = async (fastify) => {
       status: "healthy",
       timestamp: new Date().toISOString(),
       version: process.env.npm_package_version || "1.0.0",
+      documentGeneration: DOCUMENT_GENERATION_REVISION,
       uptime: Math.floor(process.uptime()),
       services: {
         database: { status: "healthy" },

@@ -87,6 +87,7 @@ describe("AI Provider Layer Abstraction", () => {
       const result = await provider.generate([{ role: "user", content: "Return JSON" }], { model, maxTokens: 400, responseFormat: "json" });
       const body = JSON.parse(fetchMock.mock.calls[0][1].body);
       expect(body.thinking).toEqual({ type: "disabled" });
+      expect(body.reasoning_effort).toBe("none");
       expect(body.model).toBe(model);
       expect(body.max_tokens).toBe(400);
       expect(body.response_format).toEqual({ type: "json_object" });
@@ -97,6 +98,7 @@ describe("AI Provider Layer Abstraction", () => {
       fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({ choices: [{ finish_reason: "stop", message: { content: "ok" } }] }) });
       await getAIProvider(providerName, "test-key").generate([{ role: "user", content: "hello" }], { model });
       expect(JSON.parse(fetchMock.mock.calls[0][1].body)).not.toHaveProperty("thinking");
+      expect(JSON.parse(fetchMock.mock.calls[0][1].body)).not.toHaveProperty("reasoning_effort");
     });
 
     it("rejects an empty completion when its budget is exhausted", async () => {

@@ -28,6 +28,7 @@ interface OpenRouterRequestBody {
   max_tokens?: number;
   response_format?: { type: "json_object" };
   thinking?: { type: "disabled" };
+  reasoning_effort?: "none";
 }
 
 export class OpenRouterProvider implements AIProvider {
@@ -64,6 +65,8 @@ export class OpenRouterProvider implements AIProvider {
     if ((this.name === "evomap" && ["evomap-deepseek-flash", "evomap-deepseek-v4-flash"].includes(model)) ||
         (this.name === "deepseek" && ["deepseek-flash", "deepseek-v4-flash"].includes(model))) {
       body.thinking = { type: "disabled" };
+      // Some compatible gateways forward reasoning_effort instead of thinking.
+      body.reasoning_effort = "none";
     }
 
     if (typeof options?.maxTokens === "number" && options.maxTokens > 0) {
