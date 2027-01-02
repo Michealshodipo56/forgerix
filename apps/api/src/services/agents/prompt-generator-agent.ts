@@ -1,5 +1,6 @@
 import type { AIProvider } from "../ai/types";
 import type { ProjectContext } from "../pipeline/types";
+import { reviewPlanEvidence } from "./planning-evidence";
 
 import {
   CURSOR_BLUEPRINT_SECTIONS,
@@ -91,7 +92,7 @@ COMPLETE SECURITY REVIEW (if available):
 ${security.rawMarkdown || "No Markdown review supplied; use structured findings below."}
 
 SCALABILITY, TESTING, AND DELIVERY PLANS:
-${JSON.stringify({ scalability: input.scalabilityOutput, testing: input.testingOutput, devops: input.devopsOutput }, null, 2)}
+${JSON.stringify(reviewPlanEvidence({ scalability: input.scalabilityOutput, testing: input.testingOutput, devops: input.devopsOutput }))}
 Preserve their constraints, release gates, and deferred or paused automation. Describe verification as work to perform, not as completed evidence.
 
 TOP SECURITY CONCERNS:

@@ -1,5 +1,6 @@
 import type { AIGenerateResponse, AIProvider } from "../ai/types";
 import type { ProjectContext } from "../pipeline/types";
+import { reviewerEvidence } from "./planning-evidence";
 import { AGENT_EXECUTION_ORDER } from "../pipeline/types";
 
 import { requireDocumentRules, validateReviewDocument, REVIEW_DOCUMENT_SECTIONS, REVIEW_DOCUMENT_TITLES, type ReviewDocumentAgentType } from "./document-rules";
@@ -27,8 +28,8 @@ export class ReviewDocumentAgent {
     const documents = Object.fromEntries(
       Object.entries(input.documents)
         .filter(([agent, value]) => upstreamAgents.has(agent) && value != null)
-        // Keep the full document without also sending duplicated extracted summaries.
-        .map(([agent, value]) => [agent, typeof value.rawMarkdown === "string" ? value.rawMarkdown : value]),
+        // Preserve complete primary evidence; compact only validated, labelled handoffs.
+        .map(([agent, value]) => [agent, reviewerEvidence(agent as keyof ProjectContext["documents"], value)]),
     );
     const response = await provider.generate([
       { role: "system", content: rules },
@@ -43,9 +44,9 @@ ${JSON.stringify({
   projectMemory: context?.memory,
   generationOptions: context?.generationOptions,
   documents,
-}, null, 2)}
+})}
 
-Write only the requested document using the complete supplied documents and their downstream handoffs. Missing upstream documents were not generated or selected: explicitly state those limitations and label assumptions. Do not fabricate their decisions, expand the product scope, or produce replacement documents. Follow every section and output rule in the system prompt. Use concise, evidence-based bullets instead of repeating the supplied documents. Start with the exact title and write all required headings, even when a section is not applicable. Allocate space for the final handoff before elaborating on earlier sections.\n\nEXACT OUTPUT HEADINGS:\n# ${REVIEW_DOCUMENT_TITLES[this.agentType]}\n${REVIEW_DOCUMENT_SECTIONS[this.agentType].map((heading, i) => "## " + (i + 1) + ". " + heading).join("\n")}\n## Key Inputs for Downstream Planning`,
+Write only the requested document using the supplied full documents and explicitly labelled complete downstream handoffs. Do not infer omitted details from a handoff; cite only its established decisions. Missing upstream documents were not generated or selected: explicitly state those limitations and label assumptions. Do not fabricate their decisions, expand the product scope, or produce replacement documents. Follow every section and output rule in the system prompt. Use concise, evidence-based bullets instead of repeating the supplied documents. Start with the exact title and write all required headings, even when a section is not applicable. Allocate space for the final handoff before elaborating on earlier sections.\n\nEXACT OUTPUT HEADINGS:\n# ${REVIEW_DOCUMENT_TITLES[this.agentType]}\n${REVIEW_DOCUMENT_SECTIONS[this.agentType].map((heading, i) => "## " + (i + 1) + ". " + heading).join("\n")}\n## Key Inputs for Downstream Planning`,
       },
     ], { model: context?.aiModel, temperature: 0.4, maxTokens: 8192 });
 

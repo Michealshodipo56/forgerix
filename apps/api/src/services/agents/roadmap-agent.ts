@@ -1,5 +1,6 @@
 import type { AIProvider } from "../ai/types";
 import type { ProjectContext } from "../pipeline/types";
+import { reviewPlanEvidence } from "./planning-evidence";
 
 export interface RoadmapInput {
   projectName: string;
@@ -67,7 +68,7 @@ Total Stories: ${userStories.stories?.length || 0}
 Architecture: ${architecture.architecture_pattern || "Unknown"}
 
 UPSTREAM REVIEW AND DELIVERY PLANS:
-${JSON.stringify({ security: input.securityOutput, scalability: input.scalabilityOutput, testing: input.testingOutput, devops: input.devopsOutput }, null, 2)}
+${JSON.stringify(reviewPlanEvidence({ security: input.securityOutput, scalability: input.scalabilityOutput, testing: input.testingOutput, devops: input.devopsOutput }))}
 Preserve their release blockers, measurement priorities, verification gates, cost controls, and paused automation. Do not claim planned checks were executed.
 
 Return ONLY this JSON:

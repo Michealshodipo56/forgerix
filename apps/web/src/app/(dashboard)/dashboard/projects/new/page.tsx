@@ -392,11 +392,11 @@ function NewProjectPageInner() {
   const tokensUsed = session?.tokensUsed || 0;
   const createdProjectId = activeProjectId;
   const generationProgress = session?.progress || 0;
-  const currentAgent = CONTENT_AGENT_DOCS.find((agent) => agent.agentType === session?.currentAgent);
+  const currentAgents = CONTENT_AGENT_DOCS.filter((agent) => (session?.activeAgents ?? [session?.currentAgent]).includes(agent.agentType));
   const generationMessage = session?.status === "queued"
     ? "Waiting to start…"
-    : currentAgent
-      ? `Generating ${currentAgent.title}…`
+    : currentAgents.length
+      ? `Generating ${currentAgents.map(agent => agent.title).join(" and ")}…`
       : session?.message || "Preparing your blueprint…";
   const startedAt = session?.startedAt;
 

@@ -48,6 +48,7 @@ export interface ProjectGenerationJob {
   projectId: string;
   status: GenerationJobStatus;
   currentAgent?: string;
+  activeAgents?: string[];
   completedAgents: string[];
   failedAgents: string[];
   enabledAgents?: string[];

@@ -52,14 +52,14 @@ function matchApiDoc(spec: (typeof CONTENT_AGENT_DOCS)[number], apiDocs: ApiProj
 }
 
 /**
- * Build the visible document list: completed docs first, then the one currently
- * generating. Upcoming agents stay hidden so cards appear one at a time.
+ * Build the visible document list: completed docs first, then currently generating documents. Upcoming agents stay hidden.
  */
 export function buildGenerationDocs(input: {
   enabledAgents: string[];
   completedAgents: string[];
   failedAgents: string[];
   currentAgent?: string;
+  activeAgents?: string[];
   apiDocs: ApiProjectDocument[];
   agentModels?: Record<string, string>;
   jobComplete?: boolean;
@@ -77,7 +77,7 @@ export function buildGenerationDocs(input: {
     // document. A card is only ready when a real stored document has content.
     const hasContent = Boolean(apiDoc?.content?.trim());
     const failed = input.failedAgents.includes(spec.agentType);
-    const current = input.currentAgent === spec.agentType;
+    const current = (input.activeAgents ?? [input.currentAgent]).includes(spec.agentType);
 
     if (hasContent || failed) {
       docs.push({
