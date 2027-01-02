@@ -40,7 +40,7 @@ PLANNER CRAFT RULES:
 
 /** Cursor / Claude handoff blueprint sections — ported from Ted blueprint.py */
 export const CURSOR_BLUEPRINT_SECTIONS = `
-REQUIRED MARKDOWN SECTIONS (exact order; omit a section only if truly N/A):
+REQUIRED MARKDOWN SECTIONS (exact order; keep every heading, explaining non-applicability briefly):
 
 # Blueprint: <one-line title>
 
